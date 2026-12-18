@@ -15,10 +15,12 @@ export function updateAuthUI() {
     const deliverTo = document.getElementById("header-deliver-to");
     const locationText = document.getElementById("header-location-text");
     const navSellBtn = document.getElementById("nav-sell-btn");
+    const navAdminBtn = document.getElementById("nav-admin-btn");
     const footerSellBtn = document.getElementById("footer-sell-btn");
 
     const admin = isAdmin();
     if (navSellBtn) navSellBtn.classList.toggle("hidden", !admin);
+    if (navAdminBtn) navAdminBtn.classList.toggle("hidden", !admin);
     if (footerSellBtn) footerSellBtn.classList.toggle("hidden", !admin);
 
     if (state.user) {

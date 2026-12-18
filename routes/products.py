@@ -81,6 +81,12 @@ def create_product():
     except (TypeError, ValueError):
         return jsonify({"error": "Invalid price or MRP"}), 400
 
+    raw_stock = data.get("stock", 15)
+    try:
+        stock = 15 if raw_stock in (None, "") else max(0, int(raw_stock))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid stock quantity"}), 400
+
     if not name or not description or price < 1:
         return jsonify({"error": "Name, description, and a valid price are required"}), 400
 
@@ -91,8 +97,8 @@ def create_product():
     cur = db.execute(
         """
         INSERT INTO products
-            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags)
-        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?)
+            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock)
+        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?)
         RETURNING id
         """,
         (
@@ -108,12 +114,86 @@ def create_product():
             brand,
             delivery_days,
             tags,
+            stock,
         ),
     )
     new_id = cur.fetchone()["id"]
     db.commit()
     new_row = db.execute("SELECT * FROM products WHERE id = ?", (new_id,)).fetchone()
     return jsonify(serialize_product(new_row, [])), 201
+
+
+@products_bp.route("/<int:product_id>", methods=["PUT"])
+@require_admin
+def update_product(product_id):
+    db = get_db()
+    existing = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    if not existing:
+        return jsonify({"error": "Product not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") if "name" in data else existing["name"])
+    name = (name or "").strip()
+    category = ((data.get("category") if "category" in data else existing["category"]) or "Electronics").strip()
+    brand = ((data.get("brand") if "brand" in data else existing["brand"]) or "Independent").strip()
+    description = ((data.get("description") if "description" in data else existing["description"]) or "").strip()
+    tags = ((data.get("tags") if "tags" in data else existing["tags"]) or category).strip()
+
+    try:
+        price = int(data.get("price", existing["price"]))
+        mrp = max(price, int(data.get("mrp", existing["mrp"])))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid price or MRP"}), 400
+
+    existing_stock = existing["stock"] if "stock" in existing.keys() and existing["stock"] is not None else 15
+    raw_stock = data.get("stock", existing_stock)
+    try:
+        stock = existing_stock if raw_stock in (None, "") else int(raw_stock)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid stock quantity"}), 400
+
+    if stock < 0:
+        return jsonify({"error": "Stock cannot be negative"}), 400
+
+    try:
+        delivery_days = max(1, min(7, int(data.get("delivery_days", existing["delivery_days"] or 3))))
+    except (TypeError, ValueError):
+        delivery_days = existing["delivery_days"] or 3
+
+    if not name or not description or price < 1:
+        return jsonify({"error": "Name, description, and a valid price are required"}), 400
+
+    fallback = existing["fallback"]
+    image = ((data.get("image") if "image" in data else existing["image"]) or "").strip() or fallback
+
+    db.execute(
+        """
+        UPDATE products
+        SET name = ?, category = ?, brand = ?, price = ?, mrp = ?, stock = ?,
+            delivery_days = ?, tags = ?, image = ?, description = ?
+        WHERE id = ?
+        """,
+        (name, category, brand, price, mrp, stock, delivery_days, tags, image, description, product_id),
+    )
+    db.commit()
+
+    updated = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    review_rows = db.execute("SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC", (product_id,)).fetchall()
+    reviews_list = [{"id": r["id"], "author": r["author"], "rating": r["rating"], "text": r["text"]} for r in review_rows]
+    return jsonify(serialize_product(updated, reviews_list))
+
+
+@products_bp.route("/<int:product_id>", methods=["DELETE"])
+@require_admin
+def delete_product(product_id):
+    db = get_db()
+    existing = db.execute("SELECT id FROM products WHERE id = ?", (product_id,)).fetchone()
+    if not existing:
+        return jsonify({"error": "Product not found"}), 404
+
+    db.execute("DELETE FROM products WHERE id = ?", (product_id,))
+    db.commit()
+    return jsonify({"ok": True, "id": product_id})
 
 
 @products_bp.route("/<int:product_id>/reviews", methods=["POST"])

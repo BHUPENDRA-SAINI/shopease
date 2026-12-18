@@ -104,6 +104,7 @@
                     <button onclick="setCategory('Accessories'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Accessories</button>
                     <button onclick="setCategory('Home'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Home</button>
                     <button id="nav-sell-btn" onclick="openAdminModal()" class="hidden px-2.5 py-1 rounded-md bg-[#642444] hover:bg-[#7B2E55] text-white font-bold whitespace-nowrap cursor-pointer">+ Sell</button>
+                    <button id="nav-admin-btn" onclick="navigate('admin')" class="hidden px-2.5 py-1 rounded-md bg-[#44142C] hover:bg-[#642444] border border-[#D9B06C]/40 text-[#D9B06C] font-bold whitespace-nowrap cursor-pointer">📊 Seller Hub</button>
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
@@ -511,6 +512,26 @@
             <div id="orders-content"></div>
         </div>
 
+        <!-- ==================== VIEW 7: SELLER & ADMIN HUB ==================== -->
+        <div id="view-admin" class="app-view hidden view-fade py-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white flex items-center gap-2.5">
+                        Seller &amp; Admin Hub
+                        <span class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>
+                    </h1>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Monitor store revenue, shipments, and live inventory stock</p>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <button onclick="openAdminModal()" class="btn-wine font-bold px-4 py-2 rounded-full text-xs sm:text-sm shadow cursor-pointer">+ Add Product</button>
+                    <button onclick="navigate('home')" class="text-[#642444] dark:text-[#D9B06C] hover:underline font-semibold text-sm cursor-pointer">
+                        ← Storefront
+                    </button>
+                </div>
+            </div>
+            <div id="admin-dashboard-content"></div>
+        </div>
+
     </main>
 
     <!-- Footer -->
@@ -594,30 +615,32 @@
     <!-- Seller / Add Product Modal -->
     <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminModal()">
         <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
-            <button onclick="closeAdminModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-sm cursor-pointer">✕</button>
-            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Add New Product</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
+            <button onclick="closeAdminModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <h2 id="adm-modal-title" class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Add New Product</h2>
+            <p id="adm-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
             <form id="admin-form" onsubmit="handleAddProduct(event)" class="space-y-3">
-                <input id="adm-name" required placeholder="Product Name (e.g. Wireless Gaming Mouse)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
-                <input id="adm-brand" placeholder="Brand (optional, e.g. SoundCore)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
-                <select id="adm-category" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <input id="adm-product-id" type="hidden" value="">
+                <input id="adm-name" required placeholder="Product Name (e.g. Wireless Gaming Mouse)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="adm-brand" placeholder="Brand (optional, e.g. SoundCore)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <select id="adm-category" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     <option value="Electronics">Electronics</option>
                     <option value="Wearables">Wearables</option>
                     <option value="Footwear">Footwear</option>
                     <option value="Accessories">Accessories</option>
                     <option value="Home">Home</option>
                 </select>
-                <div class="grid grid-cols-2 gap-3">
-                    <input id="adm-price" required type="number" min="99" placeholder="Selling Price (₹)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                    <input id="adm-mrp" type="number" min="99" placeholder="M.R.P. (₹, optional)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <div class="grid grid-cols-3 gap-3">
+                    <input id="adm-price" required type="number" min="99" placeholder="Price (₹)" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="adm-mrp" type="number" min="99" placeholder="M.R.P. (₹)" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="adm-stock" type="number" min="0" value="15" placeholder="Stock" title="Stock Quantity" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <input id="adm-delivery" type="number" min="1" max="7" value="3" placeholder="Delivery Days (1-7)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     <input id="adm-tags" placeholder="Tags (e.g. Wireless, Minimalist)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
-                <input id="adm-image" type="url" placeholder="Image URL (optional — auto placeholder if blank)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
-                <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500"></textarea>
-                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm cursor-pointer transition">
+                <input id="adm-image" type="url" placeholder="Image URL (optional — auto placeholder if blank)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]"></textarea>
+                <button id="adm-submit-btn" type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer transition">
                     Publish Product to Store
                 </button>
             </form>

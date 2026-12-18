@@ -153,7 +153,7 @@ def test_signup_ignores_role_escalation(client):
 
 
 def test_spa_fallback_routes(client):
-    for path in ["/", "/cart", "/checkout", "/wishlist", "/orders", "/search", "/product/1"]:
+    for path in ["/", "/cart", "/checkout", "/wishlist", "/orders", "/admin", "/search", "/product/1"]:
         res = client.get(path)
         assert res.status_code == 200
         assert b"ShopEase" in res.data
@@ -344,6 +344,136 @@ def test_razorpay_live_signature_verification(client, monkeypatch):
     assert order["total"] == 2249
     assert order["paymentId"] == fake_payment_id
     assert order["paymentMethod"] == "Razorpay (Verified)"
+
+
+def test_admin_product_update_delete_and_stats(app, client):
+    # Create a product as admin
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+
+    created = admin_client.post(
+        "/api/products",
+        json={"name": "Admin Studio Cable", "category": "Electronics", "price": 599, "stock": 4, "description": "Braided"},
+    )
+    assert created.status_code == 201
+    pid = created.get_json()["id"]
+    assert created.get_json()["stock"] == 4
+
+    # Guest gets 401 on PUT, DELETE, stats
+    assert client.put(f"/api/products/{pid}", json={"price": 499}).status_code == 401
+    assert client.delete(f"/api/products/{pid}").status_code == 401
+    assert client.get("/api/admin/stats").status_code == 401
+
+    # Regular customer gets 403 on PUT, DELETE, stats
+    cust_client = app.test_client()
+    assert cust_client.post("/api/auth/demo").status_code == 200
+    assert cust_client.put(f"/api/products/{pid}", json={"price": 499}).status_code == 403
+    assert cust_client.delete(f"/api/products/{pid}").status_code == 403
+    assert cust_client.get("/api/admin/stats").status_code == 403
+
+    # Admin updates product
+    upd = admin_client.put(
+        f"/api/products/{pid}",
+        json={"name": "Admin Studio Cable Pro", "price": 699, "stock": 3},
+    )
+    assert upd.status_code == 200
+    assert upd.get_json()["name"] == "Admin Studio Cable Pro"
+    assert upd.get_json()["price"] == 699
+    assert upd.get_json()["stock"] == 3
+
+    # Invalid negative stock rejected
+    assert admin_client.put(f"/api/products/{pid}", json={"stock": -2}).status_code == 400
+
+    # Place an order to verify stats revenue + pendingOrders
+    ord_res = cust_client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": pid, "qty": 2}],
+            "address": {"name": "Aarav", "phone": "9876543210", "street": "42 MG Rd", "city": "Bengaluru", "pin": "560038"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert ord_res.status_code == 201
+    ord_total = ord_res.get_json()["total"]
+
+    stats_res = admin_client.get("/api/admin/stats")
+    assert stats_res.status_code == 200
+    stats = stats_res.get_json()
+    assert stats["totalRevenue"] == ord_total
+    assert stats["totalOrders"] == 1
+    assert stats["pendingOrders"] == 1
+    assert stats["totalProducts"] == 29
+    assert stats["lowStockCount"] >= 1
+
+    # Admin deletes product
+    del_res = admin_client.delete(f"/api/products/{pid}")
+    assert del_res.status_code == 200
+    assert del_res.get_json() == {"ok": True, "id": pid}
+    assert admin_client.delete(f"/api/products/{pid}").status_code == 404
+
+
+def test_stock_deduction_insufficient_error_and_restore_on_cancel(app, client):
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+
+    # Set product 1 stock to 3
+    assert admin_client.put("/api/products/1", json={"stock": 3}).status_code == 200
+
+    # Ordering 5 fails with 400
+    over = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 5}],
+            "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert over.status_code == 400
+    assert "3 left" in over.get_json()["error"]
+
+    # Ordering 2 succeeds and deducts stock to 1
+    ok = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 2}],
+            "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert ok.status_code == 201
+    order_id = ok.get_json()["orderId"]
+
+    products = client.get("/api/products").get_json()
+    p1 = next(p for p in products if p["id"] == 1)
+    assert p1["stock"] == 1
+
+    # Ordering 2 more fails (only 1 left)
+    over2 = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 2}],
+            "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert over2.status_code == 400
+
+    # Cancel restores stock back to 3
+    cancel = client.patch(f"/api/orders/{order_id}/cancel")
+    assert cancel.status_code == 200
+    assert cancel.get_json()["status"] == "Cancelled"
+
+    products_after = client.get("/api/products").get_json()
+    p1_after = next(p for p in products_after if p["id"] == 1)
+    assert p1_after["stock"] == 3
+
+    # Double cancel returns 400 and does not double-restore stock
+    dup_cancel = client.patch(f"/api/orders/{order_id}/cancel")
+    assert dup_cancel.status_code == 400
+    products_final = client.get("/api/products").get_json()
+    p1_final = next(p for p in products_final if p["id"] == 1)
+    assert p1_final["stock"] == 3
+
 
 
 

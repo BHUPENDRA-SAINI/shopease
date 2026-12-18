@@ -25,15 +25,18 @@ import {
     clearSearch,
     closeAdminModal,
     closeProductModal,
+    deleteProduct,
     handleAddProduct,
     handleAddReview,
     handleSearch,
     hideSearchDropdown,
     loadProducts,
     openAdminModal,
+    openEditProductModal,
     openProductModal,
     addModalProductToCart,
     toggleModalWishlist,
+    renderAdminDashboard,
     renderCategories,
     renderProducts,
     renderSearchDropdown,
@@ -84,6 +87,7 @@ const VIEW_PATHS = {
     home: () => buildSearchUrl(),
     cart: () => "/cart",
     orders: () => "/orders",
+    admin: () => "/admin",
     wishlist: () => "/wishlist",
     checkout: () => "/checkout"
 };
@@ -97,7 +101,8 @@ const navigate = createNavigator(
             updateRazorpayBanner();
         },
         wishlist: renderWishlist,
-        orders: renderOrders
+        orders: renderOrders,
+        admin: renderAdminDashboard
     },
     (view) => {
         const path = VIEW_PATHS[view] ? VIEW_PATHS[view]() : "/";
@@ -157,7 +162,10 @@ Object.assign(window, {
     handleSaveProfile,
     logoutUser,
     openAdminModal,
+    openEditProductModal,
     closeAdminModal,
+    deleteProduct,
+    renderAdminDashboard,
     handleAddProduct,
     handleSearch,
     clearSearch,

@@ -23,10 +23,15 @@ def _can_access_order(order_row):
     return (user_id and order_row["user_id"] == user_id) or (order_row["order_id"] in guest_ids)
 
 
+class StockError(ValueError):
+    """Raised when requested order quantity exceeds available product stock."""
+
+
 def _calculate_order_pricing(db, cart_items, coupon_code):
-    """Verify cart items against database prices and compute authoritative totals."""
+    """Verify cart items against database prices & stock, and compute authoritative totals."""
     verified_items = []
     subtotal = 0
+    requested_by_product = {}
 
     for item in cart_items:
         pid = item.get("id")
@@ -38,6 +43,15 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
         p = db.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
         if not p:
             continue
+
+        available = p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15
+        total_requested = requested_by_product.get(p["id"], 0) + qty
+        if available <= 0:
+            raise StockError(f"{p['name']} is out of stock")
+        if available < total_requested:
+            raise StockError(f"Only {available} left in stock for {p['name']}")
+        requested_by_product[p["id"]] = total_requested
+
         subtotal += p["price"] * qty
         verified_items.append(
             {
@@ -85,6 +99,14 @@ def _save_order(db, verified_items, total, address, payment_method, payment_id):
             json.dumps(address),
         ),
     )
+
+    # Deduct ordered quantities from product stock (engine-agnostic)
+    for item in verified_items:
+        p = db.execute("SELECT stock FROM products WHERE id = ?", (item["id"],)).fetchone()
+        if p:
+            current_stock = p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15
+            new_stock = max(0, current_stock - int(item["qty"]))
+            db.execute("UPDATE products SET stock = ? WHERE id = ?", (new_stock, item["id"]))
 
     if user_id:
         db.execute(
@@ -190,9 +212,12 @@ def create_order():
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
-    verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
-        db, cart_items, coupon_code
-    )
+    try:
+        verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+            db, cart_items, coupon_code
+        )
+    except StockError as exc:
+        return jsonify({"error": str(exc)}), 400
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
@@ -210,9 +235,12 @@ def create_razorpay_order():
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
-    verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
-        db, cart_items, coupon_code
-    )
+    try:
+        verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+            db, cart_items, coupon_code
+        )
+    except StockError as exc:
+        return jsonify({"error": str(exc)}), 400
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
@@ -277,9 +305,12 @@ def verify_razorpay_order():
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
-    verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
-        db, cart_items, coupon_code
-    )
+    try:
+        verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+            db, cart_items, coupon_code
+        )
+    except StockError as exc:
+        return jsonify({"error": str(exc)}), 400
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
@@ -337,10 +368,21 @@ def cancel_order(order_id):
     order = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
     if not order or not _can_access_order(order):
         return jsonify({"error": "Order not found"}), 404
+    if order["status"] == "Cancelled":
+        return jsonify({"error": "Order is already cancelled"}), 400
     if order["stage_index"] >= 2:
         return jsonify({"error": "Shipped or delivered orders cannot be cancelled"}), 400
 
     db.execute("UPDATE orders SET status = 'Cancelled' WHERE order_id = ?", (order_id,))
+
+    # Restore ordered item quantities back to product stock
+    for item in json.loads(order["items_json"]):
+        p = db.execute("SELECT stock FROM products WHERE id = ?", (item["id"],)).fetchone()
+        if p:
+            current_stock = p["stock"] if "stock" in p.keys() and p["stock"] is not None else 0
+            new_stock = current_stock + int(item.get("qty", 1))
+            db.execute("UPDATE products SET stock = ? WHERE id = ?", (new_stock, item["id"]))
+
     db.commit()
     updated = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
     return jsonify(serialize_order(updated))

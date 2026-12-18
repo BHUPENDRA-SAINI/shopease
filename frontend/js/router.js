@@ -52,6 +52,10 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
                 navigate("orders", { skipHistory: true });
                 return;
             }
+            if (pathname === "/admin") {
+                navigate("admin", { skipHistory: true });
+                return;
+            }
             if (pathname === "/wishlist") {
                 navigate("wishlist", { skipHistory: true });
                 return;

@@ -1,6 +1,7 @@
 import os
 from flask import Flask, jsonify, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
+from auth_utils import require_admin
 from config import (
     COUPONS,
     DELIVERY_FEE,
@@ -44,6 +45,7 @@ def create_app(test_config=None):
     @app.route("/checkout")
     @app.route("/wishlist")
     @app.route("/orders")
+    @app.route("/admin")
     @app.route("/search")
     @app.route("/product/<int:product_id>")
     def serve_index(product_id=None):
@@ -60,6 +62,30 @@ def create_app(test_config=None):
                 "deliveryFee": DELIVERY_FEE,
                 "razorpayEnabled": rzp["enabled"],
                 "razorpayKeyId": rzp["key_id"] if rzp["enabled"] else "",
+            }
+        )
+
+    @app.route("/api/admin/stats", methods=["GET"])
+    @require_admin
+    def admin_stats():
+        db = get_db()
+        orders = db.execute("SELECT total, status FROM orders").fetchall()
+        products = db.execute("SELECT stock FROM products").fetchall()
+
+        total_revenue = sum(o["total"] for o in orders if o["status"] != "Cancelled")
+        total_orders = len(orders)
+        pending_orders = sum(1 for o in orders if o["status"] not in ("Delivered", "Cancelled"))
+        total_products = len(products)
+        low_stock_count = sum(
+            1 for p in products if (p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15) <= 5
+        )
+        return jsonify(
+            {
+                "totalRevenue": total_revenue,
+                "totalOrders": total_orders,
+                "pendingOrders": pending_orders,
+                "totalProducts": total_products,
+                "lowStockCount": low_stock_count,
             }
         )
 

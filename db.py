@@ -620,7 +620,8 @@ def init_db(db_path=None, database_url=None):
                 delivery_days INTEGER DEFAULT 2,
                 badge TEXT DEFAULT '',
                 bought_label TEXT DEFAULT '',
-                tags TEXT DEFAULT ''
+                tags TEXT DEFAULT '',
+                stock INTEGER DEFAULT 15
             )
             """
         )
@@ -660,6 +661,7 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS badge TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS bought_label TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 15",
         ):
             db.execute(col_ddl)
     else:
@@ -696,7 +698,8 @@ def init_db(db_path=None, database_url=None):
                 delivery_days INTEGER DEFAULT 2,
                 badge TEXT DEFAULT '',
                 bought_label TEXT DEFAULT '',
-                tags TEXT DEFAULT ''
+                tags TEXT DEFAULT '',
+                stock INTEGER DEFAULT 15
             );
 
             CREATE TABLE IF NOT EXISTS reviews (
@@ -737,6 +740,7 @@ def init_db(db_path=None, database_url=None):
             "badge": "TEXT DEFAULT ''",
             "bought_label": "TEXT DEFAULT ''",
             "tags": "TEXT DEFAULT ''",
+            "stock": "INTEGER DEFAULT 15",
         }
         for col, col_def in migrations.items():
             if col not in existing_cols:
@@ -866,6 +870,7 @@ def serialize_product(row, reviews_list):
         "badge": row["badge"] if "badge" in keys and row["badge"] else "",
         "boughtLabel": row["bought_label"] if "bought_label" in keys and row["bought_label"] else "",
         "tags": row["tags"] if "tags" in keys and row["tags"] else "",
+        "stock": row["stock"] if "stock" in keys and row["stock"] is not None else 15,
         "reviewsList": reviews_list,
     }
 
