@@ -27,11 +27,11 @@ export async function loadProducts() {
         if (grid) {
             grid.className = "space-y-4";
             grid.innerHTML = `
-                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-10 text-center">
+                <div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#EF4444]/40 p-10 text-center">
                     <div class="text-3xl mb-2">⚠️</div>
-                    <h3 class="text-base font-bold text-[#0C0C14] dark:text-white">Unable to load products</h3>
-                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">${escapeHTML(err.message || "The server may still be waking up. Please try again.")}</p>
-                    <button onclick="loadProducts()" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full cursor-pointer">Retry</button>
+                    <h3 class="text-base font-bold text-[#0F172A] dark:text-white">Unable to load products</h3>
+                    <p class="text-xs text-slate-500 dark:text-[#64748B] mt-1 mb-4">${escapeHTML(err.message || "The server may still be waking up. Please try again.")}</p>
+                    <button onclick="loadProducts()" class="btn-primary text-xs font-bold px-5 py-2.5 rounded-full cursor-pointer">Retry</button>
                 </div>`;
         }
         throw err;
@@ -41,23 +41,38 @@ export async function loadProducts() {
 function renderSkeletons(showWakeMessage = false) {
     const grid = document.getElementById("product-grid");
     if (!grid) return;
-    grid.className = "space-y-4";
+    const isList = state.viewMode === "list";
     const notice = showWakeMessage
-        ? `<div class="bg-[#44142C]/15 dark:bg-[#44142C]/45 border border-[#642444] text-[#642444] dark:text-[#D9B06C] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
-                <span class="inline-block w-2 h-2 rounded-full bg-[#D9B06C] animate-pulse"></span>
+        ? `<div class="col-span-full bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-300 rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2 mb-3">
+                <span class="inline-block w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
                 <span>Waking up server... First load on free hosting can take up to 50 seconds.</span>
            </div>`
         : "";
-    grid.innerHTML = notice + [1, 2, 3].map(() => `
-        <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex gap-4">
-            <div class="w-44 h-36 rounded-xl skeleton-shimmer shrink-0"></div>
-            <div class="flex-1 space-y-3 py-1">
-                <div class="h-3 w-24 rounded skeleton-shimmer"></div>
-                <div class="h-5 w-3/4 rounded skeleton-shimmer"></div>
-                <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
-                <div class="h-8 w-32 rounded-full skeleton-shimmer mt-4"></div>
-            </div>
-        </div>`).join("");
+    if (isList) {
+        grid.className = "space-y-4";
+        grid.innerHTML = notice + [1, 2, 3].map(() => `
+            <div class="card-surface p-4 flex flex-col sm:flex-row gap-4">
+                <div class="w-full sm:w-[210px] aspect-[4/5] sm:aspect-square rounded-xl skeleton-shimmer shrink-0"></div>
+                <div class="flex-1 space-y-3 py-1">
+                    <div class="h-3 w-24 rounded skeleton-shimmer"></div>
+                    <div class="h-5 w-3/4 rounded skeleton-shimmer"></div>
+                    <div class="h-3 w-1/3 rounded skeleton-shimmer"></div>
+                    <div class="h-9 w-36 rounded-[10px] skeleton-shimmer mt-6"></div>
+                </div>
+            </div>`).join("");
+    } else {
+        grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5";
+        grid.innerHTML = notice + [1, 2, 3, 4, 5, 6].map(() => `
+            <div class="card-surface overflow-hidden">
+                <div class="aspect-[4/5] w-full skeleton-shimmer"></div>
+                <div class="p-4 space-y-2.5">
+                    <div class="h-3 w-20 rounded skeleton-shimmer"></div>
+                    <div class="h-4 w-5/6 rounded skeleton-shimmer"></div>
+                    <div class="h-5 w-24 rounded skeleton-shimmer mt-1"></div>
+                    <div class="h-9 w-full rounded-[10px] skeleton-shimmer mt-2"></div>
+                </div>
+            </div>`).join("");
+    }
 }
 
 function renderHeroFeatured() {
@@ -68,25 +83,25 @@ function renderHeroFeatured() {
     const specLine = (p.specs && p.specs.length) ? p.specs.slice(0, 2).join(" • ") : p.category;
     el.innerHTML = `
         <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#D9B06C]">✦ ShopEase Pick</span>
-            <span class="text-[11px] font-bold text-[#2ECC8B]">★ ${p.rating} (${p.reviews})</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#6366F1]">✦ ShopEase Pick</span>
+            <span class="text-[11px] font-bold text-[#10B981]">★ ${p.rating} (${p.reviews})</span>
         </div>
         <div class="flex items-center gap-3 my-auto">
-            <div onclick="openProductModal(${p.id})" class="w-24 h-24 rounded-xl bg-[#E4E4EC] p-1.5 shrink-0 cursor-pointer overflow-hidden">
+            <div onclick="openProductModal(${p.id})" class="w-24 h-24 rounded-xl bg-[#F1F5F9] p-1.5 shrink-0 cursor-pointer overflow-hidden">
                 <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover rounded-lg">
             </div>
             <div class="min-w-0 flex-1">
-                <div class="text-[11px] text-[#9E9EB3] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
-                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-white truncate cursor-pointer hover:text-[#642444]">${escapeHTML(p.name)}</h3>
-                <p class="text-[11px] text-[#9E9EB3] truncate mt-0.5">${escapeHTML(specLine)}</p>
+                <div class="text-[11px] text-[#64748B] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
+                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0F172A] dark:text-white truncate cursor-pointer hover:text-[#4F46E5]">${escapeHTML(p.name)}</h3>
+                <p class="text-[11px] text-[#64748B] truncate mt-0.5">${escapeHTML(specLine)}</p>
                 <div class="flex items-baseline gap-2 mt-1 tabular-nums">
-                    <span class="text-base font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                    ${discountPct > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#642444] text-white">${discountPct}% OFF</span>` : ""}
+                    <span class="text-base font-extrabold text-[#0F172A] dark:text-white">${formatINR(p.price)}</span>
+                    ${discountPct > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#4F46E5] text-white">${discountPct}% OFF</span>` : ""}
                 </div>
-                <div class="text-[11px] text-[#2ECC8B] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
+                <div class="text-[11px] text-[#10B981] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
             </div>
         </div>
-        <button onclick="addToCart(${p.id})" class="mt-3 w-full btn-wine text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
+        <button onclick="addToCart(${p.id})" class="mt-3 w-full btn-primary text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
 }
 
 export function renderRecentlyViewed() {
@@ -100,15 +115,15 @@ export function renderRecentlyViewed() {
     }
     el.classList.remove("hidden");
     el.innerHTML = `
-        <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-3">Recently Viewed</h2>
+        <h2 class="text-base font-extrabold text-[#0F172A] dark:text-white mb-3">Recently Viewed</h2>
         <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2">
             ${items.map((p) => `
-                <div onclick="openProductModal(${p.id})" class="min-w-[180px] max-w-[180px] bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
-                    <div class="bg-[#E4E4EC] rounded-lg h-28 overflow-hidden mb-2">
+                <div onclick="openProductModal(${p.id})" class="min-w-[180px] max-w-[180px] bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#4F46E5] transition shrink-0">
+                    <div class="bg-[#F1F5F9] rounded-lg h-28 overflow-hidden mb-2">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
                     </div>
-                    <div class="text-xs font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
-                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#D9B06C] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
+                    <div class="text-xs font-bold text-[#0F172A] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                    <div class="text-xs font-extrabold text-[#4F46E5] dark:text-[#6366F1] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
                 </div>`).join("")}
         </div>`;
 }
@@ -116,10 +131,10 @@ export function renderRecentlyViewed() {
 function getStockBadge(stock) {
     const qty = Number(stock ?? 15);
     if (qty <= 0) {
-        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[10px] font-bold">Out of Stock</span>`;
+        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] text-[10px] font-bold">Out of Stock</span>`;
     }
     if (qty <= 5) {
-        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[10px] font-bold">Only ${qty} left</span>`;
+        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#F59E0B]/20 text-[#6366F1] text-[10px] font-bold">Only ${qty} left</span>`;
     }
     return "";
 }
@@ -258,50 +273,50 @@ export async function renderAdminDashboard() {
 
     if (state.user?.role !== "admin") {
         el.innerHTML = `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-10 text-center max-w-lg mx-auto">
+            <div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-10 text-center max-w-lg mx-auto">
                 <div class="text-4xl mb-3">🛡️</div>
-                <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Admin access required</h2>
-                <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">Sign in with an administrator account to manage inventory, stock levels, and store metrics.</p>
+                <h2 class="text-lg font-extrabold text-[#0F172A] dark:text-white">Admin access required</h2>
+                <p class="text-sm text-slate-500 dark:text-[#64748B] mt-1 mb-5">Sign in with an administrator account to manage inventory, stock levels, and store metrics.</p>
                 ${config.demoAdminEnabled ? `
-                <button onclick="loginDemoAdmin().then(() => renderAdminDashboard())" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
+                <button onclick="loginDemoAdmin().then(() => renderAdminDashboard())" class="btn-primary font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
                     🛡️ 1-Click Demo Admin Login
                 </button>` : `
-                <button onclick="switchAuthTab('login'); openAuthModal();" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
+                <button onclick="switchAuthTab('login'); openAuthModal();" class="btn-primary font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
                     Sign In as Admin
                 </button>`}
             </div>`;
         return;
     }
 
-    el.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6">Loading store analytics...</div>`;
+    el.innerHTML = `<div class="text-sm text-[#64748B] py-6">Loading store analytics...</div>`;
 
     try {
         const analytics = await api("/api/admin/analytics");
         const rowsHtml = state.products.map((p) => {
             const stock = p.stock ?? 15;
             const stockBadge = stock <= 0
-                ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
+                ? `<span class="px-2.5 py-0.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] text-[11px] font-bold">Out of Stock</span>`
                 : stock <= 5
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[11px] font-bold">${stock} left</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[11px] font-bold">${stock} in stock</span>`;
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#F59E0B]/20 text-[#6366F1] text-[11px] font-bold">${stock} left</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[11px] font-bold">${stock} in stock</span>`;
             return `
-                <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
+                <tr class="border-t border-[#E2E8F0] dark:border-white/10 hover:bg-[#F1F5F9]/30 dark:hover:bg-[#1E293B]/60 transition">
                     <td class="px-4 py-3">
                         <div class="flex items-center gap-3">
-                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover bg-[#E4E4EC] shrink-0">
+                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover bg-[#F1F5F9] shrink-0">
                             <div class="min-w-0">
-                                <div class="font-bold text-[#0C0C14] dark:text-white truncate max-w-[220px]">${escapeHTML(p.name)}</div>
-                                <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.brand || "ShopEase")}</div>
+                                <div class="font-bold text-[#0F172A] dark:text-white truncate max-w-[220px]">${escapeHTML(p.name)}</div>
+                                <div class="text-[11px] text-slate-500 dark:text-[#64748B]">${escapeHTML(p.brand || "ShopEase")}</div>
                             </div>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#E4E4EC] whitespace-nowrap">${escapeHTML(p.category)}</td>
-                    <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(p.price)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#F1F5F9] whitespace-nowrap">${escapeHTML(p.category)}</td>
+                    <td class="px-4 py-3 font-bold text-[#0F172A] dark:text-white tabular-nums whitespace-nowrap">${formatINR(p.price)}</td>
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-2">
-                            <button onclick="openEditProductModal(${p.id})" class="px-3 py-1 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
-                            <button onclick="deleteProduct(${p.id})" class="px-3 py-1 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
+                            <button onclick="openEditProductModal(${p.id})" class="px-3 py-1 rounded-lg border border-[#E2E8F0] dark:border-white/15 hover:border-[#4F46E5] text-xs font-semibold text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer">Edit</button>
+                            <button onclick="deleteProduct(${p.id})" class="px-3 py-1 rounded-lg border border-[#EF4444]/40 text-xs font-semibold text-[#EF4444] hover:bg-[#EF4444]/10 cursor-pointer">Delete</button>
                         </div>
                     </td>
                 </tr>`;
@@ -309,43 +324,43 @@ export async function renderAdminDashboard() {
 
         el.innerHTML = `
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
-                    <div class="text-2xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
+                <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#64748B]">Total Revenue</div>
+                    <div class="text-2xl font-extrabold text-[#10B981] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
-                    <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
+                <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#64748B]">Total Orders</div>
+                    <div class="text-2xl font-extrabold text-[#0F172A] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
-                    <div class="text-2xl font-extrabold text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
+                <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#64748B]">Avg Order Value</div>
+                    <div class="text-2xl font-extrabold text-[#6366F1] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
-                    <div class="text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#E5A93B]" : "text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
+                <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#64748B]">Low Stock Alerts</div>
+                    <div class="text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#F59E0B]" : "text-[#10B981]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
+                <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-sm font-extrabold text-[#0F172A] dark:text-white mb-3">Orders by Stage</h3>
                     <div class="h-56 relative"><canvas id="chart-orders-stage"></canvas></div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Top Selling Products</h3>
+                <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-sm font-extrabold text-[#0F172A] dark:text-white mb-3">Top Selling Products</h3>
                     <div class="h-56 relative"><canvas id="chart-top-products"></canvas></div>
                 </div>
             </div>
 
-            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
-                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${state.products.length})</h2>
-                    <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
+            <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
+                <div class="px-5 py-4 border-b border-[#E2E8F0] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-extrabold text-[#0F172A] dark:text-white">Inventory Management (${state.products.length})</h2>
+                    <button onclick="navigate('orders')" class="text-xs font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">Manage Customer Orders →</button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
-                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                        <thead class="bg-[#F1F5F9]/60 dark:bg-[#1E293B] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#64748B]">
                             <tr>
                                 <th class="px-4 py-3">Product</th>
                                 <th class="px-4 py-3">Category</th>
@@ -364,7 +379,7 @@ export async function renderAdminDashboard() {
 
         if (typeof Chart !== "undefined") {
             const isDark = document.documentElement.classList.contains("dark");
-            const textColor = isDark ? "#E4E4EC" : "#0C0C14";
+            const textColor = isDark ? "#F1F5F9" : "#0F172A";
             const gridColor = isDark ? "rgba(228,228,236,0.08)" : "rgba(12,12,20,0.08)";
 
             const stageCtx = document.getElementById("chart-orders-stage")?.getContext("2d");
@@ -377,7 +392,7 @@ export async function renderAdminDashboard() {
                         labels: stageLabels,
                         datasets: [{
                             data: stageValues,
-                            backgroundColor: ["#642444", "#D9B06C", "#44142C", "#2ECC8B"],
+                            backgroundColor: ["#4F46E5", "#F59E0B", "#0EA5E9", "#10B981"],
                             borderWidth: 0
                         }]
                     },
@@ -399,7 +414,7 @@ export async function renderAdminDashboard() {
                         datasets: [{
                             label: "Units Sold",
                             data: top.length ? top.map((p) => p.unitsSold) : [0],
-                            backgroundColor: "#642444",
+                            backgroundColor: isDark ? "#6366F1" : "#4F46E5",
                             borderRadius: 6
                         }]
                     },
@@ -417,7 +432,7 @@ export async function renderAdminDashboard() {
             }
         }
     } catch (err) {
-        el.innerHTML = `<div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-6 text-sm text-[#E05263]">${escapeHTML(err.message)}</div>`;
+        el.innerHTML = `<div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#EF4444]/40 p-6 text-sm text-[#EF4444]">${escapeHTML(err.message)}</div>`;
     }
 }
 
@@ -561,8 +576,8 @@ export function setViewMode(mode) {
     const gridBtn = document.getElementById("view-btn-grid");
     if (listBtn && gridBtn) {
         const isList = mode === "list";
-        listBtn.className = `px-2.5 py-1 cursor-pointer ${isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`;
-        gridBtn.className = `px-2.5 py-1 cursor-pointer ${!isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`;
+        listBtn.className = `px-2.5 py-1.5 cursor-pointer transition ${isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"}`;
+        gridBtn.className = `px-2.5 py-1.5 cursor-pointer transition ${!isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"}`;
     }
     renderProducts();
 }
@@ -596,7 +611,7 @@ export function setMinDiscount(pct) {
     state.minDiscount = state.minDiscount === pct ? 0 : pct;
     document.querySelectorAll(".discount-filter-btn").forEach((btn) => {
         const active = Number(btn.dataset.discount) === state.minDiscount;
-        btn.classList.toggle("bg-[#642444]", active);
+        btn.classList.toggle("bg-[#4F46E5]", active);
         btn.classList.toggle("text-white", active);
         btn.classList.toggle("font-bold", active);
     });
@@ -650,12 +665,12 @@ export function renderBrandFilters() {
     const brands = [...new Set(state.products.map((p) => p.brand || "ShopEase"))].sort();
     const visible = state.showAllBrands ? brands : brands.slice(0, 6);
     container.innerHTML = visible.map((b) => `
-        <label class="flex items-center gap-2 text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
-            <input type="checkbox" ${state.selectedBrands.includes(b) ? "checked" : ""} onchange="toggleBrand('${escapeHTML(b)}', this.checked)" class="accent-[#642444] rounded">
+        <label class="flex items-center gap-2 text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer">
+            <input type="checkbox" ${state.selectedBrands.includes(b) ? "checked" : ""} onchange="toggleBrand('${escapeHTML(b)}', this.checked)" class="accent-[#4F46E5] rounded">
             <span>${escapeHTML(b)}</span>
         </label>
     `).join("") + (brands.length > 6 ? `
-        <button onclick="toggleShowAllBrands()" class="text-[11px] font-bold text-[#642444] dark:text-[#E4E4EC] hover:underline mt-1 cursor-pointer">
+        <button onclick="toggleShowAllBrands()" class="text-[11px] font-bold text-[#4F46E5] dark:text-[#F1F5F9] hover:underline mt-1 cursor-pointer">
             ${state.showAllBrands ? "See less" : `See more (${brands.length - 6})`}
         </button>` : "");
 }
@@ -685,7 +700,7 @@ export function resetFilters() {
     if (free) free.checked = false;
     if (minIn) minIn.value = "";
     if (maxIn) maxIn.value = "";
-    document.querySelectorAll(".discount-filter-btn").forEach((b) => b.classList.remove("bg-[#642444]", "text-white", "font-bold"));
+    document.querySelectorAll(".discount-filter-btn").forEach((b) => b.classList.remove("bg-[#4F46E5]", "text-white", "font-bold"));
     clearSearch();
     renderCategories();
     renderBrandFilters();
@@ -722,7 +737,7 @@ function renderPopularIdeas(list) {
     if (!el) return;
     const tags = [...new Set(list.flatMap((p) => (p.tags || "").split(",").map((t) => t.trim()).filter(Boolean)))].slice(0, 6);
     el.innerHTML = tags.map((t) => `
-        <button onclick="handleSearch('${escapeHTML(t)}')" class="px-2.5 py-1 rounded-full border border-[#D5D5E0] dark:border-white/15 bg-[#E4E4EC]/60 dark:bg-[#0C0C14] hover:bg-[#44142C] hover:text-white text-xs font-medium transition cursor-pointer">
+        <button onclick="handleSearch('${escapeHTML(t)}')" class="px-2.5 py-1 rounded-full border border-[#E2E8F0] dark:border-white/15 bg-[#F1F5F9]/60 dark:bg-[#0F172A] hover:bg-[#312E81] hover:text-white text-xs font-medium transition cursor-pointer">
             ${escapeHTML(t)}
         </button>`).join("");
 }
@@ -739,7 +754,7 @@ function renderActiveFilterChips() {
     state.selectedBrands.forEach((b) => chips.push({ label: b, clear: `toggleBrand('${escapeHTML(b)}', false)` }));
 
     el.innerHTML = chips.map((c) => `
-        <button onclick="${c.clear}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#44142C] text-white text-[11px] font-semibold cursor-pointer">
+        <button onclick="${c.clear}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#312E81] text-white text-[11px] font-semibold cursor-pointer">
             <span>${escapeHTML(c.label)}</span><span>×</span>
         </button>`).join("");
 }
@@ -755,33 +770,33 @@ function renderSpotlight(list) {
     const leadBrand = top[0].brand || "ShopEase";
     const initial = leadBrand.charAt(0).toUpperCase();
     el.innerHTML = `
-        <div class="bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-2xl p-4 shadow-sm">
+        <div class="bg-white dark:bg-[#111827] border border-[#E2E8F0] dark:border-white/10 rounded-2xl p-4 shadow-sm">
             <div class="flex items-center justify-between gap-3 mb-3">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-signature text-white font-black text-sm flex items-center justify-center border border-[#642444]">${escapeHTML(initial)}</div>
+                    <div class="w-8 h-8 rounded-lg bg-signature text-white font-black text-sm flex items-center justify-center border border-[#4F46E5]">${escapeHTML(initial)}</div>
                     <div>
-                        <div class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(leadBrand)} Top Picks</div>
-                        <button onclick="toggleBrand('${escapeHTML(leadBrand)}', true)" class="text-[11px] font-semibold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">
+                        <div class="text-sm font-extrabold text-[#0F172A] dark:text-white">${escapeHTML(leadBrand)} Top Picks</div>
+                        <button onclick="toggleBrand('${escapeHTML(leadBrand)}', true)" class="text-[11px] font-semibold text-[#4F46E5] dark:text-[#F1F5F9] hover:underline cursor-pointer">
                             Featured Collection · Shop ${escapeHTML(leadBrand)} ›
                         </button>
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <button onclick="scrollSpotlight(-1)" aria-label="Previous" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">‹</button>
-                    <button onclick="scrollSpotlight(1)" aria-label="Next" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
+                    <button onclick="scrollSpotlight(-1)" aria-label="Previous" class="w-7 h-7 rounded-full border border-[#E2E8F0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#312E81] hover:text-white cursor-pointer">‹</button>
+                    <button onclick="scrollSpotlight(1)" aria-label="Next" class="w-7 h-7 rounded-full border border-[#E2E8F0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#312E81] hover:text-white cursor-pointer">›</button>
                 </div>
             </div>
             <div id="spotlight-track" class="flex gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory">
                 ${top.map((p) => `
-                    <div onclick="openProductModal(${p.id})" class="w-full md:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/10 hover:border-[#642444] cursor-pointer transition">
-                        <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] shrink-0 overflow-hidden">
+                    <div onclick="openProductModal(${p.id})" class="w-full md:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#F1F5F9]/50 dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-white/10 hover:border-[#4F46E5] cursor-pointer transition">
+                        <div class="w-20 h-20 rounded-lg bg-[#F1F5F9] shrink-0 overflow-hidden">
                             <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
                         </div>
                         <div class="min-w-0 flex-1">
-                            <div class="text-xs font-bold text-[#0C0C14] dark:text-white line-clamp-2">${escapeHTML(p.name)}</div>
+                            <div class="text-xs font-bold text-[#0F172A] dark:text-white line-clamp-2">${escapeHTML(p.name)}</div>
                             <div class="text-[11px] text-amber-400 font-bold mt-0.5">★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></div>
                             <div class="flex items-baseline gap-1.5 mt-1 tabular-nums">
-                                <span class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                                <span class="text-sm font-extrabold text-[#0F172A] dark:text-white">${formatINR(p.price)}</span>
                                 ${p.mrp > p.price ? `<span class="text-[11px] text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
                             </div>
                         </div>
@@ -814,8 +829,8 @@ function renderNarrowSearchStrip(list) {
 
     el.innerHTML = `
         <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Narrow your search</h3>
-            <button onclick="scrollNarrowStrip(1)" aria-label="Scroll right" class="w-6 h-6 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-xs hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
+            <h3 class="text-sm font-extrabold text-[#0F172A] dark:text-white">Narrow your search</h3>
+            <button onclick="scrollNarrowStrip(1)" aria-label="Scroll right" class="w-6 h-6 rounded-full border border-[#E2E8F0] dark:border-white/15 flex items-center justify-center text-xs hover:bg-[#312E81] hover:text-white cursor-pointer">›</button>
         </div>
         <div id="narrow-track" class="flex gap-2.5 overflow-x-auto no-scrollbar scroll-smooth pb-1">
             ${pills.map((pill) => {
@@ -823,10 +838,10 @@ function renderNarrowSearchStrip(list) {
                 return `
                     <button onclick="toggleNarrowTag('${escapeHTML(pill.label)}')" class="shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
                         active
-                            ? "bg-[#642444] border-[#642444] text-white"
-                            : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"
+                            ? "bg-[#4F46E5] border-[#4F46E5] text-white"
+                            : "bg-white dark:bg-[#111827] border-[#E2E8F0] dark:border-white/15 text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#4F46E5]"
                     }">
-                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#E4E4EC]">
+                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#F1F5F9]">
                         <span class="whitespace-nowrap">${escapeHTML(pill.label)}</span>
                     </button>`;
             }).join("")}
@@ -876,7 +891,7 @@ export function renderProducts() {
     if (countLabel) {
         const rangeText = list.length ? `Showing 1–${list.length} of ${state.products.length} results` : `Showing 0 of ${state.products.length} results`;
         countLabel.innerHTML = state.searchQuery
-            ? `${rangeText} for <span class="font-bold px-1.5 py-0.5 rounded bg-[#44142C] text-white">"${escapeHTML(state.searchQuery)}"</span>`
+            ? `${rangeText} for <span class="font-bold px-1.5 py-0.5 rounded bg-[#312E81] text-white">"${escapeHTML(state.searchQuery)}"</span>`
             : rangeText;
     }
 
@@ -902,84 +917,89 @@ export function renderProducts() {
         const badgeText = p.badge || (discountPct >= 35 ? "Limited time deal" : "");
 
         if (isList) {
+            const outOfStock = (p.stock ?? 15) <= 0;
             return `
-                <article class="bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] transition flex flex-col sm:flex-row">
-                    <div class="relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] p-3 flex items-center justify-center">
-                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 sm:h-48 object-cover rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300">
-                        ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">${escapeHTML(badgeText)}</span>` : ""}
-                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
-                            <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
+                <article class="group card-surface overflow-hidden flex flex-col sm:flex-row">
+                    <div class="relative w-full sm:w-[220px] aspect-[4/3] sm:aspect-square shrink-0 product-img-frame cursor-pointer" onclick="openProductModal(${p.id})">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover ${outOfStock ? "opacity-60 grayscale-[35%]" : ""}">
+                        ${outOfStock ? `<div class="absolute inset-0 bg-slate-900/45 flex items-center justify-center"><span class="px-3 py-1 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow">Out of Stock</span></div>` : ""}
+                        ${badgeText && !outOfStock ? `<span class="absolute top-3 left-3 bg-slate-900/85 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-xs">${escapeHTML(badgeText)}</span>` : ""}
+                        <button onclick="event.stopPropagation(); toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/90 shadow-sm border border-slate-200/80 dark:border-slate-700 flex items-center justify-center cursor-pointer transition hover:scale-105">
+                            <svg class="w-4 h-4 ${isWished ? "text-rose-500 fill-rose-500" : "text-slate-600 dark:text-slate-300"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                         </button>
                     </div>
-                    <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                    <div class="p-5 flex-1 flex flex-col justify-between gap-3">
                         <div>
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
-                            <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
-                            <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
-                                <span class="font-bold text-amber-400">${p.rating} ★★★★☆</span>
-                                <span class="text-slate-500 dark:text-[#A1A1B5]">(${p.reviews})</span>
-                                ${p.boughtLabel ? `<span class="text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">${escapeHTML(p.brand || "ShopEase")} · <span class="text-slate-500 dark:text-slate-400">${escapeHTML(p.category)}</span></div>
+                            <h3 onclick="openProductModal(${p.id})" class="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
+                            <div class="flex items-center gap-2 text-xs mt-1.5 flex-wrap">
+                                <span class="font-semibold text-amber-500">★ ${p.rating}</span>
+                                <span class="text-slate-500 dark:text-slate-400">(${p.reviews})</span>
+                                ${p.boughtLabel ? `<span class="text-slate-500 dark:text-slate-400">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
                                 ${getStockBadge(p.stock)}
                             </div>
-                            ${discountPct >= 20 ? `<span class="inline-block mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
+                            ${discountPct >= 20 ? `<span class="inline-block mt-2 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 text-[10px] font-bold px-2 py-0.5 rounded-full">Save ${discountPct}%</span>` : ""}
                         </div>
-                        <div class="flex flex-wrap items-end justify-between gap-3 pt-1">
+                        <div class="flex flex-wrap items-end justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                             <div>
                                 <div class="flex items-baseline gap-2 tabular-nums">
-                                    <span class="text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                                    ${p.mrp > p.price ? `<span class="text-xs text-slate-500 dark:text-[#A1A1B5] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-xs font-bold text-[#642444] dark:text-[#E4E4EC]">(${discountPct}% off)</span>` : ""}
+                                    <span class="font-display text-xl font-extrabold text-slate-900 dark:text-white">${formatINR(p.price)}</span>
+                                    ${p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span> <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">(${discountPct}% off)</span>` : ""}
                                 </div>
-                                <div class="text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${getDeliveryLabel(p)}</div>
                             </div>
                             <div class="flex items-center gap-2">
                                 ${(() => {
-                                    if ((p.stock ?? 15) <= 0) {
-                                        return `<button disabled class="px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
+                                    if (outOfStock) {
+                                        return `<button disabled class="px-5 py-2.5 rounded-[10px] bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-semibold cursor-not-allowed">Out of Stock</button>`;
                                     }
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
-                                        return `<div class="inline-flex items-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
-                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', -1)" class="px-3 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                        return `<div class="inline-flex items-center rounded-[10px] border border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold">
+                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', -1)" class="px-3 py-2 cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
-                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', 1)" class="px-3 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', 1)" class="px-3 py-2 cursor-pointer">+</button>
                                         </div>`;
                                     }
-                                    return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
+                                    return `<button onclick="addToCart(${p.id})" class="btn-primary text-xs font-semibold px-5 py-2.5 cursor-pointer">Add to Cart</button>`;
                                 })()}
-                                <button onclick="openProductModal(${p.id})" class="px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
+                                <button onclick="openProductModal(${p.id})" class="px-4 py-2.5 rounded-[10px] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-indigo-500 cursor-pointer">Quick View</button>
                             </div>
                         </div>
                     </div>
                 </article>`;
         }
 
+        const outOfStock = (p.stock ?? 15) <= 0;
         return `
-            <article class="group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] transition flex flex-col">
-                <div class="relative overflow-hidden bg-[#E4E4EC] p-3">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 object-cover rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300">
-                    ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">${escapeHTML(badgeText)}</span>` : ""}
-                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
-                        <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
+            <article class="group card-surface overflow-hidden flex flex-col">
+                <div class="relative aspect-[4/5] w-full product-img-frame cursor-pointer" onclick="openProductModal(${p.id})">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" class="w-full h-full object-cover ${outOfStock ? "opacity-60 grayscale-[35%]" : ""}">
+                    ${outOfStock ? `<div class="absolute inset-0 bg-slate-900/45 flex items-center justify-center"><span class="px-3 py-1 rounded-full bg-white text-slate-900 text-[11px] font-bold shadow">Out of Stock</span></div>` : ""}
+                    ${badgeText && !outOfStock ? `<span class="absolute top-3 left-3 bg-slate-900/85 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-xs">${escapeHTML(badgeText)}</span>` : ""}
+                    ${!outOfStock && discountPct > 0 ? `<span class="absolute bottom-3 left-3 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-xs">${discountPct}% OFF</span>` : ""}
+                    <button onclick="event.stopPropagation(); toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 dark:bg-slate-900/90 shadow-sm border border-slate-200/80 dark:border-slate-700 flex items-center justify-center cursor-pointer transition hover:scale-105">
+                        <svg class="w-4 h-4 ${isWished ? "text-rose-500 fill-rose-500" : "text-slate-600 dark:text-slate-300"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                     </button>
                 </div>
                 <div class="p-4 flex flex-col flex-grow justify-between gap-2.5">
                     <div>
-                        <div class="text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")}</div>
-                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5">${escapeHTML(p.name)}</h3>
-                        <div class="flex items-center gap-2 text-xs text-amber-400 font-bold mt-1 flex-wrap">
-                            <span>★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></span>
-                            ${getStockBadge(p.stock)}
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">${escapeHTML(p.category)}</span>
+                            <span class="font-semibold text-amber-500">★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></span>
                         </div>
+                        <h3 onclick="openProductModal(${p.id})" class="font-display font-bold text-slate-900 dark:text-white text-sm leading-snug cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 line-clamp-2 mt-1">${escapeHTML(p.name)}</h3>
+                        <div class="mt-1">${getStockBadge(p.stock)}</div>
                     </div>
                     <div>
-                        <div class="flex items-baseline gap-1.5 mb-1 tabular-nums">
-                            <span class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                        <div class="flex items-baseline gap-2 mb-1 tabular-nums">
+                            <span class="font-display text-lg font-extrabold text-slate-900 dark:text-white">${formatINR(p.price)}</span>
                             ${p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
                         </div>
-                        <div class="text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2.5">${getDeliveryLabel(p)}</div>
-                        ${(p.stock ?? 15) <= 0
-                            ? `<button disabled class="w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
-                            : `<button onclick="addToCart(${p.id})" class="w-full btn-wine text-xs font-bold py-2.5 rounded-full cursor-pointer">Add to Cart</button>`}
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">${getDeliveryLabel(p)}</div>
+                        ${outOfStock
+                            ? `<button disabled class="w-full bg-slate-100 dark:bg-slate-800 text-slate-400 text-xs font-semibold py-2.5 rounded-[10px] cursor-not-allowed">Out of Stock</button>`
+                            : `<button onclick="addToCart(${p.id})" class="w-full btn-primary text-xs font-semibold py-2.5 cursor-pointer">Add to Cart</button>`}
                     </div>
                 </div>
             </article>`;
@@ -995,6 +1015,8 @@ export function selectVariant(variant) {
         btn.classList.toggle("dark:bg-indigo-950/60", active);
         btn.classList.toggle("text-indigo-700", active);
         btn.classList.toggle("dark:text-indigo-300", active);
+        btn.classList.toggle("ring-2", active);
+        btn.classList.toggle("ring-indigo-500/30", active);
     });
 }
 
@@ -1074,13 +1096,13 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
             </div>
 
             <div class="flex items-center justify-between gap-2 pt-1">
-                ${getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">In Stock (${p.stock ?? 15})</span>`}
+                ${getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[10px] font-bold">In Stock (${p.stock ?? 15})</span>`}
             </div>
             <div class="flex gap-2.5 pt-2">
                 ${(p.stock ?? 15) <= 0
-                    ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
-                    : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
-                <button onclick="toggleModalWishlist(${p.id})" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
+                    ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#64748B] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
+                    : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-primary font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
+                <button onclick="toggleModalWishlist(${p.id})" class="px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
             </div>
         </div>`;
 

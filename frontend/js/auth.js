@@ -26,7 +26,7 @@ export function updateAuthUI() {
     if (state.user) {
         const firstName = state.user.name.split(" ")[0];
         if (desktopBtn) {
-            desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-white flex items-center gap-1.5"><span>Account</span>${admin ? `<span class="px-1.5 py-0.2 rounded bg-[#642444] text-[#D9B06C] text-[9px] font-extrabold tracking-wider">ADMIN</span>` : ""}</div>`;
+            desktopBtn.innerHTML = `<div class="text-[10px] text-slate-500 dark:text-slate-400">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5"><span>Account</span>${admin ? `<span class="px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[9px] font-extrabold tracking-wider">ADMIN</span>` : ""}</div>`;
         }
         if (mobileBtn) mobileBtn.textContent = firstName;
         if (checkoutHint) checkoutHint.textContent = `Signed in as ${firstName}`;
@@ -37,7 +37,7 @@ export function updateAuthUI() {
         }
     } else {
         if (desktopBtn) {
-            desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, Guest</div><div class="text-xs font-bold text-white">Account</div>`;
+            desktopBtn.innerHTML = `<div class="text-[10px] text-slate-500 dark:text-slate-400">Hello, Guest</div><div class="text-xs font-bold text-slate-900 dark:text-white">Account</div>`;
         }
         if (mobileBtn) mobileBtn.textContent = "Login";
         if (checkoutHint) checkoutHint.textContent = "Login to auto-fill";
@@ -167,12 +167,12 @@ export async function handleForgotPassword(e) {
         });
         if (resultEl) {
             const devLink = data.devResetUrl
-                ? `<div class="mt-2 p-2.5 rounded-lg bg-[#44142C]/20 border border-[#642444]"><div class="text-[11px] text-[#D9B06C] font-bold mb-1">Local Dev Reset Link:</div><a href="${escapeHTML(data.devResetUrl)}" class="underline break-all text-white">${escapeHTML(data.devResetUrl)}</a></div>`
+                ? `<div class="mt-2 p-2.5 rounded-lg bg-[#312E81]/20 border border-[#4F46E5]"><div class="text-[11px] text-[#6366F1] font-bold mb-1">Local Dev Reset Link:</div><a href="${escapeHTML(data.devResetUrl)}" class="underline break-all text-white">${escapeHTML(data.devResetUrl)}</a></div>`
                 : "";
-            resultEl.innerHTML = `<div class="p-3 rounded-xl bg-[#2ECC8B]/15 text-[#2ECC8B] font-medium">${escapeHTML(data.message)}</div>${devLink}`;
+            resultEl.innerHTML = `<div class="p-3 rounded-xl bg-[#10B981]/15 text-[#10B981] font-medium">${escapeHTML(data.message)}</div>${devLink}`;
         }
     } catch (err) {
-        if (resultEl) resultEl.innerHTML = `<div class="text-[#E05263]">${escapeHTML(err.message)}</div>`;
+        if (resultEl) resultEl.innerHTML = `<div class="text-[#EF4444]">${escapeHTML(err.message)}</div>`;
     }
 }
 
@@ -183,21 +183,21 @@ export function renderResetPasswordView() {
     const token = params.get("token") || "";
     if (!token) {
         el.innerHTML = `
-            <h1 class="text-xl font-extrabold text-[#0C0C14] dark:text-white mb-2">Invalid Reset Link</h1>
-            <p class="text-sm text-[#9E9EB3] mb-4">This password reset link is missing a token.</p>
-            <button onclick="navigate('home')" class="btn-wine font-bold px-5 py-2.5 rounded-full text-sm cursor-pointer">Return Home</button>`;
+            <h1 class="text-xl font-extrabold text-[#0F172A] dark:text-white mb-2">Invalid Reset Link</h1>
+            <p class="text-sm text-[#64748B] mb-4">This password reset link is missing a token.</p>
+            <button onclick="navigate('home')" class="btn-primary font-bold px-5 py-2.5 rounded-full text-sm cursor-pointer">Return Home</button>`;
         return;
     }
     el.innerHTML = `
-        <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mb-1">Set New Password</h1>
-        <p class="text-xs text-[#9E9EB3] mb-5">Enter a new password (6+ characters) for your ShopEase account.</p>
+        <h1 class="text-2xl font-extrabold text-[#0F172A] dark:text-white mb-1">Set New Password</h1>
+        <p class="text-xs text-[#64748B] mb-5">Enter a new password (6+ characters) for your ShopEase account.</p>
         <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-3.5">
             <input id="reset-token" type="hidden" value="${escapeHTML(token)}">
             <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">New Password</label>
-                <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] mb-1">New Password</label>
+                <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
             </div>
-            <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Update Password</button>
+            <button type="submit" class="w-full btn-primary font-bold py-3 rounded-xl text-sm cursor-pointer">Update Password</button>
         </form>
         <div id="reset-result" class="mt-4 text-xs"></div>`;
 }
@@ -217,7 +217,7 @@ export async function handleResetPasswordSubmit(e, navigate) {
         switchAuthTab("login");
         openAuthModal();
     } catch (err) {
-        if (resultEl) resultEl.innerHTML = `<div class="text-[#E05263] font-medium">${escapeHTML(err.message)}</div>`;
+        if (resultEl) resultEl.innerHTML = `<div class="text-[#EF4444] font-medium">${escapeHTML(err.message)}</div>`;
     }
 }
 
@@ -228,39 +228,39 @@ export function renderAuthModal() {
     if (state.user) {
         const initial = state.user.name.charAt(0).toUpperCase();
         body.innerHTML = `
-            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#0F172A] dark:text-white font-bold text-sm cursor-pointer">✕</button>
             <div class="flex items-center gap-3.5 mb-5">
-                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#44142C] to-[#642444] text-white text-2xl font-extrabold flex items-center justify-center shadow">${escapeHTML(initial)}</div>
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#312E81] to-[#4F46E5] text-white text-2xl font-extrabold flex items-center justify-center shadow">${escapeHTML(initial)}</div>
                 <div>
-                    <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white flex items-center gap-2">${escapeHTML(state.user.name)}${isAdmin() ? `<span class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>` : ""}</h2>
-                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(state.user.email)}</p>
+                    <h2 class="text-xl font-extrabold text-[#0F172A] dark:text-white flex items-center gap-2">${escapeHTML(state.user.name)}${isAdmin() ? `<span class="px-2 py-0.5 rounded-full bg-[#4F46E5] text-[#6366F1] text-[10px] font-extrabold tracking-wider">ADMIN</span>` : ""}</h2>
+                    <p class="text-xs text-slate-500 dark:text-[#64748B]">${escapeHTML(state.user.email)}</p>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 mb-5">
-                <button onclick="closeAuthModal(); navigate('orders');" class="p-3 rounded-xl bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-left hover:border-[#642444] cursor-pointer">
-                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">Orders</div>
-                    <div class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${state.orders.length}</div>
+                <button onclick="closeAuthModal(); navigate('orders');" class="p-3 rounded-xl bg-[#F1F5F9]/60 dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/10 text-left hover:border-[#4F46E5] cursor-pointer">
+                    <div class="text-xs text-slate-500 dark:text-[#64748B]">Orders</div>
+                    <div class="text-lg font-extrabold text-[#0F172A] dark:text-white">${state.orders.length}</div>
                 </button>
-                <button onclick="closeAuthModal(); navigate('wishlist');" class="p-3 rounded-xl bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-left hover:border-[#642444] cursor-pointer">
-                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">Wishlist</div>
-                    <div class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${state.wishlist.length}</div>
+                <button onclick="closeAuthModal(); navigate('wishlist');" class="p-3 rounded-xl bg-[#F1F5F9]/60 dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/10 text-left hover:border-[#4F46E5] cursor-pointer">
+                    <div class="text-xs text-slate-500 dark:text-[#64748B]">Wishlist</div>
+                    <div class="text-lg font-extrabold text-[#0F172A] dark:text-white">${state.wishlist.length}</div>
                 </button>
             </div>
             <form onsubmit="handleSaveProfile(event)" class="space-y-3">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-[#9E9EB3]">Saved Delivery Details</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[#64748B]">Saved Delivery Details</h3>
                 <div class="grid grid-cols-2 gap-2.5">
-                    <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                    <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="px-3 py-2 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
+                    <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="px-3 py-2 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
                 </div>
-                <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
+                <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
                 <div class="grid grid-cols-2 gap-2.5">
-                    <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                    <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="px-3 py-2 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
+                    <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="px-3 py-2 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
                 </div>
                 <div class="flex gap-2.5 pt-2">
-                    <button type="submit" class="flex-1 btn-wine font-semibold py-2.5 rounded-xl text-sm cursor-pointer">Save Changes</button>
-                    <button type="button" onclick="logoutUser()" class="px-4 py-2.5 rounded-xl border border-[#E05263]/40 text-[#E05263] font-semibold text-sm cursor-pointer">Logout</button>
+                    <button type="submit" class="flex-1 btn-primary font-semibold py-2.5 rounded-xl text-sm cursor-pointer">Save Changes</button>
+                    <button type="button" onclick="logoutUser()" class="px-4 py-2.5 rounded-xl border border-[#EF4444]/40 text-[#EF4444] font-semibold text-sm cursor-pointer">Logout</button>
                 </div>
             </form>`;
         return;
@@ -268,68 +268,68 @@ export function renderAuthModal() {
 
     if (state.authTab === "forgot") {
         body.innerHTML = `
-            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#0F172A] dark:text-white font-bold text-sm cursor-pointer">✕</button>
             <div class="mb-5">
-                <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Reset Password</h2>
-                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter your email and we will send a password reset link.</p>
+                <h2 class="text-2xl font-extrabold text-[#0F172A] dark:text-white">Reset Password</h2>
+                <p class="text-slate-500 dark:text-[#64748B] text-sm mt-1">Enter your email and we will send a password reset link.</p>
             </div>
             <form onsubmit="handleForgotPassword(event)" class="space-y-3.5">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
-                    <input id="forgot-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] mb-1">Email Address</label>
+                    <input id="forgot-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
                 </div>
-                <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Send Reset Link</button>
+                <button type="submit" class="w-full btn-primary font-bold py-3 rounded-xl text-sm cursor-pointer">Send Reset Link</button>
             </form>
             <div id="forgot-result" class="mt-4 text-xs"></div>
-            <button onclick="switchAuthTab('login')" class="mt-4 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Back to Sign In</button>`;
+            <button onclick="switchAuthTab('login')" class="mt-4 w-full text-center text-xs font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">← Back to Sign In</button>`;
         return;
     }
 
     const isSignup = state.authTab === "signup";
     body.innerHTML = `
-        <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+        <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#0F172A] dark:text-white font-bold text-sm cursor-pointer">✕</button>
         <div class="mb-5">
-            <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">${isSignup ? "Create Account" : "Welcome Back"}</h2>
-            <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Accounts are stored securely.</p>
+            <h2 class="text-2xl font-extrabold text-[#0F172A] dark:text-white">${isSignup ? "Create Account" : "Welcome Back"}</h2>
+            <p class="text-slate-500 dark:text-[#64748B] text-sm mt-1">Accounts are stored securely.</p>
         </div>
-        <div class="grid grid-cols-2 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 rounded-xl mb-5 text-sm font-semibold">
-            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Login</button>
-            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Sign Up</button>
+        <div class="grid grid-cols-2 bg-[#F1F5F9] dark:bg-[#1E293B] p-1 rounded-xl mb-5 text-sm font-semibold">
+            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#4F46E5] text-[#4F46E5] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#64748B]"}">Login</button>
+            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#4F46E5] text-[#4F46E5] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#64748B]"}">Sign Up</button>
         </div>
         <form onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
             ${isSignup ? `
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Full Name</label>
-                    <input id="auth-name" required type="text" placeholder="e.g. Priya Nair" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] mb-1">Full Name</label>
+                    <input id="auth-name" required type="text" placeholder="e.g. Priya Nair" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Mobile Number</label>
-                    <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] mb-1">Mobile Number</label>
+                    <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
                 </div>` : ""}
             <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
-                <input id="auth-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] mb-1">Email Address</label>
+                <input id="auth-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC]">Password</label>
-                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Forgot password?</button>` : ""}
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1F5F9]">Password</label>
+                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">Forgot password?</button>` : ""}
                 </div>
-                <input id="auth-password" required type="password" minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="auth-password" required type="password" minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#4F46E5]">
             </div>
-            <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm transition cursor-pointer">
+            <button type="submit" class="w-full btn-primary font-bold py-3 rounded-xl text-sm transition cursor-pointer">
                 ${isSignup ? "Create Account" : "Sign In"}
             </button>
         </form>
         <div class="relative my-5 text-center">
-            <div class="border-t border-[#D6D6E2] dark:border-white/10"></div>
-            <span class="bg-white dark:bg-[#151522] px-3 text-xs text-[#9E9EB3] relative -top-2.5">or test quickly</span>
+            <div class="border-t border-[#E2E8F0] dark:border-white/10"></div>
+            <span class="bg-white dark:bg-[#111827] px-3 text-xs text-[#64748B] relative -top-2.5">or test quickly</span>
         </div>
-        <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#E4E4EC] transition cursor-pointer">
+        <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#E2E8F0] dark:border-white/15 hover:border-[#4F46E5] text-sm font-semibold text-[#0F172A] dark:text-[#F1F5F9] transition cursor-pointer">
             ⚡ 1-Click Demo User Login
         </button>
         ${config.demoAdminEnabled ? `
-        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-sm font-semibold transition cursor-pointer">
+        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#312E81]/15 dark:bg-[#312E81]/60 border border-[#4F46E5] hover:bg-[#4F46E5] text-[#4F46E5] dark:text-[#6366F1] hover:text-white text-sm font-semibold transition cursor-pointer">
             🛡️ 1-Click Demo Admin Login
         </button>` : ""}`;
 }

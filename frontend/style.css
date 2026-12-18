@@ -1,48 +1,130 @@
 :root {
-    --bg-base: #0C0C14;
-    --bg-elevated: #151522;
-    --bg-nested: #1E1E2E;
-    --plum: #44142C;
-    --wine: #642444;
-    --wine-hover: #822F59;
-    --wine-tint: rgba(100, 36, 68, 0.22);
-    --mist: #E4E4EC;
-    --white: #FFFFFF;
-    --muted: #9E9EB3;
-    --gold: #D9B06C;
-    --emerald: #2ECC8B;
-    --amber: #E5A93B;
-    --crimson: #E05263;
-    --border-dark: rgba(228, 228, 236, 0.09);
-    --border-light: #D6D6E2;
-    --signature-gradient: linear-gradient(135deg, #0C0C14 0%, #44142C 52%, #642444 100%);
+    --bg-canvas: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #F1F5F9;
+    --border-subtle: #E2E8F0;
+    --ink: #0F172A;
+    --ink-muted: #64748B;
+    --accent: #4F46E5;
+    --accent-hover: #4338CA;
+    --accent-soft: rgba(79, 70, 229, 0.09);
+    --emerald: #10B981;
+    --amber: #F59E0B;
+    --crimson: #EF4444;
+    --radius-card: 16px;
+    --radius-control: 10px;
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -4px rgba(15, 23, 42, 0.05);
+    --shadow-card-hover: 0 12px 28px -8px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+    --header-glass: rgba(255, 255, 255, 0.86);
+    --signature-gradient: linear-gradient(135deg, #0F172A 0%, #1E1B4B 52%, #4F46E5 100%);
+}
+
+.dark {
+    --bg-canvas: #0B1120;
+    --bg-surface: #111827;
+    --bg-elevated: #1E293B;
+    --border-subtle: #1E293B;
+    --ink: #F8FAFC;
+    --ink-muted: #94A3B8;
+    --accent: #6366F1;
+    --accent-hover: #818CF8;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --emerald: #34D399;
+    --amber: #FBBF24;
+    --crimson: #F87171;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 20px -6px rgba(0, 0, 0, 0.42);
+    --shadow-card-hover: 0 14px 32px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(99, 102, 241, 0.28);
+    --header-glass: rgba(11, 17, 32, 0.84);
+    --signature-gradient: linear-gradient(135deg, #0B1120 0%, #1E1B4B 52%, #4338CA 100%);
 }
 
 body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .font-display, .price-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .font-editorial {
-    font-family: 'Playfair Display', Georgia, serif;
-    font-style: italic;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.025em;
 }
 
+/* Core Surface & Brand Utilities */
 .bg-signature {
     background: var(--signature-gradient);
 }
 
-.btn-wine {
-    background-color: var(--wine);
-    color: var(--white);
-    transition: background-color 0.2s ease, transform 0.15s ease;
+.glass-header {
+    background-color: var(--header-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-subtle);
 }
 
-.btn-wine:hover {
-    background-color: var(--wine-hover);
+.card-surface {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+
+.card-surface:hover {
+    box-shadow: var(--shadow-card-hover);
+}
+
+.btn-primary, .btn-wine {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    background-color: var(--accent);
+    color: #FFFFFF;
+    border-radius: var(--radius-control);
+    transition: background-color 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+    box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+}
+
+.btn-primary:hover, .btn-wine:hover {
+    background-color: var(--accent-hover);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.30);
+}
+
+.btn-primary:active, .btn-wine:active {
+    transform: scale(0.98);
+}
+
+/* Product Image Hover Frame */
+.product-img-frame {
+    overflow: hidden;
+    background-color: var(--bg-elevated);
+}
+
+.product-img-frame img {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .product-img-frame img,
+article:hover .product-img-frame img {
+    transform: scale(1.04);
 }
 
 .tabular-nums {
     font-variant-numeric: tabular-nums;
+}
+
+/* Subtle cart count pulse */
+@keyframes badgePulse {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.28); }
+    100% { transform: scale(1); }
+}
+
+.badge-pulse {
+    animation: badgePulse 0.28s ease-out;
 }
 
 /* Skeleton shimmer */
@@ -52,7 +134,7 @@ body {
 }
 
 .skeleton-shimmer {
-    background: linear-gradient(90deg, rgba(228, 228, 236, 0.06) 25%, rgba(228, 228, 236, 0.14) 50%, rgba(228, 228, 236, 0.06) 75%);
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0.12) 25%, rgba(148, 163, 184, 0.24) 50%, rgba(148, 163, 184, 0.12) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.4s infinite linear;
 }
@@ -70,7 +152,7 @@ body {
 }
 
 .view-fade {
-    animation: fadeInUp 0.25s ease-out;
+    animation: fadeInUp 0.24s ease-out;
 }
 
 /* Slide-over cart drawer animation */
@@ -84,7 +166,7 @@ body {
 }
 
 .drawer-panel {
-    animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: slideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Custom sleek scrollbars */
@@ -98,12 +180,12 @@ body {
 }
 
 .custom-scroll::-webkit-scrollbar-thumb {
-    background-color: rgba(158, 158, 179, 0.35);
+    background-color: rgba(100, 116, 139, 0.32);
     border-radius: 9999px;
 }
 
 .custom-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(100, 36, 68, 0.75);
+    background-color: rgba(79, 70, 229, 0.65);
 }
 
 .no-scrollbar::-webkit-scrollbar {

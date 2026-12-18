@@ -54,15 +54,15 @@ export function downloadOrderInvoice(orderId) {
 <meta charset="UTF-8">
 <title>Invoice ${escapeHTML(o.orderId)} — ShopEase</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0C0C14; margin: 32px; background: #fff; }
-  .header { display: flex; justify-content: space-between; border-bottom: 3px solid #642444; padding-bottom: 16px; margin-bottom: 24px; }
-  .brand { font-size: 26px; font-weight: 800; color: #44142C; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0F172A; margin: 32px; background: #fff; }
+  .header { display: flex; justify-content: space-between; border-bottom: 3px solid #4F46E5; padding-bottom: 16px; margin-bottom: 24px; }
+  .brand { font-size: 26px; font-weight: 800; color: #312E81; }
   table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-  th { background: #E4E4EC; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; }
+  th { background: #F1F5F9; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; }
   .totals { margin-top: 20px; margin-left: auto; width: 280px; font-size: 14px; }
   .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
-  .grand { font-size: 18px; font-weight: 800; border-top: 2px solid #0C0C14; margin-top: 6px; padding-top: 8px; color: #44142C; }
-  .print-btn { margin-top: 24px; background: #642444; color: #fff; border: 0; padding: 10px 20px; border-radius: 999px; font-weight: 700; cursor: pointer; }
+  .grand { font-size: 18px; font-weight: 800; border-top: 2px solid #0F172A; margin-top: 6px; padding-top: 8px; color: #312E81; }
+  .print-btn { margin-top: 24px; background: #4F46E5; color: #fff; border: 0; padding: 10px 20px; border-radius: 999px; font-weight: 700; cursor: pointer; }
   @media print { .print-btn { display: none; } body { margin: 12px; } }
 </style>
 </head>
@@ -97,11 +97,11 @@ export function renderOrders() {
     if (!el) return;
     if (state.orders.length === 0) {
         el.innerHTML = `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-12 text-center">
+            <div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-12 text-center">
                 <div class="text-5xl mb-3">📦</div>
-                <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white">No orders yet</h2>
-                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Place an order or login to see your order history.</p>
-                <button onclick="navigate('home')" class="mt-4 btn-wine font-semibold px-6 py-2.5 rounded-full cursor-pointer">Shop Now</button>
+                <h2 class="text-lg font-bold text-[#0F172A] dark:text-white">No orders yet</h2>
+                <p class="text-slate-500 dark:text-[#64748B] text-sm mt-1">Place an order or login to see your order history.</p>
+                <button onclick="navigate('home')" class="mt-4 btn-primary font-semibold px-6 py-2.5 rounded-full cursor-pointer">Shop Now</button>
             </div>`;
         return;
     }
@@ -111,20 +111,20 @@ export function renderOrders() {
         const idx = o.stageIndex ?? 0;
         const delivered = o.status === "Delivered";
         return `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 overflow-hidden shadow-sm">
-                <div class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] px-5 py-3.5 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-white/10 overflow-hidden shadow-sm">
+                <div class="bg-[#F1F5F9]/60 dark:bg-[#1E293B] px-5 py-3.5 border-b border-[#E2E8F0] dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-sm">
                     <div class="flex flex-wrap gap-6">
-                        <div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Order ID</span><span class="font-bold text-[#0C0C14] dark:text-white">${o.orderId}</span></div>
-                        <div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Date</span><span class="font-semibold">${o.date}</span></div>
-                        <div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Total</span><span class="font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
-                        ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
+                        <div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Order ID</span><span class="font-bold text-[#0F172A] dark:text-white">${o.orderId}</span></div>
+                        <div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Date</span><span class="font-semibold">${o.date}</span></div>
+                        <div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Total</span><span class="font-bold text-[#4F46E5] dark:text-[#6366F1] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
+                        ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
                     <div class="flex items-center gap-2.5">
-                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${o.status}</span>
-                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Download Invoice</button>
-                        <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] hover:underline cursor-pointer">Print</button>
-                        ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}
-                        ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="text-xs font-semibold text-[#E05263] hover:underline cursor-pointer">Cancel</button>` : ""}
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#EF4444]/15 text-[#EF4444]" : delivered ? "bg-[#10B981]/15 text-[#10B981]" : "bg-[#4F46E5]/15 dark:bg-[#4F46E5]/40 text-[#4F46E5] dark:text-[#6366F1]"}">${o.status}</span>
+                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="text-xs font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">Download Invoice</button>
+                        <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] hover:underline cursor-pointer">Print</button>
+                        ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}
+                        ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="text-xs font-semibold text-[#EF4444] hover:underline cursor-pointer">Cancel</button>` : ""}
                     </div>
                 </div>
 
@@ -133,8 +133,8 @@ export function renderOrders() {
                     <div class="grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
                         ${config.orderStages.map((stage, i) => `
                             <div>
-                                <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#2ECC8B]" : "bg-[#642444]") : "bg-[#D6D6E2] dark:bg-white/10"}"></div>
-                                <span class="${i <= idx ? (delivered ? "text-[#2ECC8B]" : "text-[#642444] dark:text-[#D9B06C]") : "text-[#9E9EB3]"}">${stage}</span>
+                                <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#10B981]" : "bg-[#4F46E5]") : "bg-[#E2E8F0] dark:bg-white/10"}"></div>
+                                <span class="${i <= idx ? (delivered ? "text-[#10B981]" : "text-[#4F46E5] dark:text-[#6366F1]") : "text-[#64748B]"}">${stage}</span>
                             </div>`).join("")}
                     </div>
                 </div>` : ""}
