@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
+from config import is_demo_admin_enabled
 from db import DB_INTEGRITY_ERRORS, get_db, serialize_user
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -66,6 +67,8 @@ def auth_demo():
 
 @auth_bp.route("/demo-admin", methods=["POST"])
 def auth_demo_admin():
+    if not is_demo_admin_enabled():
+        return jsonify({"error": "Demo admin login is disabled in production"}), 403
     user = get_db().execute("SELECT * FROM users WHERE email = ?", ("admin@shopease.demo",)).fetchone()
     if not user:
         return jsonify({"error": "Demo admin account unavailable"}), 404

@@ -627,6 +627,40 @@ def test_razorpay_webhook_signature_and_status_update(app, client, monkeypatch):
         assert row["status"] == "Confirmed"
 
 
+def test_demo_admin_disabled_in_production(client, monkeypatch):
+    monkeypatch.setenv("ENABLE_DEMO_ADMIN", "false")
+
+    cfg = client.get("/api/config")
+    assert cfg.status_code == 200
+    assert cfg.get_json()["demoAdminEnabled"] is False
+
+    res = client.post("/api/auth/demo-admin")
+    assert res.status_code == 403
+    assert "disabled" in res.get_json()["error"].lower()
+
+
+def test_explicit_admin_seed_config(tmp_path, monkeypatch):
+    from app import create_app
+
+    monkeypatch.setenv("ENABLE_DEMO_ADMIN", "false")
+    monkeypatch.setenv("ADMIN_EMAIL", "owner@shopease.in")
+    monkeypatch.setenv("ADMIN_PASSWORD", "StrongPass!2026")
+
+    db_file = tmp_path / "prod_admin_test.db"
+    prod_app = create_app({"TESTING": True, "DB_PATH": str(db_file), "DATABASE_URL": ""})
+    c = prod_app.test_client()
+
+    # Demo admin login is disabled
+    assert c.post("/api/auth/demo-admin").status_code == 403
+    assert c.post("/api/auth/login", json={"email": "admin@shopease.demo", "password": "admin1234"}).status_code == 401
+
+    # Explicit admin login succeeds with role='admin'
+    ok = c.post("/api/auth/login", json={"email": "owner@shopease.in", "password": "StrongPass!2026"})
+    assert ok.status_code == 200
+    assert ok.get_json()["user"]["role"] == "admin"
+
+
+
 
 
 

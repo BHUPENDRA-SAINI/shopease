@@ -137,6 +137,7 @@ async function loadConfig() {
     config.razorpayKeyId = data.razorpayKeyId || "";
     config.razorpayLiveMode = Boolean(data.razorpayLiveMode);
     config.cloudinaryEnabled = Boolean(data.cloudinaryEnabled);
+    config.demoAdminEnabled = data.demoAdminEnabled !== false;
     updateRazorpayBanner();
 }
 

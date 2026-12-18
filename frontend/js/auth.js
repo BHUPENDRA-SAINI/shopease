@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { config, state } from "./state.js";
 import { escapeHTML, showToast } from "./ui.js";
 import { loadOrders } from "./orders.js";
 import { prefillCheckoutAddress } from "./cart.js";
@@ -241,7 +241,8 @@ export function renderAuthModal() {
         <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#E4E4EC] transition cursor-pointer">
             ⚡ 1-Click Demo User Login
         </button>
+        ${config.demoAdminEnabled ? `
         <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-sm font-semibold transition cursor-pointer">
             🛡️ 1-Click Demo Admin Login
-        </button>`;
+        </button>` : ""}`;
 }

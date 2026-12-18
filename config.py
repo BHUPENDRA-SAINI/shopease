@@ -51,6 +51,29 @@ def get_cloudinary_config():
     }
 
 
+def is_demo_admin_enabled():
+    """Return whether 1-click demo admin login is enabled."""
+    raw = os.environ.get("ENABLE_DEMO_ADMIN")
+    if raw is not None and raw.strip() != "":
+        return raw.strip().lower() in ("1", "true", "yes", "on")
+    return not (os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1")
+
+
+def get_admin_seed_config():
+    """Return admin email/password config for seeding without exposing defaults in production."""
+    env_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    env_password = os.environ.get("ADMIN_PASSWORD", "").strip()
+    explicit = bool(env_email and env_password)
+    email = env_email or "admin@shopease.demo"
+    if env_password:
+        password = env_password
+    elif is_demo_admin_enabled():
+        password = "admin1234"
+    else:
+        password = ""
+    return {"email": email, "password": password, "explicit": explicit}
+
+
 def get_secret_key():
     """Return the Flask secret key from SECRET_KEY or SHOPEASE_SECRET_KEY."""
     secret = (os.environ.get("SECRET_KEY") or os.environ.get("SHOPEASE_SECRET_KEY") or "").strip()

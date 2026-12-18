@@ -12,6 +12,7 @@ from config import (
     get_database_url,
     get_razorpay_config,
     get_secret_key,
+    is_demo_admin_enabled,
 )
 from db import DEFAULT_DB_PATH, close_db, get_db, init_db
 from routes.auth import auth_bp
@@ -71,6 +72,7 @@ def create_app(test_config=None):
                 "razorpayKeyId": rzp["key_id"] if rzp["enabled"] else "",
                 "razorpayLiveMode": rzp["key_id"].startswith("rzp_live_"),
                 "cloudinaryEnabled": get_cloudinary_config()["enabled"],
+                "demoAdminEnabled": is_demo_admin_enabled(),
             }
         )
 

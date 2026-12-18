@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { addToCart } from "./cart.js";
-import { getProduct, saveLocalState, state } from "./state.js";
+import { config, getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
 import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 
@@ -228,9 +228,13 @@ export async function renderAdminDashboard() {
                 <div class="text-4xl mb-3">🛡️</div>
                 <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Admin access required</h2>
                 <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">Sign in with an administrator account to manage inventory, stock levels, and store metrics.</p>
+                ${config.demoAdminEnabled ? `
                 <button onclick="loginDemoAdmin().then(() => renderAdminDashboard())" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
                     🛡️ 1-Click Demo Admin Login
-                </button>
+                </button>` : `
+                <button onclick="switchAuthTab('login'); openAuthModal();" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
+                    Sign In as Admin
+                </button>`}
             </div>`;
         return;
     }

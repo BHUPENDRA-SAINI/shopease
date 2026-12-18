@@ -3,7 +3,7 @@ import os
 import sqlite3
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
-from config import BASE_DIR
+from config import BASE_DIR, get_admin_seed_config, is_demo_admin_enabled
 
 try:
     import psycopg
@@ -827,22 +827,47 @@ def init_db(db_path=None, database_url=None):
             ),
         )
 
-    if not db.execute("SELECT id FROM users WHERE email = ?", ("admin@shopease.demo",)).fetchone():
-        db.execute(
-            """
-            INSERT INTO users (name, email, password_hash, phone, street, city, pin, role)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'admin')
-            """,
-            (
-                "ShopEase Admin",
-                "admin@shopease.demo",
-                generate_password_hash("admin1234"),
-                "9876500001",
-                "100 Prestige Tower, UB City",
-                "Bengaluru",
-                "560001",
-            ),
-        )
+    admin_cfg = get_admin_seed_config()
+    if admin_cfg["explicit"]:
+        existing_admin = db.execute("SELECT id FROM users WHERE email = ?", (admin_cfg["email"],)).fetchone()
+        if existing_admin:
+            db.execute(
+                "UPDATE users SET password_hash = ?, role = 'admin' WHERE id = ?",
+                (generate_password_hash(admin_cfg["password"]), existing_admin["id"]),
+            )
+        else:
+            db.execute(
+                """
+                INSERT INTO users (name, email, password_hash, phone, street, city, pin, role)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'admin')
+                """,
+                (
+                    "ShopEase Admin",
+                    admin_cfg["email"],
+                    generate_password_hash(admin_cfg["password"]),
+                    "9876500001",
+                    "100 Prestige Tower, UB City",
+                    "Bengaluru",
+                    "560001",
+                ),
+            )
+    elif is_demo_admin_enabled() and admin_cfg["password"]:
+        if not db.execute("SELECT id FROM users WHERE email = ?", (admin_cfg["email"],)).fetchone():
+            db.execute(
+                """
+                INSERT INTO users (name, email, password_hash, phone, street, city, pin, role)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'admin')
+                """,
+                (
+                    "ShopEase Admin",
+                    admin_cfg["email"],
+                    generate_password_hash(admin_cfg["password"]),
+                    "9876500001",
+                    "100 Prestige Tower, UB City",
+                    "Bengaluru",
+                    "560001",
+                ),
+            )
 
     db.commit()
     db.close()

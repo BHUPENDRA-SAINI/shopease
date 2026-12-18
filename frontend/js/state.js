@@ -6,7 +6,8 @@ export const config = {
     razorpayEnabled: false,
     razorpayKeyId: "",
     razorpayLiveMode: false,
-    cloudinaryEnabled: false
+    cloudinaryEnabled: false,
+    demoAdminEnabled: true
 };
 
 export const state = {
