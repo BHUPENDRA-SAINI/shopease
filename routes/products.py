@@ -1,5 +1,6 @@
 import json
 from flask import Blueprint, jsonify, request, session
+from auth_utils import require_admin
 from db import get_db, serialize_product
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
@@ -61,6 +62,7 @@ def list_products():
 
 
 @products_bp.route("", methods=["POST"])
+@require_admin
 def create_product():
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()

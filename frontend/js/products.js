@@ -83,6 +83,10 @@ export function renderRecentlyViewed() {
 }
 
 export function openAdminModal() {
+    if (state.user?.role !== "admin") {
+        showToast("Admin access required");
+        return;
+    }
     document.getElementById("admin-modal")?.classList.remove("hidden");
 }
 
@@ -113,7 +117,7 @@ export async function handleAddProduct(e) {
         renderCategories();
         renderBrandFilters();
         renderProducts();
-        showToast(`"${created.name}" saved to SQLite & published!`);
+        showToast(`"${created.name}" published to catalog!`);
     } catch (err) {
         showToast(err.message);
     }

@@ -2,6 +2,7 @@ import json
 import random
 from datetime import datetime
 from flask import Blueprint, jsonify, request, session
+from auth_utils import get_current_user, require_admin
 from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES
 from db import get_db, serialize_order
 
@@ -9,6 +10,9 @@ orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 
 
 def _can_access_order(order_row):
+    user = get_current_user()
+    if user and (user["role"] or "customer") == "admin":
+        return True
     user_id = session.get("user_id")
     guest_ids = session.get("guest_order_ids", [])
     return (user_id and order_row["user_id"] == user_id) or (order_row["order_id"] in guest_ids)
@@ -17,10 +21,13 @@ def _can_access_order(order_row):
 @orders_bp.route("", methods=["GET"])
 def list_orders():
     db = get_db()
+    user = get_current_user()
     user_id = session.get("user_id")
     guest_ids = session.get("guest_order_ids", [])
 
-    if user_id and guest_ids:
+    if user and (user["role"] or "customer") == "admin":
+        rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
+    elif user_id and guest_ids:
         placeholders = ",".join("?" * len(guest_ids))
         rows = db.execute(
             f"SELECT * FROM orders WHERE user_id = ? OR order_id IN ({placeholders}) ORDER BY created_at DESC",
@@ -135,10 +142,11 @@ def create_order():
 
 
 @orders_bp.route("/<order_id>/advance", methods=["PATCH"])
+@require_admin
 def advance_order(order_id):
     db = get_db()
     order = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
-    if not order or not _can_access_order(order):
+    if not order:
         return jsonify({"error": "Order not found"}), 404
     if order["status"] == "Cancelled":
         return jsonify({"error": "Cannot advance a cancelled order"}), 400

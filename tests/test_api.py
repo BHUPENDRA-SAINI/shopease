@@ -46,19 +46,37 @@ def test_auth_signup_login_logout_profile(client):
     assert good.get_json()["user"]["name"] == "Priya K"
 
 
-def test_products_and_reviews(client):
+def test_products_and_reviews(app, client):
     # List seeded products
     res = client.get("/api/products")
     assert res.status_code == 200
     products = res.get_json()
     assert len(products) == 28
 
-    # Validation error on create
-    bad = client.post("/api/products", json={"name": "", "price": 0, "description": ""})
+    # Guest cannot create product (401)
+    guest_create = client.post(
+        "/api/products",
+        json={"name": "Guest Pad", "category": "Electronics", "price": 999, "description": "Nope"},
+    )
+    assert guest_create.status_code == 401
+
+    # Regular customer cannot create product (403)
+    customer_client = app.test_client()
+    assert customer_client.post("/api/auth/demo").status_code == 200
+    cust_create = customer_client.post(
+        "/api/products",
+        json={"name": "Customer Pad", "category": "Electronics", "price": 999, "description": "Nope"},
+    )
+    assert cust_create.status_code == 403
+
+    # Admin can create product (400 on invalid, 201 on valid)
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+
+    bad = admin_client.post("/api/products", json={"name": "", "price": 0, "description": ""})
     assert bad.status_code == 400
 
-    # Create product
-    created = client.post(
+    created = admin_client.post(
         "/api/products",
         json={"name": "Test Mechanical Pad", "category": "Electronics", "price": 999, "description": "Great pad"},
     )
@@ -87,23 +105,45 @@ def test_orders_lifecycle_and_authorization(app, client):
     assert order["total"] == 2249
     order_id = order["orderId"]
 
-    # Another client cannot access or modify this order
+    # Guest cannot advance order (401)
+    assert client.patch(f"/api/orders/{order_id}/advance").status_code == 401
+
+    # Regular customer cannot advance order (403)
+    customer_client = app.test_client()
+    assert customer_client.post("/api/auth/demo").status_code == 200
+    assert customer_client.patch(f"/api/orders/{order_id}/advance").status_code == 403
+
+    # Another user cannot view or cancel someone else's order (404)
     other_client = app.test_client()
-    assert other_client.patch(f"/api/orders/{order_id}/advance").status_code == 404
+    assert other_client.get("/api/orders").get_json() == []
     assert other_client.patch(f"/api/orders/{order_id}/cancel").status_code == 404
 
-    # Advance twice -> Shipped
-    adv1 = client.patch(f"/api/orders/{order_id}/advance")
+    # Admin can view all orders and advance twice -> Shipped
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+    admin_orders = admin_client.get("/api/orders").get_json()
+    assert any(o["orderId"] == order_id for o in admin_orders)
+
+    adv1 = admin_client.patch(f"/api/orders/{order_id}/advance")
     assert adv1.status_code == 200
     assert adv1.get_json()["status"] == "Packed"
 
-    adv2 = client.patch(f"/api/orders/{order_id}/advance")
+    adv2 = admin_client.patch(f"/api/orders/{order_id}/advance")
     assert adv2.status_code == 200
     assert adv2.get_json()["status"] == "Shipped"
 
     # Cannot cancel after Shipped
     cancel_fail = client.patch(f"/api/orders/{order_id}/cancel")
     assert cancel_fail.status_code == 400
+
+
+def test_signup_ignores_role_escalation(client):
+    res = client.post(
+        "/api/auth/signup",
+        json={"name": "Sneaky User", "email": "sneaky@example.com", "password": "password123", "role": "admin"},
+    )
+    assert res.status_code == 201
+    assert res.get_json()["user"]["role"] == "customer"
 
 
 def test_spa_fallback_routes(client):

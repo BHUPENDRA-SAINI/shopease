@@ -30,7 +30,7 @@ def auth_signup():
         return jsonify({"error": "An account with this email already exists"}), 409
 
     cur = db.execute(
-        "INSERT INTO users (name, email, password_hash, phone) VALUES (?, ?, ?, ?) RETURNING id",
+        "INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'customer') RETURNING id",
         (name, email, generate_password_hash(password), phone),
     )
     user_id = cur.fetchone()["id"]
@@ -60,6 +60,15 @@ def auth_demo():
     user = get_db().execute("SELECT * FROM users WHERE email = ?", ("aarav@shopease.demo",)).fetchone()
     if not user:
         return jsonify({"error": "Demo account unavailable"}), 404
+    session["user_id"] = user["id"]
+    return jsonify({"user": serialize_user(user)})
+
+
+@auth_bp.route("/demo-admin", methods=["POST"])
+def auth_demo_admin():
+    user = get_db().execute("SELECT * FROM users WHERE email = ?", ("admin@shopease.demo",)).fetchone()
+    if not user:
+        return jsonify({"error": "Demo admin account unavailable"}), 404
     session["user_id"] = user["id"]
     return jsonify({"user": serialize_user(user)})
 

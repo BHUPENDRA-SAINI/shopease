@@ -4,17 +4,27 @@ import { escapeHTML, showToast } from "./ui.js";
 import { loadOrders } from "./orders.js";
 import { prefillCheckoutAddress } from "./cart.js";
 
+export function isAdmin() {
+    return Boolean(state.user && state.user.role === "admin");
+}
+
 export function updateAuthUI() {
     const desktopBtn = document.getElementById("auth-btn-desktop");
     const mobileBtn = document.getElementById("auth-btn-mobile");
     const checkoutHint = document.getElementById("checkout-login-hint");
     const deliverTo = document.getElementById("header-deliver-to");
     const locationText = document.getElementById("header-location-text");
+    const navSellBtn = document.getElementById("nav-sell-btn");
+    const footerSellBtn = document.getElementById("footer-sell-btn");
+
+    const admin = isAdmin();
+    if (navSellBtn) navSellBtn.classList.toggle("hidden", !admin);
+    if (footerSellBtn) footerSellBtn.classList.toggle("hidden", !admin);
 
     if (state.user) {
         const firstName = state.user.name.split(" ")[0];
         if (desktopBtn) {
-            desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-white">Account</div>`;
+            desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-white flex items-center gap-1.5"><span>Account</span>${admin ? `<span class="px-1.5 py-0.2 rounded bg-[#642444] text-[#D9B06C] text-[9px] font-extrabold tracking-wider">ADMIN</span>` : ""}</div>`;
         }
         if (mobileBtn) mobileBtn.textContent = firstName;
         if (checkoutHint) checkoutHint.textContent = `Signed in as ${firstName}`;
@@ -63,6 +73,20 @@ export async function loginDemoUser() {
         closeAuthModal();
         prefillCheckoutAddress(true);
         showToast(`Logged in as ${state.user.name}`);
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function loginDemoAdmin() {
+    try {
+        const data = await api("/api/auth/demo-admin", { method: "POST" });
+        state.user = data.user;
+        updateAuthUI();
+        await loadOrders();
+        closeAuthModal();
+        prefillCheckoutAddress(true);
+        showToast(`Logged in as ${state.user.name} (Admin)`);
     } catch (err) {
         showToast(err.message);
     }
@@ -141,7 +165,7 @@ export function renderAuthModal() {
             <div class="flex items-center gap-3.5 mb-5">
                 <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#44142C] to-[#642444] text-white text-2xl font-extrabold flex items-center justify-center shadow">${escapeHTML(initial)}</div>
                 <div>
-                    <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(state.user.name)}</h2>
+                    <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white flex items-center gap-2">${escapeHTML(state.user.name)}${isAdmin() ? `<span class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>` : ""}</h2>
                     <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(state.user.email)}</p>
                 </div>
             </div>
@@ -180,7 +204,7 @@ export function renderAuthModal() {
         <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
         <div class="mb-5">
             <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">${isSignup ? "Create Account" : "Welcome Back"}</h2>
-            <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Accounts are stored securely in SQLite.</p>
+            <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Accounts are stored securely.</p>
         </div>
         <div class="grid grid-cols-2 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 rounded-xl mb-5 text-sm font-semibold">
             <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Login</button>
@@ -214,5 +238,8 @@ export function renderAuthModal() {
         </div>
         <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#E4E4EC] transition cursor-pointer">
             ⚡ 1-Click Demo User Login
+        </button>
+        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-sm font-semibold transition cursor-pointer">
+            🛡️ 1-Click Demo Admin Login
         </button>`;
 }

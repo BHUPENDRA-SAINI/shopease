@@ -595,6 +595,7 @@ def init_db(db_path=None, database_url=None):
                 street TEXT DEFAULT '',
                 city TEXT DEFAULT '',
                 pin TEXT DEFAULT '',
+                role TEXT DEFAULT 'customer',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -653,6 +654,7 @@ def init_db(db_path=None, database_url=None):
             """
         )
         for col_ddl in (
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer'",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'ShopEase'",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS delivery_days INTEGER DEFAULT 2",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS badge TEXT DEFAULT ''",
@@ -672,6 +674,7 @@ def init_db(db_path=None, database_url=None):
                 street TEXT DEFAULT '',
                 city TEXT DEFAULT '',
                 pin TEXT DEFAULT '',
+                role TEXT DEFAULT 'customer',
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
 
@@ -722,6 +725,10 @@ def init_db(db_path=None, database_url=None):
             );
             """
         )
+
+        user_cols = {r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()}
+        if "role" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'customer'")
 
         existing_cols = {r["name"] for r in db.execute("PRAGMA table_info(products)").fetchall()}
         migrations = {
@@ -787,8 +794,8 @@ def init_db(db_path=None, database_url=None):
     if not db.execute("SELECT id FROM users WHERE email = ?", ("aarav@shopease.demo",)).fetchone():
         db.execute(
             """
-            INSERT INTO users (name, email, password_hash, phone, street, city, pin)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO users (name, email, password_hash, phone, street, city, pin, role)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'customer')
             """,
             (
                 "Aarav Verma",
@@ -801,6 +808,23 @@ def init_db(db_path=None, database_url=None):
             ),
         )
 
+    if not db.execute("SELECT id FROM users WHERE email = ?", ("admin@shopease.demo",)).fetchone():
+        db.execute(
+            """
+            INSERT INTO users (name, email, password_hash, phone, street, city, pin, role)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'admin')
+            """,
+            (
+                "ShopEase Admin",
+                "admin@shopease.demo",
+                generate_password_hash("admin1234"),
+                "9876500001",
+                "100 Prestige Tower, UB City",
+                "Bengaluru",
+                "560001",
+            ),
+        )
+
     db.commit()
     db.close()
 
@@ -808,6 +832,7 @@ def init_db(db_path=None, database_url=None):
 def serialize_user(row):
     if not row:
         return None
+    keys = row.keys()
     return {
         "id": row["id"],
         "name": row["name"],
@@ -816,6 +841,7 @@ def serialize_user(row):
         "street": row["street"],
         "city": row["city"],
         "pin": row["pin"],
+        "role": row["role"] if "role" in keys and row["role"] else "customer",
     }
 
 
