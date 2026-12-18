@@ -1,10 +1,16 @@
-def test_config_endpoint(client):
+def test_config_endpoint(client, monkeypatch):
+    monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
+    monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
     res = client.get("/api/config")
     assert res.status_code == 200
     data = res.get_json()
     assert "SAVE10" in data["coupons"]
     assert data["orderStages"] == ["Confirmed", "Packed", "Shipped", "Delivered"]
     assert data["freeShippingThreshold"] == 499
+    assert data["razorpayEnabled"] is False
+    assert data["razorpayKeyId"] == ""
+    assert "razorpayKeySecret" not in data
+    assert "key_secret" not in data
 
 
 def test_auth_signup_login_logout_profile(client):
@@ -192,5 +198,152 @@ def test_get_database_url_normalization(monkeypatch):
 
     monkeypatch.delenv("DATABASE_URL", raising=False)
     assert get_database_url() == ""
+
+
+def test_razorpay_simulated_fallback_flow(client, monkeypatch):
+    monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
+    monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
+
+    # Product 1 costs 2499; tampered price 1 must be ignored; SAVE10 => 2249 => 224900 paise
+    create_res = client.post(
+        "/api/orders/razorpay/create",
+        json={"items": [{"id": 1, "qty": 1, "variant": "Midnight Black", "price": 1}], "coupon": "SAVE10"},
+    )
+    assert create_res.status_code == 200
+    create_data = create_res.get_json()
+    assert create_data["mode"] == "simulated"
+    assert create_data["keyId"] == ""
+    assert create_data["razorpayOrderId"].startswith("order_sim_")
+    assert create_data["total"] == 2249
+    assert create_data["amount"] == 224900
+    assert create_data["currency"] == "INR"
+
+    verify_res = client.post(
+        "/api/orders/razorpay/verify",
+        json={
+            "items": [{"id": 1, "qty": 1, "variant": "Midnight Black", "price": 1}],
+            "address": {"name": "Sim Buyer", "phone": "9999999999", "street": "1 Main St", "city": "Mumbai", "pin": "400001"},
+            "coupon": "SAVE10",
+            "razorpay_order_id": create_data["razorpayOrderId"],
+            "razorpay_payment_id": "pay_sim_123456",
+            "razorpay_signature": "simulated",
+        },
+    )
+    assert verify_res.status_code == 201
+    order = verify_res.get_json()
+    assert order["total"] == 2249
+    assert order["paymentId"] == "pay_sim_123456"
+    assert order["paymentMethod"] == "Razorpay (Simulated)"
+
+
+def test_razorpay_live_signature_verification(client, monkeypatch):
+    import hashlib
+    import hmac
+    import routes.orders as orders_module
+
+    test_key_id = "rzp_test_unit_key"
+    test_secret = "unit_test_secret_123"
+    fake_rzp_order_id = "order_live_ABC123"
+    fake_payment_id = "pay_live_XYZ789"
+
+    monkeypatch.setenv("RAZORPAY_KEY_ID", test_key_id)
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", test_secret)
+
+    captured = {}
+
+    def fake_create_order(key_id, key_secret, amount_paise, receipt):
+        captured["key_id"] = key_id
+        captured["key_secret"] = key_secret
+        captured["amount_paise"] = amount_paise
+        captured["receipt"] = receipt
+        return {"id": fake_rzp_order_id, "amount": amount_paise, "currency": "INR"}
+
+    monkeypatch.setattr(orders_module, "_create_razorpay_gateway_order", fake_create_order)
+
+    # /api/config exposes keyId but never secret
+    cfg = client.get("/api/config").get_json()
+    assert cfg["razorpayEnabled"] is True
+    assert cfg["razorpayKeyId"] == test_key_id
+    assert test_secret not in str(cfg)
+
+    # Direct spoofed POST /api/orders with Razorpay must be rejected
+    spoof = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 1}],
+            "address": {"name": "Spoofer"},
+            "paymentMethod": "Razorpay",
+        },
+    )
+    assert spoof.status_code == 400
+
+    # Create live order (product 1 = 2499, SAVE10 => 2249 => 224900 paise)
+    create_res = client.post(
+        "/api/orders/razorpay/create",
+        json={"items": [{"id": 1, "qty": 1, "variant": "Midnight Black", "price": 10}], "coupon": "SAVE10"},
+    )
+    assert create_res.status_code == 200
+    create_data = create_res.get_json()
+    assert create_data["mode"] == "live"
+    assert create_data["keyId"] == test_key_id
+    assert create_data["razorpayOrderId"] == fake_rzp_order_id
+    assert create_data["amount"] == 224900
+    assert captured["amount_paise"] == 224900
+
+    address = {"name": "Live Buyer", "phone": "9876543210", "street": "10 Park Rd", "city": "Bengaluru", "pin": "560001"}
+
+    # Invalid signature rejected
+    bad_sig = client.post(
+        "/api/orders/razorpay/verify",
+        json={
+            "items": [{"id": 1, "qty": 1, "variant": "Midnight Black"}],
+            "address": address,
+            "coupon": "SAVE10",
+            "razorpay_order_id": fake_rzp_order_id,
+            "razorpay_payment_id": fake_payment_id,
+            "razorpay_signature": "deadbeef_invalid_sig",
+        },
+    )
+    assert bad_sig.status_code == 400
+
+    # Compute valid HMAC-SHA256 signature
+    valid_sig = hmac.new(
+        test_secret.encode("utf-8"),
+        f"{fake_rzp_order_id}|{fake_payment_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+    # Cart/amount tampering rejected even with valid signature
+    tampered = client.post(
+        "/api/orders/razorpay/verify",
+        json={
+            "items": [{"id": 1, "qty": 2, "variant": "Midnight Black"}],
+            "address": address,
+            "coupon": "SAVE10",
+            "razorpay_order_id": fake_rzp_order_id,
+            "razorpay_payment_id": fake_payment_id,
+            "razorpay_signature": valid_sig,
+        },
+    )
+    assert tampered.status_code == 400
+
+    # Valid signature & matching amount succeeds
+    ok = client.post(
+        "/api/orders/razorpay/verify",
+        json={
+            "items": [{"id": 1, "qty": 1, "variant": "Midnight Black"}],
+            "address": address,
+            "coupon": "SAVE10",
+            "razorpay_order_id": fake_rzp_order_id,
+            "razorpay_payment_id": fake_payment_id,
+            "razorpay_signature": valid_sig,
+        },
+    )
+    assert ok.status_code == 201
+    order = ok.get_json()
+    assert order["total"] == 2249
+    assert order["paymentId"] == fake_payment_id
+    assert order["paymentMethod"] == "Razorpay (Verified)"
+
 
 

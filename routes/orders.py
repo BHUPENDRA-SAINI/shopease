@@ -1,9 +1,14 @@
+import base64
+import hashlib
+import hmac
 import json
 import random
+import urllib.error
+import urllib.request
 from datetime import datetime
 from flask import Blueprint, jsonify, request, session
 from auth_utils import get_current_user, require_admin
-from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES
+from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_razorpay_config
 from db import get_db, serialize_order
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
@@ -16,6 +21,126 @@ def _can_access_order(order_row):
     user_id = session.get("user_id")
     guest_ids = session.get("guest_order_ids", [])
     return (user_id and order_row["user_id"] == user_id) or (order_row["order_id"] in guest_ids)
+
+
+def _calculate_order_pricing(db, cart_items, coupon_code):
+    """Verify cart items against database prices and compute authoritative totals."""
+    verified_items = []
+    subtotal = 0
+
+    for item in cart_items:
+        pid = item.get("id")
+        try:
+            qty = max(1, int(item.get("qty", 1)))
+        except (TypeError, ValueError):
+            qty = 1
+        variant = (item.get("variant") or "Standard").strip()
+        p = db.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
+        if not p:
+            continue
+        subtotal += p["price"] * qty
+        verified_items.append(
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "variant": variant,
+                "price": p["price"],
+                "qty": qty,
+                "image": p["image"],
+                "fallback": p["fallback"],
+            }
+        )
+
+    discount = 0
+    if coupon_code in COUPONS:
+        c = COUPONS[coupon_code]
+        if subtotal >= c["minOrder"]:
+            discount = round(subtotal * (c["value"] / 100)) if c["type"] == "percent" else c["value"]
+
+    shipping = 0 if (subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD) else DELIVERY_FEE
+    total = max(0, subtotal - discount + shipping)
+    return verified_items, subtotal, discount, shipping, total
+
+
+def _save_order(db, verified_items, total, address, payment_method, payment_id):
+    """Insert an order row, persist shipping address/guest session, and return serialized dict."""
+    order_id = f"SE-{random.randint(100000, 999999)}"
+    date_str = datetime.now().strftime("%d %b %Y")
+    user_id = session.get("user_id")
+
+    db.execute(
+        """
+        INSERT INTO orders
+            (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?)
+        """,
+        (
+            order_id,
+            user_id,
+            payment_id,
+            date_str,
+            json.dumps(verified_items),
+            total,
+            payment_method,
+            json.dumps(address),
+        ),
+    )
+
+    if user_id:
+        db.execute(
+            "UPDATE users SET name = ?, phone = ?, street = ?, city = ?, pin = ? WHERE id = ?",
+            (
+                address.get("name", ""),
+                address.get("phone", ""),
+                address.get("street", ""),
+                address.get("city", ""),
+                address.get("pin", ""),
+                user_id,
+            ),
+        )
+    else:
+        guest_ids = session.get("guest_order_ids", [])
+        guest_ids.append(order_id)
+        session["guest_order_ids"] = guest_ids
+
+    db.commit()
+    new_order = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+    return serialize_order(new_order)
+
+
+def _verify_razorpay_signature(order_id, payment_id, signature, key_secret):
+    """Verify Razorpay HMAC-SHA256 payment signature in constant time."""
+    if not order_id or not payment_id or not signature or not key_secret:
+        return False
+    expected = hmac.new(
+        key_secret.encode("utf-8"),
+        f"{order_id}|{payment_id}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+def _create_razorpay_gateway_order(key_id, key_secret, amount_paise, receipt):
+    """Create a Razorpay order via the REST API using HTTP Basic Auth."""
+    auth_token = base64.b64encode(f"{key_id}:{key_secret}".encode("utf-8")).decode("ascii")
+    payload = json.dumps(
+        {
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": receipt,
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.razorpay.com/v1/orders",
+        data=payload,
+        method="POST",
+        headers={
+            "Authorization": f"Basic {auth_token}",
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 @orders_bp.route("", methods=["GET"])
@@ -58,87 +183,131 @@ def create_order():
     payment_id = data.get("paymentId")
     coupon_code = (data.get("coupon") or "").strip().upper()
 
+    if get_razorpay_config()["enabled"] and "razorpay" in payment_method.lower():
+        return jsonify({"error": "Use Razorpay verification endpoint"}), 400
+
     if not cart_items:
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
-    verified_items = []
-    subtotal = 0
-
-    for item in cart_items:
-        pid = item.get("id")
-        qty = max(1, int(item.get("qty", 1)))
-        variant = (item.get("variant") or "Standard").strip()
-        p = db.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
-        if not p:
-            continue
-        subtotal += p["price"] * qty
-        verified_items.append(
-            {
-                "id": p["id"],
-                "name": p["name"],
-                "variant": variant,
-                "price": p["price"],
-                "qty": qty,
-                "image": p["image"],
-                "fallback": p["fallback"],
-            }
-        )
-
+    verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+        db, cart_items, coupon_code
+    )
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
-    discount = 0
-    if coupon_code in COUPONS:
-        c = COUPONS[coupon_code]
-        if subtotal >= c["minOrder"]:
-            discount = round(subtotal * (c["value"] / 100)) if c["type"] == "percent" else c["value"]
+    order = _save_order(db, verified_items, total, address, payment_method, payment_id)
+    return jsonify(order), 201
 
-    shipping = 0 if subtotal >= FREE_SHIPPING_THRESHOLD else DELIVERY_FEE
-    total = max(0, subtotal - discount + shipping)
 
-    order_id = f"SE-{random.randint(100000, 999999)}"
-    date_str = datetime.now().strftime("%d %b %Y")
-    user_id = session.get("user_id")
+@orders_bp.route("/razorpay/create", methods=["POST"])
+def create_razorpay_order():
+    data = request.get_json(silent=True) or {}
+    cart_items = data.get("items") or []
+    coupon_code = (data.get("coupon") or "").strip().upper()
 
-    db.execute(
-        """
-        INSERT INTO orders
-            (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?)
-        """,
-        (
-            order_id,
-            user_id,
-            payment_id,
-            date_str,
-            json.dumps(verified_items),
-            total,
-            payment_method,
-            json.dumps(address),
-        ),
+    if not cart_items:
+        return jsonify({"error": "Cart is empty"}), 400
+
+    db = get_db()
+    verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+        db, cart_items, coupon_code
+    )
+    if not verified_items:
+        return jsonify({"error": "No valid products in cart"}), 400
+
+    amount_paise = total * 100
+    rzp = get_razorpay_config()
+
+    if rzp["enabled"]:
+        receipt = f"rcpt_{random.randint(100000, 999999)}"
+        try:
+            gateway_order = _create_razorpay_gateway_order(
+                rzp["key_id"], rzp["key_secret"], amount_paise, receipt
+            )
+            razorpay_order_id = gateway_order["id"]
+        except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, OSError):
+            return jsonify({"error": "Unable to initialize Razorpay order"}), 502
+
+        session["pending_razorpay_order"] = {
+            "razorpay_order_id": razorpay_order_id,
+            "amount": amount_paise,
+            "total": total,
+        }
+        return jsonify(
+            {
+                "mode": "live",
+                "keyId": rzp["key_id"],
+                "razorpayOrderId": razorpay_order_id,
+                "amount": amount_paise,
+                "currency": "INR",
+                "total": total,
+            }
+        )
+
+    sim_order_id = f"order_sim_{random.randint(100000, 999999)}"
+    session["pending_razorpay_order"] = {
+        "razorpay_order_id": sim_order_id,
+        "amount": amount_paise,
+        "total": total,
+        "simulated": True,
+    }
+    return jsonify(
+        {
+            "mode": "simulated",
+            "keyId": "",
+            "razorpayOrderId": sim_order_id,
+            "amount": amount_paise,
+            "currency": "INR",
+            "total": total,
+        }
     )
 
-    if user_id:
-        db.execute(
-            "UPDATE users SET name = ?, phone = ?, street = ?, city = ?, pin = ? WHERE id = ?",
-            (
-                address.get("name", ""),
-                address.get("phone", ""),
-                address.get("street", ""),
-                address.get("city", ""),
-                address.get("pin", ""),
-                user_id,
-            ),
-        )
-    else:
-        guest_ids = session.get("guest_order_ids", [])
-        guest_ids.append(order_id)
-        session["guest_order_ids"] = guest_ids
 
-    db.commit()
-    new_order = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
-    return jsonify(serialize_order(new_order)), 201
+@orders_bp.route("/razorpay/verify", methods=["POST"])
+def verify_razorpay_order():
+    data = request.get_json(silent=True) or {}
+    cart_items = data.get("items") or []
+    address = data.get("address") or {}
+    coupon_code = (data.get("coupon") or "").strip().upper()
+    razorpay_payment_id = (data.get("razorpay_payment_id") or "").strip()
+    razorpay_signature = (data.get("razorpay_signature") or "").strip()
+
+    if not cart_items:
+        return jsonify({"error": "Cart is empty"}), 400
+
+    db = get_db()
+    verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+        db, cart_items, coupon_code
+    )
+    if not verified_items:
+        return jsonify({"error": "No valid products in cart"}), 400
+
+    pending = session.get("pending_razorpay_order")
+    rzp = get_razorpay_config()
+
+    if rzp["enabled"]:
+        if not pending or pending.get("amount") != total * 100:
+            return jsonify({"error": "Invalid Razorpay payment signature"}), 400
+
+        server_order_id = pending.get("razorpay_order_id", "")
+        if not _verify_razorpay_signature(
+            server_order_id, razorpay_payment_id, razorpay_signature, rzp["key_secret"]
+        ):
+            return jsonify({"error": "Invalid Razorpay payment signature"}), 400
+
+        session.pop("pending_razorpay_order", None)
+        order = _save_order(
+            db, verified_items, total, address, "Razorpay (Verified)", razorpay_payment_id
+        )
+        return jsonify(order), 201
+
+    payment_id = razorpay_payment_id or f"pay_sim_{random.randint(100000, 999999)}"
+    session.pop("pending_razorpay_order", None)
+    order = _save_order(
+        db, verified_items, total, address, "Razorpay (Simulated)", payment_id
+    )
+    return jsonify(order), 201
 
 
 @orders_bp.route("/<order_id>/advance", methods=["PATCH"])

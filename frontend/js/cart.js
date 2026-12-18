@@ -232,19 +232,131 @@ export function renderCartPage() {
     updateCartSummary();
 }
 
+export function updateRazorpayBanner() {
+    const banner = document.getElementById("razorpay-mode-banner");
+    if (!banner) return;
+
+    if (config.razorpayEnabled) {
+        banner.innerHTML = `
+            <span class="w-8 h-8 rounded-lg bg-signature text-[#2ECC8B] flex items-center justify-center text-sm shrink-0 border border-[#642444]">🔒</span>
+            <div class="text-xs leading-relaxed">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-[#0C0C14] dark:text-white">Live Razorpay Checkout</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">VERIFIED</span>
+                </div>
+                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Orders are created on the server and payments are verified using HMAC-SHA256 signatures. API secrets never leave the server.</p>
+            </div>`;
+    } else {
+        banner.innerHTML = `
+            <span class="w-8 h-8 rounded-lg bg-signature text-[#D9B06C] flex items-center justify-center text-sm shrink-0 border border-[#642444]">⚡</span>
+            <div class="text-xs leading-relaxed">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-[#0C0C14] dark:text-white">Simulated Demo Mode</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#642444]/20 dark:bg-[#642444]/50 text-[#642444] dark:text-[#D9B06C] text-[10px] font-bold">DEMO</span>
+                </div>
+                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Server-side Razorpay keys are not configured, so checkout completes instantly via simulated payment with server-calculated totals.</p>
+            </div>`;
+    }
+}
+
 export function togglePaymentFields(method) {
-    document.getElementById("razorpay-note")?.classList.toggle("hidden", method !== "Razorpay");
-    document.getElementById("upi-field")?.classList.toggle("hidden", method !== "UPI");
+    ["Razorpay", "UPI", "Card", "COD"].forEach((m) => {
+        document.getElementById(`pay-fields-${m}`)?.classList.toggle("hidden", m !== method);
+    });
+    document.querySelectorAll(".payment-option").forEach((label) => {
+        const input = label.querySelector('input[name="paymentMethod"]');
+        const active = input && input.value === method;
+        label.classList.toggle("border-[#642444]", active);
+        label.classList.toggle("bg-[#44142C]/10", active);
+        label.classList.toggle("dark:bg-[#44142C]/35", active);
+        label.classList.toggle("border-slate-200", !active);
+        label.classList.toggle("dark:border-slate-700", !active);
+        label.classList.toggle("border-indigo-600", false);
+        label.classList.toggle("bg-indigo-50/50", false);
+        label.classList.toggle("dark:bg-indigo-950/40", false);
+    });
+    if (method === "Razorpay") {
+        updateRazorpayBanner();
+    }
+}
+
+export function fillUpiSuffix(suffix) {
+    const input = document.getElementById("upi-id");
+    if (!input) return;
+    const base = input.value.split("@")[0].trim() || "yourname";
+    input.value = base + suffix;
+    input.focus();
+}
+
+export function formatCardNumber(input) {
+    const digits = input.value.replace(/\D/g, "").slice(0, 16);
+    input.value = digits.replace(/(.{4})/g, "$1 ").trim();
+}
+
+export function formatExpiry(input) {
+    const digits = input.value.replace(/\D/g, "").slice(0, 4);
+    input.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+}
+
+export function renderCheckoutSummary() {
+    const el = document.getElementById("checkout-summary");
+    if (!el) return;
+    const { subtotal, discount, shipping, total } = getTotals();
+    if (state.cart.length === 0) {
+        el.innerHTML = `<p class="text-sm text-slate-500 dark:text-[#9E9EB3]">Your cart is empty.</p>`;
+        return;
+    }
+    el.innerHTML = `
+        <h3 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-4">Order Summary</h3>
+        <div class="space-y-2.5 max-h-56 overflow-y-auto custom-scroll pr-1 mb-4">
+            ${state.cart.map((item) => {
+                const p = getProduct(item.id);
+                if (!p) return "";
+                return `
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                            <div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(item.variant)} × ${item.qty}</div>
+                        </div>
+                        <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(p.price * item.qty)}</span>
+                    </div>`;
+            }).join("")}
+        </div>
+        <div class="space-y-1.5 pt-3 border-t border-[#D6D6E2] dark:border-white/10 text-xs tabular-nums">
+            <div class="flex justify-between text-slate-600 dark:text-[#9E9EB3]"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
+            ${discount > 0 ? `<div class="flex justify-between text-[#2ECC8B] font-semibold"><span>Discount (${escapeHTML(state.coupon)})</span><span>−${formatINR(discount)}</span></div>` : ""}
+            <div class="flex justify-between text-slate-600 dark:text-[#9E9EB3]"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
+            <div class="flex justify-between text-base font-extrabold text-[#0C0C14] dark:text-white pt-2 border-t border-[#D6D6E2] dark:border-white/10"><span>Total</span><span>${formatINR(total)}</span></div>
+        </div>`;
+}
+
+function getCheckoutAddress() {
+    return {
+        name: (document.getElementById("addr-name")?.value || "").trim(),
+        phone: (document.getElementById("addr-phone")?.value || "").trim(),
+        street: (document.getElementById("addr-street")?.value || "").trim(),
+        city: (document.getElementById("addr-city")?.value || "").trim(),
+        pin: (document.getElementById("addr-pin")?.value || "").trim()
+    };
+}
+
+function finalizeOrderUI(order, address, navigate, updateAuthUI, toastMessage) {
+    state.orders.unshift(order);
+    if (state.user) {
+        state.user = { ...state.user, ...address };
+        if (updateAuthUI) updateAuthUI();
+    }
+    state.cart = [];
+    state.coupon = null;
+    saveLocalState();
+    updateBadges();
+    renderCartDrawer();
+    navigate("orders");
+    showToast(toastMessage || `Order ${order.orderId} confirmed! 🎉`);
 }
 
 export async function placeOrder(paymentMethod, paymentId = null, navigate, updateAuthUI) {
-    const address = {
-        name: document.getElementById("addr-name").value.trim(),
-        phone: document.getElementById("addr-phone").value.trim(),
-        street: document.getElementById("addr-street").value.trim(),
-        city: document.getElementById("addr-city").value.trim(),
-        pin: document.getElementById("addr-pin").value.trim()
-    };
+    const address = getCheckoutAddress();
 
     try {
         const order = await api("/api/orders", {
@@ -257,70 +369,120 @@ export async function placeOrder(paymentMethod, paymentId = null, navigate, upda
                 coupon: state.coupon
             })
         });
-
-        state.orders.unshift(order);
-        if (state.user) {
-            state.user = { ...state.user, ...address };
-            if (updateAuthUI) updateAuthUI();
-        }
-        state.cart = [];
-        state.coupon = null;
-        saveLocalState();
-        updateBadges();
-        renderCartDrawer();
-        navigate("orders");
-        showToast(`Order ${order.orderId} confirmed! 🎉`);
+        finalizeOrderUI(order, address, navigate, updateAuthUI);
     } catch (err) {
         showToast(err.message);
     }
 }
 
-export function handleCheckoutSubmit(e, navigate, updateAuthUI) {
+export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
     e.preventDefault();
     if (state.cart.length === 0) return showToast("Your cart is empty!");
 
-    const method = document.querySelector('input[name="payment"]:checked').value;
-    if (method === "UPI" && !document.getElementById("upi-id").value.trim().includes("@")) {
+    const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || "COD";
+    if (method === "UPI" && !(document.getElementById("upi-id")?.value || "").trim().includes("@")) {
         return showToast("Please enter a valid UPI ID (e.g. name@okaxis)");
     }
 
-    const { total } = getTotals();
-
     if (method === "Razorpay") {
-        const name = document.getElementById("addr-name").value.trim();
-        const phone = document.getElementById("addr-phone").value.trim();
-
-        if (typeof Razorpay === "undefined") {
-            return placeOrder("Razorpay (Demo)", "pay_demo_" + Date.now(), navigate, updateAuthUI);
+        const address = getCheckoutAddress();
+        let createRes;
+        try {
+            createRes = await api("/api/orders/razorpay/create", {
+                method: "POST",
+                body: JSON.stringify({
+                    items: state.cart,
+                    coupon: state.coupon
+                })
+            });
+        } catch (err) {
+            return showToast(err.message);
         }
 
-        const options = {
-            key: "rzp_test_YourTestKeyHere",
-            amount: total * 100,
-            currency: "INR",
-            name: "ShopEase Store",
-            description: `Order for ${state.cart.length} item(s)`,
-            handler: function (response) {
-                placeOrder("Razorpay", response.razorpay_payment_id, navigate, updateAuthUI);
-            },
-            prefill: { name, contact: phone, email: state.user?.email || "customer@shopease.in" },
-            theme: { color: "#4f46e5" },
-            modal: {
-                ondismiss: function () {
-                    showToast("Payment cancelled");
-                }
+        if (createRes.mode === "live") {
+            if (typeof Razorpay === "undefined") {
+                return showToast("Razorpay Checkout script failed to load. Please refresh and try again.");
             }
-        };
 
+            const options = {
+                key: createRes.keyId,
+                amount: createRes.amount,
+                currency: createRes.currency || "INR",
+                order_id: createRes.razorpayOrderId,
+                name: "ShopEase",
+                description: `Order for ${state.cart.length} item(s)`,
+                handler: async function (response) {
+                    try {
+                        const order = await api("/api/orders/razorpay/verify", {
+                            method: "POST",
+                            body: JSON.stringify({
+                                items: state.cart,
+                                address,
+                                coupon: state.coupon,
+                                razorpay_order_id: response.razorpay_order_id,
+                                razorpay_payment_id: response.razorpay_payment_id,
+                                razorpay_signature: response.razorpay_signature
+                            })
+                        });
+                        finalizeOrderUI(
+                            order,
+                            address,
+                            navigate,
+                            updateAuthUI,
+                            `Payment verified! Order ${order.orderId} confirmed.`
+                        );
+                    } catch (err) {
+                        showToast(err.message);
+                    }
+                },
+                prefill: {
+                    name: address.name,
+                    contact: address.phone,
+                    email: state.user?.email || "customer@shopease.in"
+                },
+                theme: { color: "#642444" },
+                modal: {
+                    ondismiss: function () {
+                        showToast("Payment cancelled");
+                    }
+                }
+            };
+
+            try {
+                const rzp = new Razorpay(options);
+                rzp.on("payment.failed", function (resp) {
+                    const desc = resp?.error?.description || "Payment failed. Please try again.";
+                    showToast(desc);
+                });
+                rzp.open();
+            } catch (err) {
+                showToast(err?.message || "Unable to open Razorpay Checkout");
+            }
+            return;
+        }
+
+        // Simulated demo fallback when server Razorpay keys are not configured
         try {
-            const rzp = new Razorpay(options);
-            rzp.on("payment.failed", function () {
-                showToast("Razorpay test key not configured — completing as Demo Payment.");
-                placeOrder("Razorpay (Demo)", "pay_demo_" + Date.now(), navigate, updateAuthUI);
+            const order = await api("/api/orders/razorpay/verify", {
+                method: "POST",
+                body: JSON.stringify({
+                    items: state.cart,
+                    address,
+                    coupon: state.coupon,
+                    razorpay_order_id: createRes.razorpayOrderId,
+                    razorpay_payment_id: "pay_sim_" + Date.now(),
+                    razorpay_signature: "simulated"
+                })
             });
-            rzp.open();
-        } catch {
-            placeOrder("Razorpay (Demo)", "pay_demo_" + Date.now(), navigate, updateAuthUI);
+            finalizeOrderUI(
+                order,
+                address,
+                navigate,
+                updateAuthUI,
+                `Simulated demo checkout complete! Order ${order.orderId} confirmed.`
+            );
+        } catch (err) {
+            showToast(err.message);
         }
         return;
     }

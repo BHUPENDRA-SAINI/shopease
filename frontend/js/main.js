@@ -61,14 +61,19 @@ import {
     applyCoupon,
     applyCouponCode,
     closeCartDrawer,
+    fillUpiSuffix,
+    formatCardNumber,
+    formatExpiry,
     handleCheckoutSubmit,
     openCartDrawer,
     prefillCheckoutAddress,
     removeCoupon,
     removeFromCart,
     renderCartPage,
+    renderCheckoutSummary,
     togglePaymentFields,
-    updateQty
+    updateQty,
+    updateRazorpayBanner
 } from "./cart.js";
 import { advanceOrderStage, cancelOrder, loadOrders, renderOrders } from "./orders.js";
 import { buildSearchUrl, createRouter, syncUrl } from "./router.js";
@@ -84,7 +89,11 @@ const VIEW_PATHS = {
 const navigate = createNavigator(
     {
         cart: renderCartPage,
-        checkout: () => prefillCheckoutAddress(false),
+        checkout: () => {
+            prefillCheckoutAddress(false);
+            renderCheckoutSummary();
+            updateRazorpayBanner();
+        },
         wishlist: renderWishlist,
         orders: renderOrders
     },
@@ -113,6 +122,9 @@ async function loadConfig() {
     config.orderStages = data.orderStages || config.orderStages;
     config.freeShippingThreshold = data.freeShippingThreshold ?? 499;
     config.deliveryFee = data.deliveryFee ?? 49;
+    config.razorpayEnabled = Boolean(data.razorpayEnabled);
+    config.razorpayKeyId = data.razorpayKeyId || "";
+    updateRazorpayBanner();
 }
 
 async function initApp() {
@@ -179,8 +191,13 @@ Object.assign(window, {
     applyCoupon,
     applyCouponCode,
     removeCoupon,
+    fillUpiSuffix,
+    formatCardNumber,
+    formatExpiry,
     togglePaymentFields,
+    updateRazorpayBanner,
     handleCheckoutSubmit: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),
+    handlePlaceOrder: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),
     advanceOrderStage,
     cancelOrder
 });

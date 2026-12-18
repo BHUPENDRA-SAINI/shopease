@@ -25,6 +25,13 @@ def get_database_url():
     return url
 
 
+def get_razorpay_config():
+    """Return Razorpay server-side credentials and enabled flag."""
+    key_id = os.environ.get("RAZORPAY_KEY_ID", "").strip()
+    key_secret = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+    return {"key_id": key_id, "key_secret": key_secret, "enabled": bool(key_id and key_secret)}
+
+
 def get_secret_key():
     """Return the Flask secret key from SECRET_KEY or SHOPEASE_SECRET_KEY."""
     secret = (os.environ.get("SECRET_KEY") or os.environ.get("SHOPEASE_SECRET_KEY") or "").strip()

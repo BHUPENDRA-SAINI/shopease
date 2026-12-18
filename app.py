@@ -1,7 +1,16 @@
 import os
 from flask import Flask, jsonify, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
-from config import COUPONS, DELIVERY_FEE, FLASK_DEBUG, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_database_url, get_secret_key
+from config import (
+    COUPONS,
+    DELIVERY_FEE,
+    FLASK_DEBUG,
+    FREE_SHIPPING_THRESHOLD,
+    ORDER_STAGES,
+    get_database_url,
+    get_razorpay_config,
+    get_secret_key,
+)
 from db import DEFAULT_DB_PATH, close_db, get_db, init_db
 from routes.auth import auth_bp
 from routes.orders import orders_bp
@@ -42,12 +51,15 @@ def create_app(test_config=None):
 
     @app.route("/api/config", methods=["GET"])
     def get_config():
+        rzp = get_razorpay_config()
         return jsonify(
             {
                 "coupons": COUPONS,
                 "orderStages": ORDER_STAGES,
                 "freeShippingThreshold": FREE_SHIPPING_THRESHOLD,
                 "deliveryFee": DELIVERY_FEE,
+                "razorpayEnabled": rzp["enabled"],
+                "razorpayKeyId": rzp["key_id"] if rzp["enabled"] else "",
             }
         )
 

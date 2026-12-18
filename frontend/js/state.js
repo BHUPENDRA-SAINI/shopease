@@ -2,7 +2,9 @@ export const config = {
     coupons: {},
     orderStages: ["Confirmed", "Packed", "Shipped", "Delivered"],
     freeShippingThreshold: 499,
-    deliveryFee: 49
+    deliveryFee: 49,
+    razorpayEnabled: false,
+    razorpayKeyId: ""
 };
 
 export const state = {
