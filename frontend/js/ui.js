@@ -71,10 +71,8 @@ export function createNavigator(renderers, onNavigate) {
 
         document.querySelectorAll(".nav-btn").forEach((btn) => {
             const active = btn.dataset.nav === view;
-            btn.classList.toggle("bg-indigo-50", active);
-            btn.classList.toggle("dark:bg-indigo-950/60", active);
-            btn.classList.toggle("text-indigo-600", active);
-            btn.classList.toggle("dark:text-indigo-400", active);
+            btn.classList.toggle("border-[#642444]", active);
+            btn.classList.toggle("bg-[#44142C]/40", active);
             btn.classList.toggle("font-bold", active);
         });
 
@@ -142,14 +140,14 @@ export function renderPolicyPage(key) {
     if (!el) return;
     const page = POLICY_PAGES[key] || POLICY_PAGES.privacy;
     el.innerHTML = `
-        <div class="border-b border-slate-200 dark:border-slate-800 pb-4 mb-2">
-            <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${escapeHTML(page.title)}</h1>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHTML(page.updated)}</p>
+        <div class="border-b border-[#D6D6E2] dark:border-white/10 pb-4 mb-2">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(page.title)}</h1>
+            <p class="text-xs text-[#9E9EB3] mt-1">${escapeHTML(page.updated)}</p>
         </div>
         ${page.sections.map(([heading, body]) => `
             <section class="pt-2">
-                <h2 class="font-display text-base font-bold text-indigo-600 dark:text-indigo-400 mb-1">${escapeHTML(heading)}</h2>
-                <p class="text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHTML(body)}</p>
+                <h2 class="text-base font-bold text-[#642444] dark:text-[#D9B06C] mb-1">${escapeHTML(heading)}</h2>
+                <p class="text-slate-700 dark:text-[#E4E4EC] leading-relaxed">${escapeHTML(body)}</p>
             </section>`).join("")}
     `;
 }
