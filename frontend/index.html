@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEase — Modern Online Shopping App</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+        @custom-variant dark (&:where(.dark, .dark *));
+    </style>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script>
+        if (localStorage.getItem("shopease_theme") === "dark") {
+            document.documentElement.classList.add("dark");
+        }
+    </script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans pb-20 md:pb-0 transition-colors duration-200">
+
+    <!-- Top Flash Sale Strip -->
+    <div class="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-xs sm:text-sm py-2 px-4">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-2">
+            <div class="flex items-center gap-2 font-medium">
+                <span class="bg-white/20 px-2 py-0.5 rounded font-bold tracking-wide">FLASH SALE</span>
+                <span>Extra 15% OFF today with code <button onclick="copyCoupon('FLASH15')" class="underline font-extrabold cursor-pointer hover:text-amber-200">FLASH15</button></span>
+            </div>
+            <div class="flex items-center gap-1.5 font-mono font-bold bg-black/20 px-2.5 py-0.5 rounded-full">
+                <span>Ends in</span>
+                <span id="flash-timer">04:59:59</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sticky Navbar -->
+    <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-2xs transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <button onclick="navigate('home')" class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-extrabold text-2xl tracking-tight cursor-pointer shrink-0">
+                <span class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white w-9 h-9 rounded-xl flex items-center justify-center text-base shadow-sm">S</span>
+                <span>ShopEase</span>
+            </button>
+
+            <!-- Desktop Search Bar with Live Dropdown -->
+            <div class="hidden md:block flex-1 max-w-lg relative" id="search-wrapper">
+                <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+                <input id="search-input" type="text" autocomplete="off" placeholder="Search headphones, watches, shoes, audio..." oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); scrollToProducts(); }" class="w-full pl-11 pr-10 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 focus:bg-white dark:focus:bg-slate-800 border border-transparent focus:border-indigo-500 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none transition">
+                <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer text-sm font-bold">✕</button>
+
+                <!-- Live Autocomplete Dropdown -->
+                <div id="search-dropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden z-50"></div>
+            </div>
+
+            <!-- Desktop Navigation Actions -->
+            <div class="hidden md:flex items-center gap-1.5">
+                <button onclick="navigate('home')" data-nav="home" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                    Home
+                </button>
+                <button onclick="navigate('wishlist')" data-nav="wishlist" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5">
+                    <span>Wishlist</span>
+                    <span id="wishlist-badge" class="hidden bg-rose-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+                <button onclick="navigate('orders')" data-nav="orders" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5">
+                    <span>Orders</span>
+                    <span id="orders-badge" class="hidden bg-emerald-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+
+                <!-- Seller / Add Product Button -->
+                <button onclick="openAdminModal()" title="Add a Product to Store" class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-xs font-bold transition cursor-pointer">
+                    + Sell
+                </button>
+
+                <!-- Dark Mode Toggle -->
+                <button onclick="toggleTheme()" title="Toggle Dark Mode" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-base transition cursor-pointer">
+                    <span id="theme-icon-desktop">🌙</span>
+                </button>
+
+                <!-- User Account -->
+                <button onclick="openAuthModal()" id="auth-btn-desktop" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer flex items-center gap-2">
+                    <span>👤</span><span>Login</span>
+                </button>
+
+                <!-- Quick Cart Drawer Trigger -->
+                <button onclick="openCartDrawer()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-8 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+                    <span>Cart (<span id="cart-count">0</span>)</span>
+                </button>
+            </div>
+
+            <!-- Mobile Top Quick Actions -->
+            <div class="flex md:hidden items-center gap-1.5">
+                <button onclick="openAdminModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer">+ Sell</button>
+                <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base cursor-pointer">
+                    <span id="theme-icon-mobile">🌙</span>
+                </button>
+                <button onclick="openAuthModal()" id="auth-btn-mobile" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                    Login
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Search Bar -->
+        <div class="md:hidden px-4 pb-3">
+            <div class="relative">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+                <input id="mobile-search-input" type="text" placeholder="Search products..." oninput="handleSearch(this.value)" class="w-full pl-10 pr-8 py-2 bg-slate-100 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-transparent focus:border-indigo-500 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none transition">
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 min-h-[75vh]">
+
+        <!-- ==================== VIEW 1: HOME / STOREFRONT ==================== -->
+        <div id="view-home" class="app-view view-fade">
+            <!-- Hero Banner -->
+            <section class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 text-white py-12 sm:py-16 px-6 sm:px-12 my-6 rounded-3xl shadow-lg">
+                <div class="hero-glow"></div>
+                <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-7">
+                        <span class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-xs border border-white/15 text-indigo-200 text-xs font-semibold px-3.5 py-1.5 rounded-full mb-4">
+                            ✨ Season Drop 2026 • Free Delivery Above ₹499
+                        </span>
+                        <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
+                            Upgrade Your Everyday Tech & Lifestyle.
+                        </h1>
+                        <p class="text-indigo-200/90 text-base sm:text-lg mt-4 max-w-xl">
+                            Shop curated audio gear, smart wearables, footwear, and desk essentials backed by instant checkout and 7-day easy returns.
+                        </p>
+                        <div class="flex flex-wrap gap-3 mt-7">
+                            <button onclick="scrollToProducts()" class="bg-white text-indigo-900 hover:bg-indigo-50 font-bold px-6 py-3 rounded-xl shadow-md transition cursor-pointer">
+                                Explore Deals
+                            </button>
+                            <button onclick="openCartDrawer()" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-6 py-3 rounded-xl transition cursor-pointer">
+                                Quick Cart
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-2 mt-6 text-xs">
+                            <span class="text-indigo-300">Coupons:</span>
+                            <button onclick="copyCoupon('SAVE10')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer">SAVE10 (10%)</button>
+                            <button onclick="copyCoupon('WELCOME200')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer">WELCOME200 (₹200)</button>
+                            <button onclick="copyCoupon('FLASH15')" class="bg-amber-400/20 text-amber-200 hover:bg-amber-400/30 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer">FLASH15 (15%)</button>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-5 hidden lg:grid grid-cols-2 gap-3">
+                        <div onclick="openProductModal(1)" class="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-2xl cursor-pointer hover:-translate-y-1 transition">
+                            <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80" alt="Headphones" class="w-full h-32 object-cover rounded-xl">
+                            <div class="mt-2 text-xs font-bold truncate">Pro ANC Headphones</div>
+                            <div class="text-xs text-emerald-300 font-extrabold">₹2,499 <span class="line-through text-white/50 font-normal">₹3,999</span></div>
+                        </div>
+                        <div onclick="openProductModal(2)" class="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-2xl cursor-pointer hover:-translate-y-1 transition mt-6">
+                            <img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80" alt="Smart Watch" class="w-full h-32 object-cover rounded-xl">
+                            <div class="mt-2 text-xs font-bold truncate">AMOLED Smart Watch</div>
+                            <div class="text-xs text-emerald-300 font-extrabold">₹3,199 <span class="line-through text-white/50 font-normal">₹4,999</span></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Trust & Perks Strip -->
+            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 my-8">
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg shrink-0">🚚</div>
+                    <div>
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Free Delivery</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">Orders above ₹499</p>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg shrink-0">🔒</div>
+                    <div>
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Safe Payments</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">Razorpay, UPI, COD</p>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">↩️</div>
+                    <div>
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">7-Day Returns</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">Instant replacement</p>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg shrink-0">⭐</div>
+                    <div>
+                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">4.8/5 Rated</h3>
+                        <p class="text-slate-500 dark:text-slate-400 text-xs">10,000+ happy buyers</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Products Section -->
+            <section id="products-section" class="py-4">
+                <!-- Filter Bar -->
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div id="category-pills" class="flex flex-wrap gap-2"></div>
+
+                    <div class="flex flex-wrap items-center gap-4">
+                        <!-- Max Price Range Filter -->
+                        <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+                            <span class="text-slate-500 dark:text-slate-400 whitespace-nowrap">Max Price:</span>
+                            <input id="price-range" type="range" min="500" max="6000" step="100" value="6000" oninput="handlePriceFilter(this.value)" class="w-28 accent-indigo-600 cursor-pointer">
+                            <span id="price-range-val" class="font-bold text-indigo-600 dark:text-indigo-400 min-w-[58px]">₹6,000</span>
+                        </div>
+
+                        <!-- Sort -->
+                        <div class="flex items-center gap-2 shrink-0">
+                            <label for="sort-select" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Sort:</label>
+                            <select id="sort-select" onchange="handleSort(this.value)" class="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500 cursor-pointer">
+                                <option value="featured">Featured</option>
+                                <option value="price-asc">Price: Low to High</option>
+                                <option value="price-desc">Price: High to Low</option>
+                                <option value="rating">Highest Rated</option>
+                                <option value="discount">Biggest Discount</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search Status Bar -->
+                <div id="search-status" class="hidden mb-4 flex items-center justify-between bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 px-4 py-2.5 rounded-xl text-sm text-indigo-800 dark:text-indigo-200">
+                    <span id="search-status-text"></span>
+                    <button onclick="clearSearch()" class="font-semibold underline cursor-pointer">Clear Search</button>
+                </div>
+
+                <!-- Products Grid -->
+                <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+            </section>
+        </div>
+
+        <!-- ==================== VIEW 2: FULL CART PAGE ==================== -->
+        <div id="view-cart" class="app-view hidden view-fade py-8">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Shopping Cart</h1>
+                    <p id="cart-subtitle" class="text-slate-500 dark:text-slate-400 text-sm mt-1"></p>
+                </div>
+                <button onclick="navigate('home')" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold text-sm cursor-pointer">
+                    ← Continue Shopping
+                </button>
+            </div>
+            <div id="cart-content"></div>
+        </div>
+
+        <!-- ==================== VIEW 3: CHECKOUT & PAYMENT PAGE ==================== -->
+        <div id="view-checkout" class="app-view hidden view-fade py-8">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Checkout & Payment</h1>
+                    <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Complete shipping details and pay securely</p>
+                </div>
+                <button onclick="navigate('cart')" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold text-sm cursor-pointer">
+                    ← Back to Cart
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <form id="checkout-form" onsubmit="handlePlaceOrder(event)" class="lg:col-span-2 space-y-6">
+                    <!-- Step 1: Delivery Address -->
+                    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center">1</span>
+                                Delivery Address
+                            </h2>
+                            <button type="button" onclick="openAuthModal()" id="checkout-login-hint" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+                                Login to auto-fill
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Full Name *</label>
+                                <input id="addr-name" required type="text" placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Phone Number *</label>
+                                <input id="addr-phone" required type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Street Address / House No. *</label>
+                                <input id="addr-street" required type="text" placeholder="Flat / House No., Area, Landmark" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">City *</label>
+                                <input id="addr-city" required type="text" placeholder="e.g. Bengaluru" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Pincode *</label>
+                                <input id="addr-pin" required type="text" pattern="[0-9]{6}" placeholder="6-digit pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Payment Method -->
+                    <div class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs flex items-center justify-center">2</span>
+                            Payment Method
+                        </h2>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                            <label class="payment-option flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40 cursor-pointer">
+                                <input type="radio" name="paymentMethod" value="Razorpay" checked onchange="togglePaymentFields('Razorpay')" class="accent-indigo-600">
+                                <div>
+                                    <div class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                                        Razorpay <span class="text-[10px] bg-indigo-600 text-white px-1.5 py-0.5 rounded">TEST</span>
+                                    </div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">UPI, Cards, Netbanking popup</div>
+                                </div>
+                            </label>
+                            <label class="payment-option flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-300 cursor-pointer">
+                                <input type="radio" name="paymentMethod" value="UPI" onchange="togglePaymentFields('UPI')" class="accent-indigo-600">
+                                <div>
+                                    <div class="font-bold text-sm text-slate-900 dark:text-white">Direct UPI</div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">GPay, PhonePe, Paytm</div>
+                                </div>
+                            </label>
+                            <label class="payment-option flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-300 cursor-pointer">
+                                <input type="radio" name="paymentMethod" value="Card" onchange="togglePaymentFields('Card')" class="accent-indigo-600">
+                                <div>
+                                    <div class="font-bold text-sm text-slate-900 dark:text-white">Credit / Debit Card</div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">Visa, Mastercard, RuPay</div>
+                                </div>
+                            </label>
+                            <label class="payment-option flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-slate-300 cursor-pointer">
+                                <input type="radio" name="paymentMethod" value="COD" onchange="togglePaymentFields('COD')" class="accent-indigo-600">
+                                <div>
+                                    <div class="font-bold text-sm text-slate-900 dark:text-white">Cash on Delivery</div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">Pay at doorstep</div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <!-- Razorpay Fields -->
+                        <div id="pay-fields-Razorpay" class="space-y-2.5 bg-slate-50 dark:bg-slate-800/70 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <div class="flex items-center justify-between">
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Razorpay Test Key ID (Optional)</label>
+                                <span class="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium">Supports live test modal</span>
+                            </div>
+                            <input id="rzp-key" type="text" placeholder="rzp_test_xxxxxxxxxxxxxx (leave blank for instant simulation)" oninput="localStorage.setItem('shopease_rzp_key', this.value.trim())" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Paste your <strong>rzp_test_...</strong> key to open the live Razorpay Checkout popup, or leave empty for an instant simulated payment.</p>
+                        </div>
+
+                        <!-- UPI Fields -->
+                        <div id="pay-fields-UPI" class="hidden space-y-3 bg-slate-50 dark:bg-slate-800/70 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Enter UPI ID</label>
+                            <input id="upi-id" type="text" placeholder="yourname@okaxis or 9876543210@ybl" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="fillUpiSuffix('@okicici')" class="text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-indigo-500 px-2.5 py-1 rounded-lg cursor-pointer">@okicici</button>
+                                <button type="button" onclick="fillUpiSuffix('@ybl')" class="text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-indigo-500 px-2.5 py-1 rounded-lg cursor-pointer">@ybl</button>
+                                <button type="button" onclick="fillUpiSuffix('@paytm')" class="text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-indigo-500 px-2.5 py-1 rounded-lg cursor-pointer">@paytm</button>
+                            </div>
+                        </div>
+
+                        <!-- Card Fields -->
+                        <div id="pay-fields-Card" class="hidden space-y-3 bg-slate-50 dark:bg-slate-800/70 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Card Number</label>
+                                <input id="card-number" type="text" maxlength="19" oninput="formatCardNumber(this)" placeholder="4532 1100 8899 4411" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Expiry (MM/YY)</label>
+                                    <input id="card-expiry" type="text" maxlength="5" oninput="formatExpiry(this)" placeholder="08/29" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">CVV</label>
+                                    <input id="card-cvv" type="password" maxlength="3" placeholder="•••" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- COD Note -->
+                        <div id="pay-fields-COD" class="hidden bg-amber-50 dark:bg-amber-950/50 p-4 rounded-xl border border-amber-200 dark:border-amber-900 text-sm text-amber-800 dark:text-amber-200">
+                            Pay via cash or UPI QR code when your order arrives at your doorstep.
+                        </div>
+                    </div>
+
+                    <button id="place-order-btn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-md transition cursor-pointer text-base">
+                        Pay & Place Order
+                    </button>
+                </form>
+
+                <!-- Right: Checkout Summary -->
+                <div class="lg:col-span-1">
+                    <div id="checkout-summary" class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs sticky top-24"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== VIEW 4: ORDER SUCCESS ==================== -->
+        <div id="view-success" class="app-view hidden view-fade py-14">
+            <div id="success-card" class="max-w-lg mx-auto bg-white dark:bg-slate-900 p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-center"></div>
+        </div>
+
+        <!-- ==================== VIEW 5: WISHLIST ==================== -->
+        <div id="view-wishlist" class="app-view hidden view-fade py-8">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">My Wishlist</h1>
+                    <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Products you saved for later</p>
+                </div>
+                <button onclick="navigate('home')" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold text-sm cursor-pointer">
+                    ← Explore More
+                </button>
+            </div>
+            <div id="wishlist-content"></div>
+        </div>
+
+        <!-- ==================== VIEW 6: MY ORDERS ==================== -->
+        <div id="view-orders" class="app-view hidden view-fade py-8">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">My Orders & Tracking</h1>
+                    <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Track live order stages, print receipts, or cancel orders</p>
+                </div>
+                <button onclick="navigate('home')" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold text-sm cursor-pointer">
+                    ← Continue Shopping
+                </button>
+            </div>
+            <div id="orders-content"></div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 dark:bg-slate-950 border-t border-slate-800 text-slate-300 mt-16">
+        <div class="max-w-7xl mx-auto px-6 py-10 grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div class="md:col-span-2">
+                <h2 class="text-white font-extrabold text-2xl">ShopEase</h2>
+                <p class="text-slate-400 text-sm mt-2 max-w-md leading-relaxed">
+                    A modern, full-featured shopping storefront built with clean HTML, CSS, Tailwind, and vanilla JavaScript.
+                </p>
+            </div>
+            <div>
+                <h3 class="text-white font-semibold mb-3">Quick Links</h3>
+                <ul class="space-y-2 text-sm">
+                    <li><button onclick="navigate('home')" class="hover:text-indigo-400 transition cursor-pointer">Home</button></li>
+                    <li><button onclick="navigate('cart')" class="hover:text-indigo-400 transition cursor-pointer">Shopping Cart</button></li>
+                    <li><button onclick="navigate('wishlist')" class="hover:text-indigo-400 transition cursor-pointer">Wishlist</button></li>
+                    <li><button onclick="navigate('orders')" class="hover:text-indigo-400 transition cursor-pointer">My Orders</button></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="text-white font-semibold mb-3">Support</h3>
+                <p class="text-sm text-slate-400">support@shopease.com</p>
+                <p class="text-sm text-slate-400 mt-1">+91 98765 43210</p>
+                <button onclick="openAdminModal()" class="mt-3 text-xs font-semibold text-emerald-400 hover:underline cursor-pointer">List a Product (+ Sell)</button>
+            </div>
+        </div>
+        <div class="border-t border-slate-800 text-center py-4 text-xs text-slate-500">
+            &copy; 2026 ShopEase. All rights reserved.
+        </div>
+    </footer>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+        <button onclick="navigate('home')" class="flex flex-col items-center gap-0.5 cursor-pointer">
+            <span class="text-lg">🏠</span><span>Home</span>
+        </button>
+        <button onclick="navigate('wishlist')" class="flex flex-col items-center gap-0.5 cursor-pointer">
+            <span class="text-lg">❤️</span><span>Saved (<span id="mob-wish-count">0</span>)</span>
+        </button>
+        <button onclick="openCartDrawer()" class="flex flex-col items-center gap-0.5 cursor-pointer text-indigo-600 dark:text-indigo-400 font-bold">
+            <span class="text-lg">🛒</span><span>Cart (<span id="mob-cart-count">0</span>)</span>
+        </button>
+        <button onclick="navigate('orders')" class="flex flex-col items-center gap-0.5 cursor-pointer">
+            <span class="text-lg">📦</span><span>Orders</span>
+        </button>
+    </nav>
+
+    <!-- Slide-Over Quick Cart Drawer -->
+    <div id="cart-drawer-backdrop" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex justify-end" onclick="if(event.target===this) closeCartDrawer()">
+        <aside id="cart-drawer" class="drawer-panel w-full max-w-md bg-white dark:bg-slate-900 h-full shadow-2xl flex flex-col border-l border-slate-200 dark:border-slate-800">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Your Shopping Bag</h2>
+                <button onclick="closeCartDrawer()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-sm cursor-pointer">✕</button>
+            </div>
+            <div id="cart-drawer-body" class="flex-1 overflow-y-auto p-5 space-y-3 custom-scroll"></div>
+            <div id="cart-drawer-footer" class="p-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60"></div>
+        </aside>
+    </div>
+
+    <!-- Product Quick-View + Reviews Modal -->
+    <div id="product-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeProductModal()">
+        <div id="product-modal-body" class="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl relative max-h-[90vh] overflow-y-auto border border-slate-200 dark:border-slate-800 custom-scroll"></div>
+    </div>
+
+    <!-- User Login / Profile Modal -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAuthModal()">
+        <div id="auth-modal-body" class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto"></div>
+    </div>
+
+    <!-- Seller / Add Product Modal -->
+    <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminModal()">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+            <button onclick="closeAdminModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-sm cursor-pointer">✕</button>
+            <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">Add New Product</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
+            <form id="admin-form" onsubmit="handleAddProduct(event)" class="space-y-3">
+                <input id="adm-name" required placeholder="Product Name (e.g. Wireless Gaming Mouse)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <select id="adm-category" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                    <option value="Electronics">Electronics</option>
+                    <option value="Wearables">Wearables</option>
+                    <option value="Footwear">Footwear</option>
+                    <option value="Accessories">Accessories</option>
+                    <option value="Home">Home</option>
+                </select>
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="adm-price" required type="number" min="99" placeholder="Selling Price (₹)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                    <input id="adm-mrp" required type="number" min="99" placeholder="MRP (₹)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                </div>
+                <input id="adm-image" type="url" placeholder="Image URL (optional — auto placeholder if blank)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500"></textarea>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm cursor-pointer transition">
+                    Publish Product to Store
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 bg-slate-900 dark:bg-indigo-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-all duration-300 translate-y-2"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
