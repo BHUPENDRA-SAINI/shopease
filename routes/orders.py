@@ -12,6 +12,7 @@ from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES,
 from db import get_db, serialize_order
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
+webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
 
 
 def _can_access_order(order_row):
@@ -76,7 +77,16 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
     return verified_items, subtotal, discount, shipping, total
 
 
-def _save_order(db, verified_items, total, address, payment_method, payment_id):
+def _save_order(
+    db,
+    verified_items,
+    total,
+    address,
+    payment_method,
+    payment_id,
+    razorpay_order_id="",
+    payment_status="paid",
+):
     """Insert an order row, persist shipping address/guest session, and return serialized dict."""
     order_id = f"SE-{random.randint(100000, 999999)}"
     date_str = datetime.now().strftime("%d %b %Y")
@@ -85,8 +95,8 @@ def _save_order(db, verified_items, total, address, payment_method, payment_id):
     db.execute(
         """
         INSERT INTO orders
-            (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?)
+            (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json, razorpay_order_id, payment_status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?, ?, ?)
         """,
         (
             order_id,
@@ -97,6 +107,8 @@ def _save_order(db, verified_items, total, address, payment_method, payment_id):
             total,
             payment_method,
             json.dumps(address),
+            razorpay_order_id or "",
+            payment_status or "paid",
         ),
     )
 
@@ -221,7 +233,17 @@ def create_order():
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
-    order = _save_order(db, verified_items, total, address, payment_method, payment_id)
+    initial_status = "cod_pending" if payment_method.upper() == "COD" else "paid"
+    order = _save_order(
+        db,
+        verified_items,
+        total,
+        address,
+        payment_method,
+        payment_id,
+        razorpay_order_id="",
+        payment_status=initial_status,
+    )
     return jsonify(order), 201
 
 
@@ -328,15 +350,59 @@ def verify_razorpay_order():
             return jsonify({"error": "Invalid Razorpay payment signature"}), 400
 
         session.pop("pending_razorpay_order", None)
+        existing_order = db.execute(
+            "SELECT * FROM orders WHERE razorpay_order_id = ?", (server_order_id,)
+        ).fetchone()
+        if existing_order:
+            db.execute(
+                "UPDATE orders SET payment_id = ?, payment_status = 'paid', status = 'Confirmed' WHERE order_id = ?",
+                (razorpay_payment_id, existing_order["order_id"]),
+            )
+            db.commit()
+            updated = db.execute(
+                "SELECT * FROM orders WHERE order_id = ?", (existing_order["order_id"],)
+            ).fetchone()
+            return jsonify(serialize_order(updated)), 200
+
         order = _save_order(
-            db, verified_items, total, address, "Razorpay (Verified)", razorpay_payment_id
+            db,
+            verified_items,
+            total,
+            address,
+            "Razorpay (Verified)",
+            razorpay_payment_id,
+            razorpay_order_id=server_order_id,
+            payment_status="paid",
         )
         return jsonify(order), 201
 
     payment_id = razorpay_payment_id or f"pay_sim_{random.randint(100000, 999999)}"
+    sim_order_id = (pending or {}).get("razorpay_order_id") or (data.get("razorpay_order_id") or "").strip()
     session.pop("pending_razorpay_order", None)
+    if sim_order_id:
+        existing_order = db.execute(
+            "SELECT * FROM orders WHERE razorpay_order_id = ?", (sim_order_id,)
+        ).fetchone()
+        if existing_order:
+            db.execute(
+                "UPDATE orders SET payment_id = ?, payment_status = 'simulated', status = 'Confirmed' WHERE order_id = ?",
+                (payment_id, existing_order["order_id"]),
+            )
+            db.commit()
+            updated = db.execute(
+                "SELECT * FROM orders WHERE order_id = ?", (existing_order["order_id"],)
+            ).fetchone()
+            return jsonify(serialize_order(updated)), 200
+
     order = _save_order(
-        db, verified_items, total, address, "Razorpay (Simulated)", payment_id
+        db,
+        verified_items,
+        total,
+        address,
+        "Razorpay (Simulated)",
+        payment_id,
+        razorpay_order_id=sim_order_id,
+        payment_status="simulated",
     )
     return jsonify(order), 201
 
@@ -386,3 +452,53 @@ def cancel_order(order_id):
     db.commit()
     updated = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
     return jsonify(serialize_order(updated))
+
+
+@webhooks_bp.route("/razorpay", methods=["POST"])
+def razorpay_webhook():
+    webhook_secret = get_razorpay_config()["webhook_secret"]
+    if not webhook_secret:
+        return jsonify({"error": "Webhook secret not configured"}), 503
+
+    raw_body = request.get_data()
+    sig_header = (request.headers.get("X-Razorpay-Signature") or "").strip()
+    expected = hmac.new(webhook_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    if not sig_header or not hmac.compare_digest(expected, sig_header):
+        return jsonify({"error": "Invalid webhook signature"}), 400
+
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return jsonify({"error": "Invalid webhook payload"}), 400
+
+    event_name = (event.get("event") or "").strip()
+    payload = event.get("payload") or {}
+    payment_entity = (payload.get("payment") or {}).get("entity") or {}
+    order_entity = (payload.get("order") or {}).get("entity") or {}
+    rzp_order_id = (payment_entity.get("order_id") or order_entity.get("id") or "").strip()
+    payment_id = (payment_entity.get("id") or "").strip()
+
+    if rzp_order_id:
+        db = get_db()
+        existing = db.execute(
+            "SELECT * FROM orders WHERE razorpay_order_id = ?", (rzp_order_id,)
+        ).fetchone()
+        if existing:
+            if event_name in ("payment.captured", "order.paid"):
+                new_payment_id = existing["payment_id"] or payment_id
+                new_status = "Confirmed" if existing["status"] == "Payment Pending" else existing["status"]
+                db.execute(
+                    "UPDATE orders SET payment_status = 'paid', payment_id = ?, status = ? WHERE order_id = ?",
+                    (new_payment_id, new_status, existing["order_id"]),
+                )
+                db.commit()
+            elif event_name == "payment.failed":
+                current_ps = existing["payment_status"] if "payment_status" in existing.keys() else "paid"
+                if current_ps != "paid":
+                    db.execute(
+                        "UPDATE orders SET payment_status = 'failed' WHERE order_id = ?",
+                        (existing["order_id"],),
+                    )
+                    db.commit()
+
+    return jsonify({"ok": True, "event": event_name})

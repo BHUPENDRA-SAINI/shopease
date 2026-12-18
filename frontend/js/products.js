@@ -113,7 +113,52 @@ export function openAdminModal() {
     if (titleEl) titleEl.textContent = "Add New Product";
     if (subEl) subEl.textContent = "List a custom item directly into the ShopEase catalog.";
     if (submitEl) submitEl.textContent = "Publish Product to Store";
+    const previewEl = document.getElementById("adm-image-preview");
+    const statusEl = document.getElementById("adm-upload-status");
+    if (previewEl) previewEl.src = "https://placehold.co/120x120/e4e4ec/44142c?text=Preview";
+    if (statusEl) statusEl.textContent = "Max 5MB (JPG, PNG, WebP, GIF)";
     document.getElementById("admin-modal")?.classList.remove("hidden");
+}
+
+export async function handleImageFileUpload(input) {
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    const previewEl = document.getElementById("adm-image-preview");
+    const statusEl = document.getElementById("adm-upload-status");
+    const urlInput = document.getElementById("adm-image");
+
+    if (previewEl) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            if (ev.target?.result) previewEl.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    if (statusEl) statusEl.textContent = "Uploading...";
+    const formData = new FormData();
+    formData.append("image", file);
+
+    try {
+        const res = await fetch("/api/products/upload-image", {
+            method: "POST",
+            credentials: "same-origin",
+            body: formData
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+
+        if (urlInput) urlInput.value = data.url;
+        if (previewEl) previewEl.src = data.url;
+        if (statusEl) {
+            statusEl.textContent = data.provider === "cloudinary" ? "Uploaded to Cloudinary" : "Saved locally";
+        }
+        showToast(data.provider === "cloudinary" ? "Image uploaded to Cloudinary!" : "Image uploaded!");
+    } catch (err) {
+        if (statusEl) statusEl.textContent = err.message;
+        showToast(err.message);
+    }
 }
 
 export function openEditProductModal(id) {
@@ -133,6 +178,10 @@ export function openEditProductModal(id) {
     document.getElementById("adm-delivery").value = p.deliveryDays ?? 3;
     document.getElementById("adm-tags").value = Array.isArray(p.tags) ? p.tags.join(", ") : (p.tags || "");
     document.getElementById("adm-image").value = p.image || "";
+    const previewEl = document.getElementById("adm-image-preview");
+    const statusEl = document.getElementById("adm-upload-status");
+    if (previewEl) previewEl.src = p.image || p.fallback || "https://placehold.co/120x120/e4e4ec/44142c?text=Preview";
+    if (statusEl) statusEl.textContent = "Upload to replace or edit URL below";
     document.getElementById("adm-desc").value = p.description || "";
     const titleEl = document.getElementById("adm-modal-title");
     const subEl = document.getElementById("adm-modal-subtitle");

@@ -56,6 +56,12 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
                 navigate("admin", { skipHistory: true });
                 return;
             }
+            const policyPaths = ["/privacy", "/terms", "/refund-policy", "/shipping-policy", "/contact"];
+            if (policyPaths.includes(pathname)) {
+                state.policyKey = pathname.slice(1);
+                navigate("policy", { skipHistory: true });
+                return;
+            }
             if (pathname === "/wishlist") {
                 navigate("wishlist", { skipHistory: true });
                 return;

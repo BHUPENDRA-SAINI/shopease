@@ -255,27 +255,52 @@ export function renderCartPage() {
 
 export function updateRazorpayBanner() {
     const banner = document.getElementById("razorpay-mode-banner");
+    const radioBadge = document.getElementById("razorpay-radio-badge");
+
+    if (radioBadge) {
+        if (config.razorpayEnabled && config.razorpayLiveMode) {
+            radioBadge.textContent = "LIVE";
+            radioBadge.className = "text-[10px] bg-[#2ECC8B]/20 text-[#2ECC8B] px-1.5 py-0.5 rounded font-bold";
+        } else if (config.razorpayEnabled) {
+            radioBadge.textContent = "TEST";
+            radioBadge.className = "text-[10px] bg-[#642444] text-white px-1.5 py-0.5 rounded font-bold";
+        } else {
+            radioBadge.textContent = "DEMO";
+            radioBadge.className = "text-[10px] bg-[#44142C] text-[#D9B06C] px-1.5 py-0.5 rounded font-bold";
+        }
+    }
+
     if (!banner) return;
 
-    if (config.razorpayEnabled) {
+    if (config.razorpayEnabled && config.razorpayLiveMode) {
         banner.innerHTML = `
             <span class="w-8 h-8 rounded-lg bg-signature text-[#2ECC8B] flex items-center justify-center text-sm shrink-0 border border-[#642444]">🔒</span>
             <div class="text-xs leading-relaxed">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[#0C0C14] dark:text-white">Live Razorpay Checkout</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">VERIFIED</span>
+                    <span class="font-bold text-[#0C0C14] dark:text-white">Secure Live Razorpay Checkout (UPI, Cards, Netbanking)</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">LIVE</span>
                 </div>
-                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Orders are created on the server and payments are verified using HMAC-SHA256 signatures. API secrets never leave the server.</p>
+                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Orders are created server-side and verified with HMAC-SHA256 signatures and live webhooks.</p>
+            </div>`;
+    } else if (config.razorpayEnabled) {
+        banner.innerHTML = `
+            <span class="w-8 h-8 rounded-lg bg-signature text-[#D9B06C] flex items-center justify-center text-sm shrink-0 border border-[#642444]">🧪</span>
+            <div class="text-xs leading-relaxed">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-[#0C0C14] dark:text-white">Razorpay Test Checkout Active</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#642444] text-white text-[10px] font-bold">TEST</span>
+                </div>
+                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Server-side Razorpay test keys are active. Use test cards or UPI to verify HMAC-SHA256 checkout end-to-end.</p>
             </div>`;
     } else {
         banner.innerHTML = `
             <span class="w-8 h-8 rounded-lg bg-signature text-[#D9B06C] flex items-center justify-center text-sm shrink-0 border border-[#642444]">⚡</span>
             <div class="text-xs leading-relaxed">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[#0C0C14] dark:text-white">Simulated Demo Mode</span>
+                    <span class="font-bold text-[#0C0C14] dark:text-white">Demo Simulated Checkout</span>
                     <span class="px-2 py-0.5 rounded-full bg-[#642444]/20 dark:bg-[#642444]/50 text-[#642444] dark:text-[#D9B06C] text-[10px] font-bold">DEMO</span>
                 </div>
-                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Server-side Razorpay keys are not configured, so checkout completes instantly via simulated payment with server-calculated totals.</p>
+                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Demo Simulated Checkout (Add Razorpay keys on server to accept payments).</p>
             </div>`;
     }
 }

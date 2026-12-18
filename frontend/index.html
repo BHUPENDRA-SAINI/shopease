@@ -393,7 +393,7 @@
                                 <input type="radio" name="paymentMethod" value="Razorpay" checked onchange="togglePaymentFields('Razorpay')" class="accent-indigo-600">
                                 <div>
                                     <div class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                                        Razorpay <span class="text-[10px] bg-indigo-600 text-white px-1.5 py-0.5 rounded">TEST</span>
+                                        Razorpay <span id="razorpay-radio-badge" class="text-[10px] bg-[#642444] text-[#D9B06C] px-1.5 py-0.5 rounded font-bold">DEMO</span>
                                     </div>
                                     <div class="text-xs text-slate-500 dark:text-slate-400">UPI, Cards, Netbanking popup</div>
                                 </div>
@@ -532,6 +532,16 @@
             <div id="admin-dashboard-content"></div>
         </div>
 
+        <!-- ==================== VIEW 8: POLICY & SUPPORT PAGES ==================== -->
+        <div id="view-policy" class="app-view hidden view-fade py-8">
+            <div class="max-w-3xl mx-auto">
+                <button onclick="navigate('home')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline mb-5 cursor-pointer">
+                    ← Back to Shop
+                </button>
+                <article id="policy-content" class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4 text-sm leading-relaxed text-slate-700 dark:text-[#E4E4EC]"></article>
+            </div>
+        </div>
+
     </main>
 
     <!-- Footer -->
@@ -569,8 +579,15 @@
                 <button onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" class="mt-3 text-xs font-semibold text-[#E4E4EC] hover:text-[#D9B06C] cursor-pointer">Back to top ↑</button>
             </div>
         </div>
-        <div class="border-t border-white/10 text-center py-4 text-xs text-[#9E9EB3]">
-            &copy; 2026 ShopEase. All rights reserved.
+        <div class="border-t border-white/10 px-6 py-4 text-center space-y-2.5">
+            <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs text-[#9E9EB3]">
+                <button onclick="openPolicy('privacy')" class="hover:text-[#D9B06C] transition cursor-pointer">Privacy Policy</button>
+                <button onclick="openPolicy('terms')" class="hover:text-[#D9B06C] transition cursor-pointer">Terms &amp; Conditions</button>
+                <button onclick="openPolicy('refund-policy')" class="hover:text-[#D9B06C] transition cursor-pointer">Refund &amp; Cancellation</button>
+                <button onclick="openPolicy('shipping-policy')" class="hover:text-[#D9B06C] transition cursor-pointer">Shipping Policy</button>
+                <button onclick="openPolicy('contact')" class="hover:text-[#D9B06C] transition cursor-pointer">Contact Us</button>
+            </div>
+            <div class="text-xs text-[#9E9EB3]">&copy; 2026 ShopEase. All rights reserved.</div>
         </div>
     </footer>
 
@@ -638,7 +655,17 @@
                     <input id="adm-delivery" type="number" min="1" max="7" value="3" placeholder="Delivery Days (1-7)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     <input id="adm-tags" placeholder="Tags (e.g. Wireless, Minimalist)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
-                <input id="adm-image" type="url" placeholder="Image URL (optional — auto placeholder if blank)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <div class="space-y-2 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="adm-image-file" class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Product Image Upload</label>
+                        <span id="adm-upload-status" class="text-[11px] text-[#9E9EB3]">Max 5MB (JPG, PNG, WebP, GIF)</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <img id="adm-image-preview" src="https://placehold.co/120x120/e4e4ec/44142c?text=Preview" alt="Preview" class="w-14 h-14 rounded-lg object-cover bg-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 shrink-0">
+                        <input id="adm-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="handleImageFileUpload(this)" class="w-full text-xs text-slate-600 dark:text-[#E4E4EC] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#642444] file:text-white hover:file:bg-[#822F59] file:cursor-pointer">
+                    </div>
+                    <input id="adm-image" type="text" placeholder="Or paste Image URL (optional — auto placeholder if blank)" oninput="const p=document.getElementById('adm-image-preview'); if(p && this.value.trim()) p.src=this.value.trim();" class="w-full px-3 py-2 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 rounded-lg text-xs outline-none focus:border-[#642444]">
+                </div>
                 <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]"></textarea>
                 <button id="adm-submit-btn" type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer transition">
                     Publish Product to Store

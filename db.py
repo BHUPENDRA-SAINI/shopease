@@ -650,6 +650,8 @@ def init_db(db_path=None, database_url=None):
                 stage_index INTEGER DEFAULT 0,
                 status TEXT DEFAULT 'Confirmed',
                 address_json TEXT NOT NULL,
+                razorpay_order_id TEXT DEFAULT '',
+                payment_status TEXT DEFAULT 'paid',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -662,6 +664,8 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS bought_label TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 15",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid'",
         ):
             db.execute(col_ddl)
     else:
@@ -723,6 +727,8 @@ def init_db(db_path=None, database_url=None):
                 stage_index INTEGER DEFAULT 0,
                 status TEXT DEFAULT 'Confirmed',
                 address_json TEXT NOT NULL,
+                razorpay_order_id TEXT DEFAULT '',
+                payment_status TEXT DEFAULT 'paid',
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
             );
@@ -745,6 +751,15 @@ def init_db(db_path=None, database_url=None):
         for col, col_def in migrations.items():
             if col not in existing_cols:
                 db.execute(f"ALTER TABLE products ADD COLUMN {col} {col_def}")
+
+        order_cols = {r["name"] for r in db.execute("PRAGMA table_info(orders)").fetchall()}
+        order_migrations = {
+            "razorpay_order_id": "TEXT DEFAULT ''",
+            "payment_status": "TEXT DEFAULT 'paid'",
+        }
+        for col, col_def in order_migrations.items():
+            if col not in order_cols:
+                db.execute(f"ALTER TABLE orders ADD COLUMN {col} {col_def}")
 
     for p in SEED_PRODUCTS:
         existing = db.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()
@@ -876,6 +891,7 @@ def serialize_product(row, reviews_list):
 
 
 def serialize_order(row):
+    keys = row.keys()
     return {
         "orderId": row["order_id"],
         "paymentId": row["payment_id"],
@@ -886,4 +902,6 @@ def serialize_order(row):
         "stageIndex": row["stage_index"],
         "status": row["status"],
         "address": json.loads(row["address_json"]),
+        "razorpayOrderId": row["razorpay_order_id"] if "razorpay_order_id" in keys and row["razorpay_order_id"] else "",
+        "paymentStatus": row["payment_status"] if "payment_status" in keys and row["payment_status"] else "paid",
     }

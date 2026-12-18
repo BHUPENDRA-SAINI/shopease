@@ -153,7 +153,21 @@ def test_signup_ignores_role_escalation(client):
 
 
 def test_spa_fallback_routes(client):
-    for path in ["/", "/cart", "/checkout", "/wishlist", "/orders", "/admin", "/search", "/product/1"]:
+    for path in [
+        "/",
+        "/cart",
+        "/checkout",
+        "/wishlist",
+        "/orders",
+        "/admin",
+        "/search",
+        "/product/1",
+        "/privacy",
+        "/terms",
+        "/refund-policy",
+        "/shipping-policy",
+        "/contact",
+    ]:
         res = client.get(path)
         assert res.status_code == 200
         assert b"ShopEase" in res.data
@@ -473,6 +487,145 @@ def test_stock_deduction_insufficient_error_and_restore_on_cancel(app, client):
     products_final = client.get("/api/products").get_json()
     p1_final = next(p for p in products_final if p["id"] == 1)
     assert p1_final["stock"] == 3
+
+
+def test_product_image_upload(app, client, monkeypatch):
+    import io
+    import routes.products as products_module
+
+    # Guest rejected (401)
+    guest_res = client.post(
+        "/api/products/upload-image",
+        data={"image": (io.BytesIO(b"fake"), "pic.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+    assert guest_res.status_code == 401
+
+    # Customer rejected (403)
+    cust_client = app.test_client()
+    assert cust_client.post("/api/auth/demo").status_code == 200
+    cust_res = cust_client.post(
+        "/api/products/upload-image",
+        data={"image": (io.BytesIO(b"fake"), "pic.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+    assert cust_res.status_code == 403
+
+    # Admin login
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+
+    # Non-image file rejected (400)
+    bad_res = admin_client.post(
+        "/api/products/upload-image",
+        data={"image": (io.BytesIO(b"not an image"), "evil.txt", "text/plain")},
+        content_type="multipart/form-data",
+    )
+    assert bad_res.status_code == 400
+
+    # Cloudinary upload path (monkeypatched)
+    monkeypatch.setenv("CLOUDINARY_CLOUD_NAME", "demo_cloud")
+    monkeypatch.setenv("CLOUDINARY_API_KEY", "123456")
+    monkeypatch.setenv("CLOUDINARY_API_SECRET", "supersecret")
+
+    def fake_upload(data_uri, cloud_name, api_key, api_secret, folder="shopease/products"):
+        assert data_uri.startswith("data:image/png;base64,")
+        assert cloud_name == "demo_cloud"
+        return "https://res.cloudinary.com/demo_cloud/image/upload/v1/shopease/products/sample.png"
+
+    monkeypatch.setattr(products_module, "_upload_to_cloudinary", fake_upload)
+
+    ok_res = admin_client.post(
+        "/api/products/upload-image",
+        data={"image": (io.BytesIO(b"\x89PNG\r\n\x1a\nfake"), "sample.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+    assert ok_res.status_code == 200
+    assert ok_res.get_json() == {
+        "url": "https://res.cloudinary.com/demo_cloud/image/upload/v1/shopease/products/sample.png",
+        "provider": "cloudinary",
+    }
+
+
+def test_razorpay_webhook_signature_and_status_update(app, client, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    from db import get_db
+
+    # Create a simulated order with a known razorpay_order_id and payment_status='pending'
+    monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
+    monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
+    monkeypatch.delenv("RAZORPAY_WEBHOOK_SECRET", raising=False)
+
+    # Missing webhook secret returns 503
+    unconf = client.post("/api/webhooks/razorpay", data=b"{}", content_type="application/json")
+    assert unconf.status_code == 503
+
+    create_res = client.post(
+        "/api/orders/razorpay/create",
+        json={"items": [{"id": 1, "qty": 1}]},
+    )
+    assert create_res.status_code == 200
+    rzp_order_id = create_res.get_json()["razorpayOrderId"]
+
+    verify_res = client.post(
+        "/api/orders/razorpay/verify",
+        json={
+            "items": [{"id": 1, "qty": 1}],
+            "address": {"name": "Hook Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "razorpay_order_id": rzp_order_id,
+            "razorpay_payment_id": "",
+            "razorpay_signature": "simulated",
+        },
+    )
+    assert verify_res.status_code == 201
+    order_id = verify_res.get_json()["orderId"]
+
+    # Force order into pending status to verify webhook transitions it to paid
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE orders SET payment_status = 'pending', status = 'Payment Pending' WHERE order_id = ?", (order_id,))
+        db.commit()
+
+    webhook_secret = "whsec_test_999"
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", webhook_secret)
+
+    payload = json.dumps(
+        {
+            "event": "payment.captured",
+            "payload": {
+                "payment": {"entity": {"id": "pay_wh_001", "order_id": rzp_order_id}},
+            },
+        }
+    ).encode("utf-8")
+
+    # Invalid signature rejected (400)
+    bad = client.post(
+        "/api/webhooks/razorpay",
+        data=payload,
+        headers={"X-Razorpay-Signature": "bad_sig"},
+        content_type="application/json",
+    )
+    assert bad.status_code == 400
+
+    # Valid signature updates payment_status to 'paid' and status to 'Confirmed'
+    valid_sig = hmac.new(webhook_secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+    good = client.post(
+        "/api/webhooks/razorpay",
+        data=payload,
+        headers={"X-Razorpay-Signature": valid_sig},
+        content_type="application/json",
+    )
+    assert good.status_code == 200
+    assert good.get_json() == {"ok": True, "event": "payment.captured"}
+
+    with app.app_context():
+        db = get_db()
+        row = db.execute("SELECT payment_status, status FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+        assert row["payment_status"] == "paid"
+        assert row["status"] == "Confirmed"
+
 
 
 

@@ -4,7 +4,9 @@ export const config = {
     freeShippingThreshold: 499,
     deliveryFee: 49,
     razorpayEnabled: false,
-    razorpayKeyId: ""
+    razorpayKeyId: "",
+    razorpayLiveMode: false,
+    cloudinaryEnabled: false
 };
 
 export const state = {
@@ -29,6 +31,7 @@ export const state = {
     viewMode: "list",
     sort: "featured",
     currentView: "home",
+    policyKey: "privacy",
     selectedVariant: null
 };
 

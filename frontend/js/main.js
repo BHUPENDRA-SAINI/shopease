@@ -3,6 +3,7 @@ import { config, state, updateBadges } from "./state.js";
 import {
     copyCoupon,
     createNavigator,
+    renderPolicyPage,
     scrollToProducts as scrollToProductsHelper,
     showToast,
     startFlashTimer,
@@ -28,6 +29,7 @@ import {
     deleteProduct,
     handleAddProduct,
     handleAddReview,
+    handleImageFileUpload,
     handleSearch,
     hideSearchDropdown,
     loadProducts,
@@ -88,6 +90,7 @@ const VIEW_PATHS = {
     cart: () => "/cart",
     orders: () => "/orders",
     admin: () => "/admin",
+    policy: () => `/${state.policyKey || "privacy"}`,
     wishlist: () => "/wishlist",
     checkout: () => "/checkout"
 };
@@ -102,7 +105,8 @@ const navigate = createNavigator(
         },
         wishlist: renderWishlist,
         orders: renderOrders,
-        admin: renderAdminDashboard
+        admin: renderAdminDashboard,
+        policy: () => renderPolicyPage(state.policyKey)
     },
     (view) => {
         const path = VIEW_PATHS[view] ? VIEW_PATHS[view]() : "/";
@@ -131,6 +135,8 @@ async function loadConfig() {
     config.deliveryFee = data.deliveryFee ?? 49;
     config.razorpayEnabled = Boolean(data.razorpayEnabled);
     config.razorpayKeyId = data.razorpayKeyId || "";
+    config.razorpayLiveMode = Boolean(data.razorpayLiveMode);
+    config.cloudinaryEnabled = Boolean(data.cloudinaryEnabled);
     updateRazorpayBanner();
 }
 
@@ -166,7 +172,12 @@ Object.assign(window, {
     closeAdminModal,
     deleteProduct,
     renderAdminDashboard,
+    openPolicy: (key) => {
+        state.policyKey = key;
+        navigate("policy");
+    },
     handleAddProduct,
+    handleImageFileUpload,
     handleSearch,
     clearSearch,
     renderSearchDropdown,

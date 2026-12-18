@@ -8,13 +8,14 @@ from config import (
     FLASK_DEBUG,
     FREE_SHIPPING_THRESHOLD,
     ORDER_STAGES,
+    get_cloudinary_config,
     get_database_url,
     get_razorpay_config,
     get_secret_key,
 )
 from db import DEFAULT_DB_PATH, close_db, get_db, init_db
 from routes.auth import auth_bp
-from routes.orders import orders_bp
+from routes.orders import orders_bp, webhooks_bp
 from routes.products import products_bp
 
 
@@ -39,6 +40,7 @@ def create_app(test_config=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(orders_bp)
+    app.register_blueprint(webhooks_bp)
 
     @app.route("/")
     @app.route("/cart")
@@ -48,6 +50,11 @@ def create_app(test_config=None):
     @app.route("/admin")
     @app.route("/search")
     @app.route("/product/<int:product_id>")
+    @app.route("/privacy")
+    @app.route("/terms")
+    @app.route("/refund-policy")
+    @app.route("/shipping-policy")
+    @app.route("/contact")
     def serve_index(product_id=None):
         return send_from_directory(app.static_folder, "index.html")
 
@@ -62,6 +69,8 @@ def create_app(test_config=None):
                 "deliveryFee": DELIVERY_FEE,
                 "razorpayEnabled": rzp["enabled"],
                 "razorpayKeyId": rzp["key_id"] if rzp["enabled"] else "",
+                "razorpayLiveMode": rzp["key_id"].startswith("rzp_live_"),
+                "cloudinaryEnabled": get_cloudinary_config()["enabled"],
             }
         )
 

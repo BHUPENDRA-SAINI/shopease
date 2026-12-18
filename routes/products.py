@@ -1,7 +1,52 @@
+import base64
+import hashlib
 import json
-from flask import Blueprint, jsonify, request, session
+import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from flask import Blueprint, current_app, jsonify, request, session
 from auth_utils import require_admin
+from config import get_cloudinary_config
 from db import get_db, serialize_product
+
+ALLOWED_IMAGE_MIMES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+def _upload_to_cloudinary(data_uri, cloud_name, api_key, api_secret, folder="shopease/products"):
+    """Upload a base64 data URI to Cloudinary using signed stdlib POST request."""
+    timestamp = str(int(time.time()))
+    sig_payload = f"folder={folder}&timestamp={timestamp}{api_secret}".encode("utf-8")
+    signature = hashlib.sha1(sig_payload).hexdigest()
+
+    form_data = urllib.parse.urlencode(
+        {
+            "file": data_uri,
+            "api_key": api_key,
+            "folder": folder,
+            "timestamp": timestamp,
+            "signature": signature,
+        }
+    ).encode("utf-8")
+
+    url = f"https://api.cloudinary.com/v1_1/{cloud_name}/image/upload"
+    req = urllib.request.Request(
+        url,
+        data=form_data,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    return body["secure_url"]
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 
@@ -194,6 +239,44 @@ def delete_product(product_id):
     db.execute("DELETE FROM products WHERE id = ?", (product_id,))
     db.commit()
     return jsonify({"ok": True, "id": product_id})
+
+
+@products_bp.route("/upload-image", methods=["POST"])
+@require_admin
+def upload_product_image():
+    file_obj = request.files.get("image")
+    if not file_obj or not file_obj.filename:
+        return jsonify({"error": "No image file provided"}), 400
+
+    mimetype = (file_obj.mimetype or "").strip().lower()
+    if mimetype not in ALLOWED_IMAGE_MIMES:
+        return jsonify({"error": "Only JPEG, PNG, WebP, or GIF images are allowed"}), 400
+
+    raw = file_obj.read()
+    if not raw:
+        return jsonify({"error": "Uploaded file is empty"}), 400
+    if len(raw) > MAX_IMAGE_BYTES:
+        return jsonify({"error": "Image must be 5MB or smaller"}), 400
+
+    cld = get_cloudinary_config()
+    if cld["enabled"]:
+        encoded = base64.b64encode(raw).decode("ascii")
+        data_uri = f"data:{mimetype};base64,{encoded}"
+        try:
+            secure_url = _upload_to_cloudinary(
+                data_uri, cld["cloud_name"], cld["api_key"], cld["api_secret"]
+            )
+        except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, OSError):
+            return jsonify({"error": "Image upload to Cloudinary failed"}), 502
+        return jsonify({"url": secure_url, "provider": "cloudinary"})
+
+    ext = ALLOWED_IMAGE_MIMES[mimetype]
+    filename = f"{uuid.uuid4().hex}{ext}"
+    upload_dir = os.path.join(current_app.static_folder, "uploads")
+    os.makedirs(upload_dir, exist_ok=True)
+    with open(os.path.join(upload_dir, filename), "wb") as out:
+        out.write(raw)
+    return jsonify({"url": f"/uploads/{filename}", "provider": "local"})
 
 
 @products_bp.route("/<int:product_id>/reviews", methods=["POST"])

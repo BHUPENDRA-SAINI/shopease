@@ -29,7 +29,26 @@ def get_razorpay_config():
     """Return Razorpay server-side credentials and enabled flag."""
     key_id = os.environ.get("RAZORPAY_KEY_ID", "").strip()
     key_secret = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
-    return {"key_id": key_id, "key_secret": key_secret, "enabled": bool(key_id and key_secret)}
+    webhook_secret = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    return {
+        "key_id": key_id,
+        "key_secret": key_secret,
+        "webhook_secret": webhook_secret,
+        "enabled": bool(key_id and key_secret),
+    }
+
+
+def get_cloudinary_config():
+    """Return Cloudinary server-side credentials and enabled flag."""
+    cloud_name = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+    api_key = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+    api_secret = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+    return {
+        "cloud_name": cloud_name,
+        "api_key": api_key,
+        "api_secret": api_secret,
+        "enabled": bool(cloud_name and api_key and api_secret),
+    }
 
 
 def get_secret_key():
