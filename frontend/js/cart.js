@@ -55,61 +55,79 @@ export function removeFromCart(key) {
 
 export function openCartDrawer() {
     renderCartDrawer();
-    document.getElementById("cart-drawer")?.classList.remove("hidden");
+    document.getElementById("cart-drawer-backdrop")?.classList.remove("hidden");
 }
 
 export function closeCartDrawer() {
-    document.getElementById("cart-drawer")?.classList.add("hidden");
+    document.getElementById("cart-drawer-backdrop")?.classList.add("hidden");
 }
 
 export function renderCartDrawer() {
-    const itemsEl = document.getElementById("drawer-cart-items");
-    const subtotalEl = document.getElementById("drawer-subtotal");
-    const shippingBar = document.getElementById("drawer-shipping-bar");
-    const shippingText = document.getElementById("drawer-shipping-text");
-    if (!itemsEl || !subtotalEl) return;
+    const bodyEl = document.getElementById("cart-drawer-body");
+    const footerEl = document.getElementById("cart-drawer-footer");
+    if (!bodyEl || !footerEl) return;
 
     const { subtotal } = getTotals();
-    subtotalEl.textContent = formatINR(subtotal);
-
     const threshold = config.freeShippingThreshold || 499;
     const pct = Math.min(100, Math.round((subtotal / threshold) * 100));
-    if (shippingBar) shippingBar.style.width = `${pct}%`;
-    if (shippingText) {
-        shippingText.textContent = subtotal >= threshold
-            ? "🎉 You unlocked FREE Delivery!"
-            : `Add ${formatINR(threshold - subtotal)} more for FREE Delivery`;
-    }
+    const shippingMsg = subtotal >= threshold
+        ? "🎉 You unlocked FREE Delivery!"
+        : `Add ${formatINR(threshold - subtotal)} more for FREE Delivery`;
 
     if (state.cart.length === 0) {
-        itemsEl.innerHTML = `
+        bodyEl.innerHTML = `
             <div class="text-center py-12">
                 <div class="text-4xl mb-2">🛒</div>
-                <p class="text-slate-500 dark:text-slate-400 text-sm">Your cart is empty</p>
+                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm">Your cart is empty</p>
             </div>`;
+        footerEl.innerHTML = `
+            <button onclick="closeCartDrawer(); navigate('cart');" class="w-full py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
+                View Full Cart
+            </button>`;
         return;
     }
 
-    itemsEl.innerHTML = state.cart.map((item) => {
+    bodyEl.innerHTML = `
+        <div class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
+            <div class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] mb-1.5">${shippingMsg}</div>
+            <div class="w-full h-1.5 bg-[#D6D6E2] dark:bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full transition-all duration-300 ${subtotal >= threshold ? "bg-[#2ECC8B]" : "bg-[#642444]"}" style="width: ${pct}%"></div>
+            </div>
+        </div>
+    ` + state.cart.map((item) => {
         const p = getProduct(item.id);
         if (!p) return "";
         return `
-            <div class="flex gap-3 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700/60">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-cover shrink-0">
+            <div class="flex gap-3 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
+                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-[#E4E4EC]">
                 <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHTML(p.name)}</h4>
-                    <div class="text-[11px] text-slate-500">${escapeHTML(item.variant)} • ${formatINR(p.price)}</div>
+                    <h4 class="text-sm font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</h4>
+                    <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">${escapeHTML(item.variant)} • ${formatINR(p.price)}</div>
                     <div class="flex items-center justify-between mt-2">
-                        <div class="inline-flex items-center border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900">
+                        <div class="inline-flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-lg bg-white dark:bg-[#151522]">
                             <button onclick="updateQty('${escapeHTML(item.key)}', -1)" class="px-2 py-0.5 text-xs font-bold cursor-pointer">−</button>
-                            <span class="px-2 text-xs font-bold">${item.qty}</span>
+                            <span class="px-2 text-xs font-bold tabular-nums">${item.qty}</span>
                             <button onclick="updateQty('${escapeHTML(item.key)}', 1)" class="px-2 py-0.5 text-xs font-bold cursor-pointer">+</button>
                         </div>
-                        <button onclick="removeFromCart('${escapeHTML(item.key)}')" class="text-xs text-rose-500 font-semibold cursor-pointer">Remove</button>
+                        <button onclick="removeFromCart('${escapeHTML(item.key)}')" class="text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
     }).join("");
+
+    footerEl.innerHTML = `
+        <div class="flex items-center justify-between text-sm font-bold mb-3">
+            <span class="text-slate-600 dark:text-[#9E9EB3]">Subtotal</span>
+            <span class="text-lg font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(subtotal)}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="closeCartDrawer(); navigate('cart');" class="py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
+                View Full Cart
+            </button>
+            <button onclick="closeCartDrawer(); navigate('checkout');" class="btn-wine py-2.5 rounded-full text-xs font-bold cursor-pointer">
+                Checkout →
+            </button>
+        </div>`;
 }
 
 export function applyCouponCode(code) {
