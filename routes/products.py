@@ -91,6 +91,7 @@ def create_product():
         INSERT INTO products
             (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags)
         VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?)
+        RETURNING id
         """,
         (
             name,
@@ -107,8 +108,9 @@ def create_product():
             tags,
         ),
     )
+    new_id = cur.fetchone()["id"]
     db.commit()
-    new_row = db.execute("SELECT * FROM products WHERE id = ?", (cur.lastrowid,)).fetchone()
+    new_row = db.execute("SELECT * FROM products WHERE id = ?", (new_id,)).fetchone()
     return jsonify(serialize_product(new_row, [])), 201
 
 
@@ -135,8 +137,9 @@ def add_review(product_id):
             author = user["name"]
 
     cur = db.execute(
-        "INSERT INTO reviews (product_id, author, rating, text) VALUES (?, ?, ?, ?)",
+        "INSERT INTO reviews (product_id, author, rating, text) VALUES (?, ?, ?, ?) RETURNING id",
         (product_id, author, rating, text),
     )
+    review_id = cur.fetchone()["id"]
     db.commit()
-    return jsonify({"id": cur.lastrowid, "author": author, "rating": rating, "text": text}), 201
+    return jsonify({"id": review_id, "author": author, "rating": rating, "text": text}), 201

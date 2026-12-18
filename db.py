@@ -5,7 +5,41 @@ from flask import current_app, g
 from werkzeug.security import generate_password_hash
 from config import BASE_DIR
 
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg.IntegrityError)
+except ImportError:
+    psycopg = None
+    dict_row = None
+    DB_INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
+
 DEFAULT_DB_PATH = os.path.join(BASE_DIR, "shopease.db")
+
+
+class DatabaseConnection:
+    """Thin wrapper unifying sqlite3 and psycopg connections."""
+
+    def __init__(self, conn, is_postgres=False):
+        self._conn = conn
+        self.is_postgres = bool(is_postgres)
+
+    def execute(self, sql, params=None):
+        if self.is_postgres:
+            pg_sql = sql.replace("?", "%s")
+            cur = self._conn.cursor()
+            cur.execute(pg_sql, params or ())
+            return cur
+        return self._conn.execute(sql, params or ())
+
+    def commit(self):
+        return self._conn.commit()
+
+    def rollback(self):
+        return self._conn.rollback()
+
+    def close(self):
+        return self._conn.close()
 
 SEED_PRODUCTS = [
     {
@@ -516,108 +550,195 @@ SEED_PRODUCTS = [
 ]
 
 
+def _connect(db_path=None, database_url=None):
+    if database_url:
+        if psycopg is None:
+            raise RuntimeError("psycopg is required when DATABASE_URL is set.")
+        conn = psycopg.connect(database_url, row_factory=dict_row, prepare_threshold=None)
+        return DatabaseConnection(conn, is_postgres=True)
+    target_path = db_path or DEFAULT_DB_PATH
+    conn = sqlite3.connect(target_path)
+    conn.row_factory = sqlite3.Row
+    return DatabaseConnection(conn, is_postgres=False)
+
+
 def get_db():
-    """Return a per-request SQLite connection."""
+    """Return a per-request database connection."""
     if "db" not in g:
         db_path = current_app.config.get("DB_PATH", DEFAULT_DB_PATH)
-        g.db = sqlite3.connect(db_path)
-        g.db.row_factory = sqlite3.Row
+        database_url = current_app.config.get("DATABASE_URL", "")
+        g.db = _connect(db_path=db_path, database_url=database_url)
     return g.db
 
 
 def close_db(exception=None):
-    """Close the per-request SQLite connection."""
+    """Close the per-request database connection."""
     db = g.pop("db", None)
     if db is not None:
         db.close()
 
 
-def init_db(db_path=None):
-    """Initialize SQLite schema and seed initial products and demo user."""
-    target_path = db_path or DEFAULT_DB_PATH
-    conn = sqlite3.connect(target_path)
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
+def init_db(db_path=None, database_url=None):
+    """Initialize PostgreSQL or SQLite schema and seed initial products and demo user."""
+    db = _connect(db_path=db_path, database_url=database_url)
 
-    cur.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            phone TEXT DEFAULT '',
-            street TEXT DEFAULT '',
-            city TEXT DEFAULT '',
-            pin TEXT DEFAULT '',
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        );
+    if db.is_postgres:
+        db.execute("SELECT pg_advisory_xact_lock(738291)")
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                phone TEXT DEFAULT '',
+                street TEXT DEFAULT '',
+                city TEXT DEFAULT '',
+                pin TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS products (
+                id SERIAL PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                price INTEGER NOT NULL,
+                mrp INTEGER NOT NULL,
+                rating DOUBLE PRECISION DEFAULT 5.0,
+                reviews_count INTEGER DEFAULT 0,
+                variants_json TEXT NOT NULL,
+                image TEXT NOT NULL,
+                fallback TEXT NOT NULL,
+                description TEXT NOT NULL,
+                specs_json TEXT NOT NULL,
+                is_custom INTEGER DEFAULT 0,
+                brand TEXT DEFAULT 'ShopEase',
+                delivery_days INTEGER DEFAULT 2,
+                badge TEXT DEFAULT '',
+                bought_label TEXT DEFAULT '',
+                tags TEXT DEFAULT ''
+            )
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS reviews (
+                id SERIAL PRIMARY KEY,
+                product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+                author TEXT NOT NULL,
+                rating INTEGER NOT NULL,
+                text TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS orders (
+                order_id TEXT PRIMARY KEY,
+                user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                payment_id TEXT,
+                date TEXT NOT NULL,
+                items_json TEXT NOT NULL,
+                total INTEGER NOT NULL,
+                payment_method TEXT NOT NULL,
+                stage_index INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'Confirmed',
+                address_json TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        for col_ddl in (
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'ShopEase'",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS delivery_days INTEGER DEFAULT 2",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS badge TEXT DEFAULT ''",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS bought_label TEXT DEFAULT ''",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''",
+        ):
+            db.execute(col_ddl)
+    else:
+        db._conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                phone TEXT DEFAULT '',
+                street TEXT DEFAULT '',
+                city TEXT DEFAULT '',
+                pin TEXT DEFAULT '',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
 
-        CREATE TABLE IF NOT EXISTS products (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            category TEXT NOT NULL,
-            price INTEGER NOT NULL,
-            mrp INTEGER NOT NULL,
-            rating REAL DEFAULT 5.0,
-            reviews_count INTEGER DEFAULT 0,
-            variants_json TEXT NOT NULL,
-            image TEXT NOT NULL,
-            fallback TEXT NOT NULL,
-            description TEXT NOT NULL,
-            specs_json TEXT NOT NULL,
-            is_custom INTEGER DEFAULT 0,
-            brand TEXT DEFAULT 'ShopEase',
-            delivery_days INTEGER DEFAULT 2,
-            badge TEXT DEFAULT '',
-            bought_label TEXT DEFAULT '',
-            tags TEXT DEFAULT ''
-        );
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                price INTEGER NOT NULL,
+                mrp INTEGER NOT NULL,
+                rating REAL DEFAULT 5.0,
+                reviews_count INTEGER DEFAULT 0,
+                variants_json TEXT NOT NULL,
+                image TEXT NOT NULL,
+                fallback TEXT NOT NULL,
+                description TEXT NOT NULL,
+                specs_json TEXT NOT NULL,
+                is_custom INTEGER DEFAULT 0,
+                brand TEXT DEFAULT 'ShopEase',
+                delivery_days INTEGER DEFAULT 2,
+                badge TEXT DEFAULT '',
+                bought_label TEXT DEFAULT '',
+                tags TEXT DEFAULT ''
+            );
 
-        CREATE TABLE IF NOT EXISTS reviews (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER NOT NULL,
-            author TEXT NOT NULL,
-            rating INTEGER NOT NULL,
-            text TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
-        );
+            CREATE TABLE IF NOT EXISTS reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                product_id INTEGER NOT NULL,
+                author TEXT NOT NULL,
+                rating INTEGER NOT NULL,
+                text TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+            );
 
-        CREATE TABLE IF NOT EXISTS orders (
-            order_id TEXT PRIMARY KEY,
-            user_id INTEGER,
-            payment_id TEXT,
-            date TEXT NOT NULL,
-            items_json TEXT NOT NULL,
-            total INTEGER NOT NULL,
-            payment_method TEXT NOT NULL,
-            stage_index INTEGER DEFAULT 0,
-            status TEXT DEFAULT 'Confirmed',
-            address_json TEXT NOT NULL,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
-        );
-        """
-    )
+            CREATE TABLE IF NOT EXISTS orders (
+                order_id TEXT PRIMARY KEY,
+                user_id INTEGER,
+                payment_id TEXT,
+                date TEXT NOT NULL,
+                items_json TEXT NOT NULL,
+                total INTEGER NOT NULL,
+                payment_method TEXT NOT NULL,
+                stage_index INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'Confirmed',
+                address_json TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+            """
+        )
 
-    # Safe schema migration for existing databases
-    existing_cols = {r["name"] for r in cur.execute("PRAGMA table_info(products)").fetchall()}
-    migrations = {
-        "brand": "TEXT DEFAULT 'ShopEase'",
-        "delivery_days": "INTEGER DEFAULT 2",
-        "badge": "TEXT DEFAULT ''",
-        "bought_label": "TEXT DEFAULT ''",
-        "tags": "TEXT DEFAULT ''",
-    }
-    for col, col_def in migrations.items():
-        if col not in existing_cols:
-            cur.execute(f"ALTER TABLE products ADD COLUMN {col} {col_def}")
+        existing_cols = {r["name"] for r in db.execute("PRAGMA table_info(products)").fetchall()}
+        migrations = {
+            "brand": "TEXT DEFAULT 'ShopEase'",
+            "delivery_days": "INTEGER DEFAULT 2",
+            "badge": "TEXT DEFAULT ''",
+            "bought_label": "TEXT DEFAULT ''",
+            "tags": "TEXT DEFAULT ''",
+        }
+        for col, col_def in migrations.items():
+            if col not in existing_cols:
+                db.execute(f"ALTER TABLE products ADD COLUMN {col} {col_def}")
 
     for p in SEED_PRODUCTS:
-        existing = cur.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()
+        existing = db.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()
         if not existing:
-            cur.execute(
+            db.execute(
                 """
                 INSERT INTO products
                     (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags)
@@ -643,7 +764,7 @@ def init_db(db_path=None):
                 ),
             )
         else:
-            cur.execute(
+            db.execute(
                 """
                 UPDATE products
                 SET tags = CASE WHEN COALESCE(tags, '') = '' THEN ? ELSE tags END,
@@ -663,8 +784,8 @@ def init_db(db_path=None):
                 ),
             )
 
-    if not cur.execute("SELECT id FROM users WHERE email = ?", ("aarav@shopease.demo",)).fetchone():
-        cur.execute(
+    if not db.execute("SELECT id FROM users WHERE email = ?", ("aarav@shopease.demo",)).fetchone():
+        db.execute(
             """
             INSERT INTO users (name, email, password_hash, phone, street, city, pin)
             VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -680,8 +801,8 @@ def init_db(db_path=None):
             ),
         )
 
-    conn.commit()
-    conn.close()
+    db.commit()
+    db.close()
 
 
 def serialize_user(row):

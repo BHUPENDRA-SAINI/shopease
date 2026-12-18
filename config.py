@@ -17,6 +17,14 @@ FREE_SHIPPING_THRESHOLD = 499
 DELIVERY_FEE = 49
 
 
+def get_database_url():
+    """Return normalized PostgreSQL URL from DATABASE_URL, or empty string for SQLite."""
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
 def get_secret_key():
     """Return the Flask secret key from SECRET_KEY or SHOPEASE_SECRET_KEY."""
     secret = (os.environ.get("SECRET_KEY") or os.environ.get("SHOPEASE_SECRET_KEY") or "").strip()

@@ -1,8 +1,8 @@
 import os
 from flask import Flask, jsonify, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
-from config import COUPONS, DELIVERY_FEE, FLASK_DEBUG, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_secret_key
-from db import DEFAULT_DB_PATH, close_db, init_db
+from config import COUPONS, DELIVERY_FEE, FLASK_DEBUG, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_database_url, get_secret_key
+from db import DEFAULT_DB_PATH, close_db, get_db, init_db
 from routes.auth import auth_bp
 from routes.orders import orders_bp
 from routes.products import products_bp
@@ -14,12 +14,15 @@ def create_app(test_config=None):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     app.secret_key = get_secret_key()
     app.config["DB_PATH"] = DEFAULT_DB_PATH
+    app.config["DATABASE_URL"] = get_database_url()
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1")
 
     if test_config:
         app.config.update(test_config)
+        if test_config.get("TESTING") and "DATABASE_URL" not in test_config:
+            app.config["DATABASE_URL"] = ""
 
     app.teardown_appcontext(close_db)
 
@@ -48,7 +51,13 @@ def create_app(test_config=None):
             }
         )
 
-    init_db(app.config["DB_PATH"])
+    @app.route("/api/health", methods=["GET"])
+    def health_check():
+        db = get_db()
+        db.execute("SELECT 1").fetchone()
+        return jsonify({"status": "ok", "database": "postgresql" if db.is_postgres else "sqlite"})
+
+    init_db(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
     return app
 
 

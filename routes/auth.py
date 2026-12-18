@@ -1,7 +1,6 @@
-import sqlite3
 from flask import Blueprint, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from db import get_db, serialize_user
+from db import DB_INTEGRITY_ERRORS, get_db, serialize_user
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -31,13 +30,14 @@ def auth_signup():
         return jsonify({"error": "An account with this email already exists"}), 409
 
     cur = db.execute(
-        "INSERT INTO users (name, email, password_hash, phone) VALUES (?, ?, ?, ?)",
+        "INSERT INTO users (name, email, password_hash, phone) VALUES (?, ?, ?, ?) RETURNING id",
         (name, email, generate_password_hash(password), phone),
     )
+    user_id = cur.fetchone()["id"]
     db.commit()
 
-    session["user_id"] = cur.lastrowid
-    user = db.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+    session["user_id"] = user_id
+    user = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     return jsonify({"user": serialize_user(user)}), 201
 
 
@@ -95,7 +95,8 @@ def update_profile():
             ),
         )
         db.commit()
-    except sqlite3.IntegrityError:
+    except DB_INTEGRITY_ERRORS:
+        db.rollback()
         return jsonify({"error": "Email is already in use"}), 409
 
     user = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()

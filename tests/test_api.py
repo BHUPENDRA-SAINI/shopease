@@ -117,3 +117,40 @@ def test_spa_fallback_routes(client):
     assert api_res.status_code == 200
     assert "application/json" in api_res.content_type
 
+
+def test_health_endpoint(client):
+    res = client.get("/api/health")
+    assert res.status_code == 200
+    assert res.get_json() == {"status": "ok", "database": "sqlite"}
+
+
+def test_database_connection_postgres_placeholder_translation():
+    from db import DatabaseConnection
+
+    recorded = []
+
+    class FakeCursor:
+        def execute(self, sql, params):
+            recorded.append((sql, params))
+
+    class FakeConn:
+        def cursor(self):
+            return FakeCursor()
+
+    db = DatabaseConnection(FakeConn(), is_postgres=True)
+    db.execute("SELECT * FROM orders WHERE user_id = ? AND order_id IN (?, ?)", [1, "SE-1", "SE-2"])
+    assert recorded == [
+        ("SELECT * FROM orders WHERE user_id = %s AND order_id IN (%s, %s)", [1, "SE-1", "SE-2"])
+    ]
+
+
+def test_get_database_url_normalization(monkeypatch):
+    from config import get_database_url
+
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@host/db")
+    assert get_database_url() == "postgresql://user:pass@host/db"
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    assert get_database_url() == ""
+
+
