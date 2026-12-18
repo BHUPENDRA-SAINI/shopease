@@ -28,7 +28,11 @@ def create_app(test_config=None):
     app.register_blueprint(orders_bp)
 
     @app.route("/")
-    def serve_index():
+    @app.route("/cart")
+    @app.route("/orders")
+    @app.route("/search")
+    @app.route("/product/<int:product_id>")
+    def serve_index(product_id=None):
         return send_from_directory(app.static_folder, "index.html")
 
     @app.route("/api/config", methods=["GET"])

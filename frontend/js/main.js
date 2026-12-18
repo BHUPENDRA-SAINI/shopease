@@ -68,12 +68,38 @@ import {
     updateQty
 } from "./cart.js";
 import { advanceOrderStage, cancelOrder, loadOrders, renderOrders } from "./orders.js";
+import { buildSearchUrl, createRouter, syncUrl } from "./router.js";
 
-const navigate = createNavigator({
-    cart: renderCartPage,
-    checkout: () => prefillCheckoutAddress(false),
-    wishlist: renderWishlist,
-    orders: renderOrders
+const VIEW_PATHS = {
+    home: () => buildSearchUrl(),
+    cart: () => "/cart",
+    orders: () => "/orders",
+    wishlist: () => "/wishlist",
+    checkout: () => "/checkout"
+};
+
+const navigate = createNavigator(
+    {
+        cart: renderCartPage,
+        checkout: () => prefillCheckoutAddress(false),
+        wishlist: renderWishlist,
+        orders: renderOrders
+    },
+    (view) => {
+        const path = VIEW_PATHS[view] ? VIEW_PATHS[view]() : "/";
+        syncUrl(path);
+    }
+);
+
+const { handleRoute } = createRouter({
+    navigate,
+    openProductModal,
+    closeProductModal,
+    closeAuthModal,
+    closeAdminModal,
+    closeCartDrawer,
+    renderProducts,
+    renderCategories
 });
 
 const scrollToProducts = () => scrollToProductsHelper(navigate);
@@ -92,6 +118,8 @@ async function initApp() {
     startFlashTimer();
     try {
         await Promise.all([loadConfig(), loadProducts(), loadSessionUser(), loadOrders()]);
+        syncUrl(window.location.pathname + window.location.search, true);
+        handleRoute(window.location.pathname, window.location.search);
     } catch {
         showToast("Backend unreachable — make sure python app.py is running");
     }

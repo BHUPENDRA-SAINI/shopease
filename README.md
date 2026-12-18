@@ -1,31 +1,43 @@
 # ShopEase
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-shopease--1gp6.onrender.com-642444?style=for-the-badge)](https://shopease-1gp6.onrender.com/)
+
 A modular full-stack e-commerce web application built with **Flask**, **SQLite**, **Tailwind CSS**, and **ES Modules**.
+
+- **Live Website:** [https://shopease-1gp6.onrender.com/](https://shopease-1gp6.onrender.com/)
+- **Demo Account:** `aarav@shopease.demo` / `demo1234` (or use the 1-Click Demo Login button)
+
+## Screenshots
+
+### Storefront & Brand Spotlight
+![ShopEase Storefront & Brand Spotlight](docs/home.png)
+
+### Faceted Search & Product Results
+![ShopEase Faceted Search & Product Results](docs/search.png)
 
 ## Local Setup (macOS)
 
 ```bash
 cd shopease
 python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+venv/bin/pip install -r requirements.txt
 cp .env.example .env
-python app.py
+venv/bin/python -m flask --app app run --debug --port 5001
 ```
 
-Open `http://127.0.0.1:5000` in your browser.
+Open `[http://127.0.0.1:5001](http://127.0.0.1:5001)` in your browser.
 
 ## Running Tests
 
 ```bash
-pip install -r requirements-dev.txt
-pytest
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/python -m pytest -v
 ```
 
-## Production Deployment
+## Production Deployment (Render / Gunicorn)
 
-Set `SHOPEASE_SECRET_KEY` and `FLASK_DEBUG=false` in your environment, then run with Gunicorn:
+Set `SECRET_KEY` and `PRODUCTION=1` in your environment, then start with Gunicorn:
 
 ```bash
-SHOPEASE_SECRET_KEY="your-long-random-secret" FLASK_DEBUG=false gunicorn -w 4 -b 0.0.0.0:8000 app:app
+gunicorn --bind 0.0.0.0:$PORT wsgi:app
 ```

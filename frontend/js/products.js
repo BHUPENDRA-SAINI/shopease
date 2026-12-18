@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
+import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 
 export async function loadProducts() {
     renderSkeletons();
@@ -128,6 +129,7 @@ export function handleSearch(val) {
     document.getElementById("clear-search-btn")?.classList.toggle("hidden", !val);
     renderSearchDropdown();
     renderProducts();
+    syncSearchUrl(true);
 }
 
 export function clearSearch() {
@@ -177,6 +179,7 @@ export function setCategory(cat) {
     if (sel) sel.value = cat;
     renderCategories();
     renderProducts();
+    syncSearchUrl();
 }
 
 export function setMaxPrice(val) {
@@ -638,9 +641,12 @@ export function selectVariant(variant) {
     });
 }
 
-export function openProductModal(id, preselectedVariant = null) {
+export function openProductModal(id, preselectedVariant = null, options = {}) {
     const p = getProduct(id);
     if (!p) return;
+    if (!options.skipHistory) {
+        syncUrl(`/product/${id}`);
+    }
     const recent = JSON.parse(localStorage.getItem("shopease_recent") || "[]").filter((rid) => rid !== id);
     recent.unshift(id);
     localStorage.setItem("shopease_recent", JSON.stringify(recent.slice(0, 6)));
@@ -719,8 +725,11 @@ export function openProductModal(id, preselectedVariant = null) {
     document.getElementById("product-modal")?.classList.remove("hidden");
 }
 
-export function closeProductModal() {
+export function closeProductModal(skipHistory = false) {
     document.getElementById("product-modal")?.classList.add("hidden");
+    if (!skipHistory && window.location.pathname.startsWith("/product/")) {
+        syncUrl(buildSearchUrl());
+    }
 }
 
 export async function handleAddReview(e, productId) {

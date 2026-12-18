@@ -57,8 +57,8 @@ export function toggleTheme() {
     showToast(isDark ? "Dark mode enabled" : "Light mode enabled");
 }
 
-export function createNavigator(renderers) {
-    return function navigate(view) {
+export function createNavigator(renderers, onNavigate) {
+    return function navigate(view, options = {}) {
         state.currentView = view;
         document.querySelectorAll(".app-view").forEach((el) => el.classList.add("hidden"));
         const target = document.getElementById(`view-${view}`);
@@ -75,6 +75,10 @@ export function createNavigator(renderers) {
             btn.classList.toggle("bg-[#44142C]/40", active);
             btn.classList.toggle("font-bold", active);
         });
+
+        if (!options.skipHistory && onNavigate) {
+            onNavigate(view);
+        }
 
         window.scrollTo({ top: 0, behavior: "smooth" });
         if (renderers[view]) renderers[view]();
