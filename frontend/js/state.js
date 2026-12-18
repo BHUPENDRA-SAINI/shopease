@@ -1,0 +1,81 @@
+export const config = {
+    coupons: {},
+    orderStages: ["Confirmed", "Packed", "Shipped", "Delivered"],
+    freeShippingThreshold: 499,
+    deliveryFee: 49
+};
+
+export const state = {
+    products: [],
+    orders: [],
+    user: null,
+    cart: JSON.parse(localStorage.getItem("shopease_cart") || "[]"),
+    wishlist: JSON.parse(localStorage.getItem("shopease_wishlist") || "[]"),
+    authTab: "login",
+    coupon: null,
+    searchQuery: "",
+    category: "All",
+    maxPrice: 6000,
+    sort: "featured",
+    currentView: "home",
+    selectedVariant: null
+};
+
+state.cart = state.cart.map((item) => {
+    if (!item.key) {
+        const variant = item.variant || "Standard";
+        return { ...item, variant, key: `${item.id}__${variant}` };
+    }
+    return item;
+});
+
+export const getProduct = (id) => state.products.find((p) => p.id === id);
+
+export function updateBadges() {
+    const cartCount = state.cart.reduce((sum, item) => sum + item.qty, 0);
+    const cartCountEl = document.getElementById("cart-count");
+    if (cartCountEl) cartCountEl.textContent = cartCount;
+
+    const mobBadge = document.getElementById("mobile-cart-badge");
+    if (mobBadge) {
+        mobBadge.textContent = cartCount;
+        mobBadge.classList.toggle("hidden", cartCount === 0);
+    }
+
+    const wishBadge = document.getElementById("wishlist-badge");
+    if (wishBadge) {
+        wishBadge.textContent = state.wishlist.length;
+        wishBadge.classList.toggle("hidden", state.wishlist.length === 0);
+    }
+
+    const ordersBadge = document.getElementById("orders-badge");
+    if (ordersBadge) {
+        ordersBadge.textContent = state.orders.length;
+        ordersBadge.classList.toggle("hidden", state.orders.length === 0);
+    }
+}
+
+export function saveLocalState() {
+    localStorage.setItem("shopease_cart", JSON.stringify(state.cart));
+    localStorage.setItem("shopease_wishlist", JSON.stringify(state.wishlist));
+    updateBadges();
+}
+
+export function getTotals() {
+    const subtotal = state.cart.reduce((sum, item) => {
+        const p = getProduct(item.id);
+        return sum + (p ? p.price * item.qty : 0);
+    }, 0);
+
+    let discount = 0;
+    if (state.coupon && config.coupons[state.coupon]) {
+        const c = config.coupons[state.coupon];
+        if (subtotal >= c.minOrder) {
+            discount = c.type === "percent" ? Math.round(subtotal * (c.value / 100)) : c.value;
+        }
+    }
+
+    const shipping = subtotal === 0 ? 0 : (subtotal >= config.freeShippingThreshold ? 0 : config.deliveryFee);
+    const total = Math.max(0, subtotal - discount + shipping);
+    return { subtotal, discount, shipping, total };
+}

@@ -1,0 +1,208 @@
+import { api } from "./api.js";
+import { state } from "./state.js";
+import { escapeHTML, showToast } from "./ui.js";
+import { loadOrders } from "./orders.js";
+import { prefillCheckoutAddress } from "./cart.js";
+
+export function updateAuthUI() {
+    const desktopBtn = document.getElementById("auth-btn-desktop");
+    const mobileBtn = document.getElementById("auth-btn-mobile");
+    const checkoutHint = document.getElementById("checkout-login-hint");
+
+    if (state.user) {
+        const firstName = state.user.name.split(" ")[0];
+        const initial = firstName.charAt(0).toUpperCase();
+        if (desktopBtn) {
+            desktopBtn.innerHTML = `<span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">${escapeHTML(initial)}</span><span>${escapeHTML(firstName)}</span>`;
+        }
+        if (mobileBtn) mobileBtn.textContent = firstName;
+        if (checkoutHint) checkoutHint.textContent = `Signed in as ${firstName}`;
+    } else {
+        if (desktopBtn) desktopBtn.innerHTML = `<span>👤</span><span>Login</span>`;
+        if (mobileBtn) mobileBtn.textContent = "Login";
+        if (checkoutHint) checkoutHint.textContent = "Login to auto-fill";
+    }
+}
+
+export async function loadSessionUser() {
+    const data = await api("/api/auth/me");
+    state.user = data.user;
+    updateAuthUI();
+}
+
+export function openAuthModal() {
+    renderAuthModal();
+    document.getElementById("auth-modal")?.classList.remove("hidden");
+}
+
+export function closeAuthModal() {
+    document.getElementById("auth-modal")?.classList.add("hidden");
+}
+
+export function switchAuthTab(tab) {
+    state.authTab = tab;
+    renderAuthModal();
+}
+
+export async function loginDemoUser() {
+    try {
+        const data = await api("/api/auth/demo", { method: "POST" });
+        state.user = data.user;
+        updateAuthUI();
+        await loadOrders();
+        closeAuthModal();
+        prefillCheckoutAddress(true);
+        showToast(`Logged in as ${state.user.name}`);
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function handleAuthSubmit(e) {
+    e.preventDefault();
+    const isSignup = state.authTab === "signup";
+    const payload = {
+        email: document.getElementById("auth-email").value.trim(),
+        password: document.getElementById("auth-password").value
+    };
+    if (isSignup) {
+        payload.name = document.getElementById("auth-name").value.trim();
+        payload.phone = document.getElementById("auth-phone").value.trim();
+    }
+
+    try {
+        const endpoint = isSignup ? "/api/auth/signup" : "/api/auth/login";
+        const data = await api(endpoint, { method: "POST", body: JSON.stringify(payload) });
+        state.user = data.user;
+        updateAuthUI();
+        await loadOrders();
+        closeAuthModal();
+        prefillCheckoutAddress(true);
+        showToast(`Welcome, ${state.user.name}!`);
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function handleSaveProfile(e) {
+    e.preventDefault();
+    const payload = {
+        name: document.getElementById("prof-name").value.trim(),
+        email: document.getElementById("prof-email").value.trim(),
+        phone: document.getElementById("prof-phone").value.trim(),
+        street: document.getElementById("prof-street").value.trim(),
+        city: document.getElementById("prof-city").value.trim(),
+        pin: document.getElementById("prof-pin").value.trim()
+    };
+
+    try {
+        const data = await api("/api/auth/profile", { method: "PUT", body: JSON.stringify(payload) });
+        state.user = data.user;
+        updateAuthUI();
+        prefillCheckoutAddress(true);
+        closeAuthModal();
+        showToast("Profile saved to database!");
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function logoutUser() {
+    try {
+        await api("/api/auth/logout", { method: "POST" });
+        state.user = null;
+        updateAuthUI();
+        await loadOrders();
+        closeAuthModal();
+        showToast("Logged out successfully");
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export function renderAuthModal() {
+    const body = document.getElementById("auth-modal-body");
+    if (!body) return;
+
+    if (state.user) {
+        const initial = state.user.name.charAt(0).toUpperCase();
+        body.innerHTML = `
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-sm cursor-pointer">✕</button>
+            <div class="flex items-center gap-3.5 mb-5">
+                <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white text-2xl font-extrabold flex items-center justify-center">${escapeHTML(initial)}</div>
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">${escapeHTML(state.user.name)}</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHTML(state.user.email)}</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <button onclick="closeAuthModal(); navigate('orders');" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-left hover:border-indigo-500 cursor-pointer">
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Orders</div>
+                    <div class="text-lg font-extrabold text-slate-900 dark:text-white">${state.orders.length}</div>
+                </button>
+                <button onclick="closeAuthModal(); navigate('wishlist');" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-left hover:border-indigo-500 cursor-pointer">
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Wishlist</div>
+                    <div class="text-lg font-extrabold text-slate-900 dark:text-white">${state.wishlist.length}</div>
+                </button>
+            </div>
+            <form onsubmit="handleSaveProfile(event)" class="space-y-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Saved Delivery Details</h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                    <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                </div>
+                <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                    <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    <button type="submit" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm cursor-pointer">Save Changes</button>
+                    <button type="button" onclick="logoutUser()" class="px-4 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-semibold text-sm cursor-pointer">Logout</button>
+                </div>
+            </form>`;
+        return;
+    }
+
+    const isSignup = state.authTab === "signup";
+    body.innerHTML = `
+        <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 font-bold text-sm cursor-pointer">✕</button>
+        <div class="mb-5">
+            <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white">${isSignup ? "Create Account" : "Welcome Back"}</h2>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Accounts are stored securely in SQLite.</p>
+        </div>
+        <div class="grid grid-cols-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl mb-5 text-sm font-semibold">
+            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs" : "text-slate-500"}">Login</button>
+            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs" : "text-slate-500"}">Sign Up</button>
+        </div>
+        <form onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
+            ${isSignup ? `
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Full Name</label>
+                    <input id="auth-name" required type="text" placeholder="e.g. Priya Nair" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Mobile Number</label>
+                    <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                </div>` : ""}
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Email Address</label>
+                <input id="auth-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Password</label>
+                <input id="auth-password" required type="password" minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm transition cursor-pointer">
+                ${isSignup ? "Create Account" : "Sign In"}
+            </button>
+        </form>
+        <div class="relative my-5 text-center">
+            <div class="border-t border-slate-200 dark:border-slate-800"></div>
+            <span class="bg-white dark:bg-slate-900 px-3 text-xs text-slate-400 relative -top-2.5">or test quickly</span>
+        </div>
+        <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer">
+            ⚡ 1-Click Demo User Login
+        </button>`;
+}

@@ -1,0 +1,106 @@
+def test_config_endpoint(client):
+    res = client.get("/api/config")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert "SAVE10" in data["coupons"]
+    assert data["orderStages"] == ["Confirmed", "Packed", "Shipped", "Delivered"]
+    assert data["freeShippingThreshold"] == 499
+
+
+def test_auth_signup_login_logout_profile(client):
+    # Signup
+    res = client.post(
+        "/api/auth/signup",
+        json={"name": "Priya Nair", "email": "priya@example.com", "password": "secret123", "phone": "9876543210"},
+    )
+    assert res.status_code == 201
+    assert res.get_json()["user"]["email"] == "priya@example.com"
+
+    # Duplicate email rejected
+    dup = client.post(
+        "/api/auth/signup",
+        json={"name": "Priya 2", "email": "priya@example.com", "password": "secret123"},
+    )
+    assert dup.status_code == 409
+
+    # Profile update while logged in
+    prof = client.put(
+        "/api/auth/profile",
+        json={"name": "Priya K", "email": "priya@example.com", "city": "Kochi", "pin": "682001"},
+    )
+    assert prof.status_code == 200
+    assert prof.get_json()["user"]["city"] == "Kochi"
+
+    # Logout
+    out = client.post("/api/auth/logout")
+    assert out.status_code == 200
+    assert client.get("/api/auth/me").get_json()["user"] is None
+
+    # Login failure
+    bad = client.post("/api/auth/login", json={"email": "priya@example.com", "password": "wrong"})
+    assert bad.status_code == 401
+
+    # Login success
+    good = client.post("/api/auth/login", json={"email": "priya@example.com", "password": "secret123"})
+    assert good.status_code == 200
+    assert good.get_json()["user"]["name"] == "Priya K"
+
+
+def test_products_and_reviews(client):
+    # List seeded products
+    res = client.get("/api/products")
+    assert res.status_code == 200
+    products = res.get_json()
+    assert len(products) == 12
+
+    # Validation error on create
+    bad = client.post("/api/products", json={"name": "", "price": 0, "description": ""})
+    assert bad.status_code == 400
+
+    # Create product
+    created = client.post(
+        "/api/products",
+        json={"name": "Test Mechanical Pad", "category": "Electronics", "price": 999, "description": "Great pad"},
+    )
+    assert created.status_code == 201
+    pid = created.get_json()["id"]
+
+    # Add review
+    rev = client.post(f"/api/products/{pid}/reviews", json={"rating": 5, "text": "Awesome quality!"})
+    assert rev.status_code == 201
+    assert rev.get_json()["text"] == "Awesome quality!"
+
+
+def test_orders_lifecycle_and_authorization(app, client):
+    # Create order with server-side price & SAVE10 coupon (product 1 is 2499 -> 10% off = 250 -> total 2249, free shipping)
+    res = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 1, "variant": "Midnight Black", "price": 1}],  # tampered price ignored
+            "address": {"name": "Guest", "phone": "9999999999", "street": "123 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+            "coupon": "SAVE10",
+        },
+    )
+    assert res.status_code == 201
+    order = res.get_json()
+    assert order["total"] == 2249
+    order_id = order["orderId"]
+
+    # Another client cannot access or modify this order
+    other_client = app.test_client()
+    assert other_client.patch(f"/api/orders/{order_id}/advance").status_code == 404
+    assert other_client.patch(f"/api/orders/{order_id}/cancel").status_code == 404
+
+    # Advance twice -> Shipped
+    adv1 = client.patch(f"/api/orders/{order_id}/advance")
+    assert adv1.status_code == 200
+    assert adv1.get_json()["status"] == "Packed"
+
+    adv2 = client.patch(f"/api/orders/{order_id}/advance")
+    assert adv2.status_code == 200
+    assert adv2.get_json()["status"] == "Shipped"
+
+    # Cannot cancel after Shipped
+    cancel_fail = client.patch(f"/api/orders/{order_id}/cancel")
+    assert cancel_fail.status_code == 400
