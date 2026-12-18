@@ -97,10 +97,10 @@ export function renderOrders() {
     if (!el) return;
     if (state.orders.length === 0) {
         el.innerHTML = `
-            <div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-white/10 p-12 text-center">
+            <div class="card-surface p-12 text-center">
                 <div class="text-5xl mb-3">📦</div>
-                <h2 class="text-lg font-bold text-[#0F172A] dark:text-white">No orders yet</h2>
-                <p class="text-slate-500 dark:text-[#64748B] text-sm mt-1">Place an order or login to see your order history.</p>
+                <h2 class="font-display text-lg font-bold text-slate-900 dark:text-white">No orders yet</h2>
+                <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Place an order or login to see your order history.</p>
                 <button onclick="navigate('home')" class="mt-4 btn-primary font-semibold px-6 py-2.5 rounded-full cursor-pointer">Shop Now</button>
             </div>`;
         return;
@@ -111,20 +111,20 @@ export function renderOrders() {
         const idx = o.stageIndex ?? 0;
         const delivered = o.status === "Delivered";
         return `
-            <div class="bg-white dark:bg-[#111827] rounded-2xl border border-[#E2E8F0] dark:border-white/10 overflow-hidden shadow-sm">
-                <div class="bg-[#F1F5F9]/60 dark:bg-[#1E293B] px-5 py-3.5 border-b border-[#E2E8F0] dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div class="card-surface overflow-hidden">
+                <div class="bg-slate-50 dark:bg-slate-800/60 px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-sm">
                     <div class="flex flex-wrap gap-6">
-                        <div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Order ID</span><span class="font-bold text-[#0F172A] dark:text-white">${o.orderId}</span></div>
-                        <div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Date</span><span class="font-semibold">${o.date}</span></div>
-                        <div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Total</span><span class="font-bold text-[#4F46E5] dark:text-[#6366F1] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
-                        ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#64748B] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
+                        <div><span class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Order ID</span><span class="font-display font-bold text-slate-900 dark:text-white">${o.orderId}</span></div>
+                        <div><span class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Date</span><span class="font-semibold text-slate-800 dark:text-slate-200">${o.date}</span></div>
+                        <div><span class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Total</span><span class="font-display font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatINR(o.total)} <span class="text-xs font-medium text-slate-500 dark:text-slate-400">(${escapeHTML(o.paymentMethod)})</span></span></div>
+                        ${o.paymentId ? `<div><span class="text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400 block">Payment ID</span><span class="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
-                    <div class="flex items-center gap-2.5">
-                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#EF4444]/15 text-[#EF4444]" : delivered ? "bg-[#10B981]/15 text-[#10B981]" : "bg-[#4F46E5]/15 dark:bg-[#4F46E5]/40 text-[#4F46E5] dark:text-[#6366F1]"}">${o.status}</span>
-                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="text-xs font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">Download Invoice</button>
-                        <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-[#F1F5F9] hover:underline cursor-pointer">Print</button>
-                        ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-[#4F46E5] dark:text-[#6366F1] hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}
-                        ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="text-xs font-semibold text-[#EF4444] hover:underline cursor-pointer">Cancel</button>` : ""}
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300" : delivered ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300" : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"}">${o.status}</span>
+                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-xs font-semibold text-indigo-600 dark:text-indigo-400 cursor-pointer transition">Download Invoice</button>
+                        <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer">Print</button>
+                        ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}
+                        ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="text-xs font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer">Cancel</button>` : ""}
                     </div>
                 </div>
 
@@ -133,8 +133,8 @@ export function renderOrders() {
                     <div class="grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
                         ${config.orderStages.map((stage, i) => `
                             <div>
-                                <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#10B981]" : "bg-[#4F46E5]") : "bg-[#E2E8F0] dark:bg-white/10"}"></div>
-                                <span class="${i <= idx ? (delivered ? "text-[#10B981]" : "text-[#4F46E5] dark:text-[#6366F1]") : "text-[#64748B]"}">${stage}</span>
+                                <div class="h-1.5 rounded-full mb-1.5 transition-colors ${i <= idx ? (delivered ? "bg-emerald-500" : "bg-indigo-600 dark:bg-indigo-500") : "bg-slate-200 dark:bg-slate-800"}"></div>
+                                <span class="${i <= idx ? (delivered ? "text-emerald-600 dark:text-emerald-400" : "text-indigo-600 dark:text-indigo-400") : "text-slate-400"}">${stage}</span>
                             </div>`).join("")}
                     </div>
                 </div>` : ""}
