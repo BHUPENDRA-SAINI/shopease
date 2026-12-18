@@ -26,6 +26,15 @@ export function syncSearchUrl(replace = false) {
     syncUrl(buildSearchUrl(), replace);
 }
 
+function syncSearchInputs(rawQuery, category) {
+    const searchIn = document.getElementById("search-input");
+    const catSel = document.getElementById("header-cat-select");
+    const clearBtn = document.getElementById("clear-search-btn");
+    if (searchIn) searchIn.value = rawQuery;
+    if (catSel) catSel.value = category;
+    if (clearBtn) clearBtn.classList.toggle("hidden", !rawQuery.trim());
+}
+
 export function createRouter({ navigate, openProductModal, closeProductModal, closeAuthModal, closeAdminModal, closeCartDrawer, renderProducts, renderCategories }) {
     function handleRoute(pathname = window.location.pathname, search = window.location.search) {
         isHandlingPopState = true;
@@ -54,38 +63,18 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
 
             const productMatch = pathname.match(/^\/product\/(\d+)$/);
             if (productMatch) {
-                state.searchQuery = "";
-            state.category = "All";
-            const searchIn = document.getElementById("search-input");
-            const catSel = document.getElementById("header-cat-select");
-            if (searchIn) searchIn.value = "";
-            if (catSel) catSel.value = "All";
-            document.getElementById("clear-search-btn")?.classList.add("hidden");
-            navigate("home", { skipHistory: true });
-            renderCategories();
-            renderProducts();
+                navigate("home", { skipHistory: true });
                 openProductModal(Number(productMatch[1]), null, { skipHistory: true });
                 return;
             }
 
             if (pathname === "/search") {
                 const params = new URLSearchParams(search);
-                state.searchQuery = (params.get("q") || "").trim().toLowerCase();
+                const rawQuery = params.get("q") || "";
+                state.searchQuery = rawQuery.trim().toLowerCase();
                 state.category = params.get("category") || "All";
-                const searchIn = document.getElementById("search-input");
-                const catSel = document.getElementById("header-cat-select");
-                if (searchIn) searchIn.value = params.get("q") || "";
-                if (catSel) catSel.value = state.category;
-                state.searchQuery = "";
-            state.category = "All";
-            const searchIn = document.getElementById("search-input");
-            const catSel = document.getElementById("header-cat-select");
-            if (searchIn) searchIn.value = "";
-            if (catSel) catSel.value = "All";
-            document.getElementById("clear-search-btn")?.classList.add("hidden");
-            navigate("home", { skipHistory: true });
-            renderCategories();
-            renderProducts();
+                syncSearchInputs(rawQuery, state.category);
+                navigate("home", { skipHistory: true });
                 renderCategories();
                 renderProducts();
                 return;
@@ -93,11 +82,7 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
 
             state.searchQuery = "";
             state.category = "All";
-            const searchIn = document.getElementById("search-input");
-            const catSel = document.getElementById("header-cat-select");
-            if (searchIn) searchIn.value = "";
-            if (catSel) catSel.value = "All";
-            document.getElementById("clear-search-btn")?.classList.add("hidden");
+            syncSearchInputs("", "All");
             navigate("home", { skipHistory: true });
             renderCategories();
             renderProducts();
