@@ -31,6 +31,8 @@ import {
     loadProducts,
     openAdminModal,
     openProductModal,
+    renderCategories,
+    renderProducts,
     renderSearchDropdown,
     renderWishlist,
     resetFilters,

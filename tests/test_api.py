@@ -107,7 +107,7 @@ def test_orders_lifecycle_and_authorization(app, client):
 
 
 def test_spa_fallback_routes(client):
-    for path in ["/cart", "/orders", "/search", "/product/1"]:
+    for path in ["/", "/cart", "/checkout", "/wishlist", "/orders", "/search", "/product/1"]:
         res = client.get(path)
         assert res.status_code == 200
         assert b"ShopEase" in res.data

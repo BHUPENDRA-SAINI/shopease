@@ -29,6 +29,8 @@ def create_app(test_config=None):
 
     @app.route("/")
     @app.route("/cart")
+    @app.route("/checkout")
+    @app.route("/wishlist")
     @app.route("/orders")
     @app.route("/search")
     @app.route("/product/<int:product_id>")

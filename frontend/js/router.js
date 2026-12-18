@@ -54,7 +54,16 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
 
             const productMatch = pathname.match(/^\/product\/(\d+)$/);
             if (productMatch) {
-                navigate("home", { skipHistory: true });
+                state.searchQuery = "";
+            state.category = "All";
+            const searchIn = document.getElementById("search-input");
+            const catSel = document.getElementById("header-cat-select");
+            if (searchIn) searchIn.value = "";
+            if (catSel) catSel.value = "All";
+            document.getElementById("clear-search-btn")?.classList.add("hidden");
+            navigate("home", { skipHistory: true });
+            renderCategories();
+            renderProducts();
                 openProductModal(Number(productMatch[1]), null, { skipHistory: true });
                 return;
             }
@@ -67,13 +76,31 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
                 const catSel = document.getElementById("header-cat-select");
                 if (searchIn) searchIn.value = params.get("q") || "";
                 if (catSel) catSel.value = state.category;
-                navigate("home", { skipHistory: true });
+                state.searchQuery = "";
+            state.category = "All";
+            const searchIn = document.getElementById("search-input");
+            const catSel = document.getElementById("header-cat-select");
+            if (searchIn) searchIn.value = "";
+            if (catSel) catSel.value = "All";
+            document.getElementById("clear-search-btn")?.classList.add("hidden");
+            navigate("home", { skipHistory: true });
+            renderCategories();
+            renderProducts();
                 renderCategories();
                 renderProducts();
                 return;
             }
 
+            state.searchQuery = "";
+            state.category = "All";
+            const searchIn = document.getElementById("search-input");
+            const catSel = document.getElementById("header-cat-select");
+            if (searchIn) searchIn.value = "";
+            if (catSel) catSel.value = "All";
+            document.getElementById("clear-search-btn")?.classList.add("hidden");
             navigate("home", { skipHistory: true });
+            renderCategories();
+            renderProducts();
         } finally {
             isHandlingPopState = false;
         }
