@@ -137,6 +137,13 @@ def create_product():
 
     fallback = f"https://placehold.co/600x450/e0e7ff/4f46e5?text={name.replace(' ', '+')}"
     image = (data.get("image") or "").strip() or fallback
+    raw_variants = data.get("variants")
+    if isinstance(raw_variants, str) and raw_variants.strip():
+        variants = [v.strip() for v in raw_variants.split(",") if v.strip()] or ["Standard"]
+    elif isinstance(raw_variants, (list, dict)) and raw_variants:
+        variants = raw_variants
+    else:
+        variants = ["Standard"]
 
     db = get_db()
     cur = db.execute(
@@ -151,7 +158,7 @@ def create_product():
             category,
             price,
             mrp,
-            json.dumps(["Standard"]),
+            json.dumps(variants),
             image,
             fallback,
             description,
@@ -210,15 +217,25 @@ def update_product(product_id):
 
     fallback = existing["fallback"]
     image = ((data.get("image") if "image" in data else existing["image"]) or "").strip() or fallback
+    if "variants" in data:
+        raw_variants = data.get("variants")
+        if isinstance(raw_variants, str) and raw_variants.strip():
+            variants_json = json.dumps([v.strip() for v in raw_variants.split(",") if v.strip()] or ["Standard"])
+        elif isinstance(raw_variants, (list, dict)) and raw_variants:
+            variants_json = json.dumps(raw_variants)
+        else:
+            variants_json = existing["variants_json"]
+    else:
+        variants_json = existing["variants_json"]
 
     db.execute(
         """
         UPDATE products
         SET name = ?, category = ?, brand = ?, price = ?, mrp = ?, stock = ?,
-            delivery_days = ?, tags = ?, image = ?, description = ?
+            delivery_days = ?, tags = ?, image = ?, description = ?, variants_json = ?
         WHERE id = ?
         """,
-        (name, category, brand, price, mrp, stock, delivery_days, tags, image, description, product_id),
+        (name, category, brand, price, mrp, stock, delivery_days, tags, image, description, variants_json, product_id),
     )
     db.commit()
 

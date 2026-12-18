@@ -54,9 +54,19 @@ def get_cloudinary_config():
 def is_demo_admin_enabled():
     """Return whether 1-click demo admin login is enabled."""
     raw = os.environ.get("ENABLE_DEMO_ADMIN")
+    if raw is None or raw.strip() == "":
+        raw = os.environ.get("ALLOW_DEMO_ADMIN")
     if raw is not None and raw.strip() != "":
         return raw.strip().lower() in ("1", "true", "yes", "on")
     return not (os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1")
+
+
+def get_resend_config():
+    """Return optional Resend email settings for password reset emails."""
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    mail_from = os.environ.get("MAIL_FROM", "ShopEase <onboarding@resend.dev>").strip()
+    app_base_url = os.environ.get("APP_BASE_URL", "http://127.0.0.1:5001").strip().rstrip("/")
+    return {"api_key": api_key, "mail_from": mail_from, "app_base_url": app_base_url, "enabled": bool(api_key)}
 
 
 def get_admin_seed_config():

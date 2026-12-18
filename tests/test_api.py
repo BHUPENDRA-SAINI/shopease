@@ -167,6 +167,7 @@ def test_spa_fallback_routes(client):
         "/refund-policy",
         "/shipping-policy",
         "/contact",
+        "/reset-password",
     ]:
         res = client.get(path)
         assert res.status_code == 200
@@ -658,6 +659,103 @@ def test_explicit_admin_seed_config(tmp_path, monkeypatch):
     ok = c.post("/api/auth/login", json={"email": "owner@shopease.in", "password": "StrongPass!2026"})
     assert ok.status_code == 200
     assert ok.get_json()["user"]["role"] == "admin"
+
+
+def test_admin_analytics_authorization_and_shape(app, client):
+    # Guest -> 401
+    assert client.get("/api/admin/analytics").status_code == 401
+
+    # Regular customer -> 403
+    cust_client = app.test_client()
+    assert cust_client.post("/api/auth/demo").status_code == 200
+    assert cust_client.get("/api/admin/analytics").status_code == 403
+
+    # Place an order with a specific variant
+    ord_res = cust_client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 2, "variant": "Cobalt Blue"}],
+            "address": {"name": "Aarav", "phone": "9876543210", "street": "42 MG Rd", "city": "Bengaluru", "pin": "560038"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert ord_res.status_code == 201
+    order = ord_res.get_json()
+    assert order["items"][0]["variant"] == "Cobalt Blue"
+
+    # Admin -> 200 with full analytics shape
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+    res = admin_client.get("/api/admin/analytics")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["totalRevenue"] == order["total"]
+    assert data["totalOrders"] == 1
+    assert data["averageOrderValue"] == order["total"]
+    assert isinstance(data["lowStockCount"], int)
+    assert data["ordersByStage"]["Confirmed"] == 1
+    assert data["ordersByStage"]["Delivered"] == 0
+    assert len(data["topProducts"]) == 1
+    assert data["topProducts"][0]["unitsSold"] == 2
+
+
+def test_forgot_and_reset_password_flow(app, client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from urllib.parse import parse_qs, urlparse
+    from db import get_db
+
+    # Create a user
+    assert client.post(
+        "/api/auth/signup",
+        json={"name": "Reset User", "email": "reset@example.com", "password": "oldpassword"},
+    ).status_code == 201
+    client.post("/api/auth/logout")
+
+    # Unknown email still returns generic 200 with no devResetUrl
+    unknown = client.post("/api/auth/forgot-password", json={"email": "nobody@example.com"})
+    assert unknown.status_code == 200
+    assert "devResetUrl" not in unknown.get_json()
+
+    # Known email returns generic 200 + devResetUrl in local/non-prod mode
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("PRODUCTION", raising=False)
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    known = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
+    assert known.status_code == 200
+    reset_url = known.get_json()["devResetUrl"]
+    token = parse_qs(urlparse(reset_url).query)["token"][0]
+
+    # Production mode never returns devResetUrl
+    monkeypatch.setenv("PRODUCTION", "1")
+    prod_known = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
+    assert prod_known.status_code == 200
+    assert "devResetUrl" not in prod_known.get_json()
+    monkeypatch.delenv("PRODUCTION", raising=False)
+
+    # Reset succeeds with valid token and new password
+    reset_ok = client.post("/api/auth/reset-password", json={"token": token, "new_password": "newpassword123"})
+    assert reset_ok.status_code == 200
+
+    # Reusing the same token fails (400)
+    reuse = client.post("/api/auth/reset-password", json={"token": token, "new_password": "anotherpassword"})
+    assert reuse.status_code == 400
+
+    # Old password fails; new password succeeds
+    assert client.post("/api/auth/login", json={"email": "reset@example.com", "password": "oldpassword"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "reset@example.com", "password": "newpassword123"}).status_code == 200
+
+    # Expired token fails (400)
+    known2 = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
+    token2 = parse_qs(urlparse(known2.get_json()["devResetUrl"]).query)["token"][0]
+    with app.app_context():
+        db = get_db()
+        past = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        db.execute("UPDATE password_reset_tokens SET expires_at = ? WHERE used = 0", (past,))
+        db.commit()
+    expired = client.post("/api/auth/reset-password", json={"token": token2, "new_password": "expiredpassword"})
+    assert expired.status_code == 400
+    assert "expired" in expired.get_json()["error"].lower()
+
 
 
 

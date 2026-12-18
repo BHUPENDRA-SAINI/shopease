@@ -56,6 +56,7 @@ def create_app(test_config=None):
     @app.route("/refund-policy")
     @app.route("/shipping-policy")
     @app.route("/contact")
+    @app.route("/reset-password")
     def serve_index(product_id=None):
         return send_from_directory(app.static_folder, "index.html")
 
@@ -97,6 +98,59 @@ def create_app(test_config=None):
                 "pendingOrders": pending_orders,
                 "totalProducts": total_products,
                 "lowStockCount": low_stock_count,
+            }
+        )
+
+    @app.route("/api/admin/analytics", methods=["GET"])
+    @require_admin
+    def admin_analytics():
+        import json as _json
+
+        db = get_db()
+        orders = db.execute("SELECT total, status, items_json FROM orders").fetchall()
+        products = db.execute("SELECT id, name, stock FROM products").fetchall()
+
+        valid_orders = [o for o in orders if o["status"] != "Cancelled"]
+        total_revenue = sum(o["total"] for o in valid_orders)
+        total_orders = len(valid_orders)
+        average_order_value = round(total_revenue / total_orders) if total_orders > 0 else 0
+        low_stock_count = sum(
+            1 for p in products if (p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15) <= 5
+        )
+
+        orders_by_stage = {stage: 0 for stage in ORDER_STAGES}
+        product_sales = {}
+        for o in valid_orders:
+            status = o["status"]
+            if status in orders_by_stage:
+                orders_by_stage[status] += 1
+            try:
+                items = _json.loads(o["items_json"])
+            except (TypeError, ValueError):
+                items = []
+            for item in items:
+                pid = item.get("id")
+                name = item.get("name") or f"Product #{pid}"
+                qty = int(item.get("qty", 1) or 1)
+                price = int(item.get("price", 0) or 0)
+                entry = product_sales.setdefault(
+                    pid, {"id": pid, "name": name, "unitsSold": 0, "revenue": 0}
+                )
+                entry["unitsSold"] += qty
+                entry["revenue"] += price * qty
+
+        top_products = sorted(
+            product_sales.values(), key=lambda x: (x["unitsSold"], x["revenue"]), reverse=True
+        )[:5]
+
+        return jsonify(
+            {
+                "totalRevenue": total_revenue,
+                "totalOrders": total_orders,
+                "averageOrderValue": average_order_value,
+                "lowStockCount": low_stock_count,
+                "ordersByStage": orders_by_stage,
+                "topProducts": top_products,
             }
         )
 

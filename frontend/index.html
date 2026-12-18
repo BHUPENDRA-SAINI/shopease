@@ -13,6 +13,7 @@
     </style>
     <link rel="stylesheet" href="/style.css">
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"></script>
     <script>
         if (localStorage.getItem("shopease_theme") !== "light") {
             document.documentElement.classList.add("dark");
@@ -542,6 +543,11 @@
             </div>
         </div>
 
+        <!-- ==================== VIEW 9: RESET PASSWORD ==================== -->
+        <div id="view-reset-password" class="app-view hidden view-fade py-14">
+            <div id="reset-password-content" class="max-w-md mx-auto bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-xl"></div>
+        </div>
+
     </main>
 
     <!-- Footer -->
@@ -655,6 +661,7 @@
                     <input id="adm-delivery" type="number" min="1" max="7" value="3" placeholder="Delivery Days (1-7)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     <input id="adm-tags" placeholder="Tags (e.g. Wireless, Minimalist)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
+                <input id="adm-variants" placeholder="Variants (comma-separated, e.g. Black, Silver, Gold)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 <div class="space-y-2 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
                     <div class="flex items-center justify-between gap-2">
                         <label for="adm-image-file" class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Product Image Upload</label>

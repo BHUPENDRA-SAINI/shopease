@@ -13,12 +13,15 @@ import {
 import {
     closeAuthModal,
     handleAuthSubmit,
+    handleForgotPassword,
+    handleResetPasswordSubmit,
     handleSaveProfile,
     loadSessionUser,
     loginDemoAdmin,
     loginDemoUser,
     logoutUser,
     openAuthModal,
+    renderResetPasswordView,
     switchAuthTab,
     updateAuthUI
 } from "./auth.js";
@@ -82,7 +85,7 @@ import {
     updateQty,
     updateRazorpayBanner
 } from "./cart.js";
-import { advanceOrderStage, cancelOrder, loadOrders, renderOrders } from "./orders.js";
+import { advanceOrderStage, cancelOrder, downloadOrderInvoice, loadOrders, renderOrders } from "./orders.js";
 import { buildSearchUrl, createRouter, syncUrl } from "./router.js";
 
 const VIEW_PATHS = {
@@ -90,6 +93,7 @@ const VIEW_PATHS = {
     cart: () => "/cart",
     orders: () => "/orders",
     admin: () => "/admin",
+    "reset-password": () => window.location.pathname + window.location.search,
     policy: () => `/${state.policyKey || "privacy"}`,
     wishlist: () => "/wishlist",
     checkout: () => "/checkout"
@@ -106,6 +110,7 @@ const navigate = createNavigator(
         wishlist: renderWishlist,
         orders: renderOrders,
         admin: renderAdminDashboard,
+        "reset-password": renderResetPasswordView,
         policy: () => renderPolicyPage(state.policyKey)
     },
     (view) => {
@@ -166,6 +171,8 @@ Object.assign(window, {
     loginDemoAdmin,
     loginDemoUser,
     handleAuthSubmit,
+    handleForgotPassword,
+    handleResetPasswordSubmit: (e) => handleResetPasswordSubmit(e, navigate),
     handleSaveProfile,
     logoutUser,
     openAdminModal,
@@ -223,7 +230,8 @@ Object.assign(window, {
     handleCheckoutSubmit: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),
     handlePlaceOrder: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),
     advanceOrderStage,
-    cancelOrder
+    cancelOrder,
+    downloadOrderInvoice
 });
 
 document.addEventListener("keydown", (e) => {

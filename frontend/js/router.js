@@ -56,6 +56,10 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
                 navigate("admin", { skipHistory: true });
                 return;
             }
+            if (pathname === "/reset-password") {
+                navigate("reset-password", { skipHistory: true });
+                return;
+            }
             const policyPaths = ["/privacy", "/terms", "/refund-policy", "/shipping-policy", "/contact"];
             if (policyPaths.includes(pathname)) {
                 state.policyKey = pathname.slice(1);

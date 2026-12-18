@@ -30,6 +30,68 @@ export async function cancelOrder(orderId) {
     }
 }
 
+export function downloadOrderInvoice(orderId) {
+    const o = state.orders.find((ord) => ord.orderId === orderId);
+    if (!o) return showToast("Order not found");
+
+    const subtotal = o.items.reduce((s, item) => s + item.price * item.qty, 0);
+    const shipping = subtotal >= (config.freeShippingThreshold || 499) ? 0 : (config.deliveryFee || 49);
+    const discount = Math.max(0, subtotal + shipping - o.total);
+    const rows = o.items.map((item) => `
+        <tr>
+            <td style="padding:10px;border-bottom:1px solid #e4e4ec;"><strong>${escapeHTML(item.name)}</strong><br><span style="color:#666;font-size:12px;">${escapeHTML(item.variant || "Standard")}</span></td>
+            <td style="padding:10px;border-bottom:1px solid #e4e4ec;text-align:center;">${item.qty}</td>
+            <td style="padding:10px;border-bottom:1px solid #e4e4ec;text-align:right;">${formatINR(item.price)}</td>
+            <td style="padding:10px;border-bottom:1px solid #e4e4ec;text-align:right;font-weight:700;">${formatINR(item.price * item.qty)}</td>
+        </tr>`).join("");
+
+    const win = window.open("", "_blank", "width=760,height=900");
+    if (!win) return showToast("Please allow pop-ups to download invoice");
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Invoice ${escapeHTML(o.orderId)} — ShopEase</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0C0C14; margin: 32px; background: #fff; }
+  .header { display: flex; justify-content: space-between; border-bottom: 3px solid #642444; padding-bottom: 16px; margin-bottom: 24px; }
+  .brand { font-size: 26px; font-weight: 800; color: #44142C; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+  th { background: #E4E4EC; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; }
+  .totals { margin-top: 20px; margin-left: auto; width: 280px; font-size: 14px; }
+  .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
+  .grand { font-size: 18px; font-weight: 800; border-top: 2px solid #0C0C14; margin-top: 6px; padding-top: 8px; color: #44142C; }
+  .print-btn { margin-top: 24px; background: #642444; color: #fff; border: 0; padding: 10px 20px; border-radius: 999px; font-weight: 700; cursor: pointer; }
+  @media print { .print-btn { display: none; } body { margin: 12px; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div><div class="brand">ShopEase</div><div style="font-size:12px;color:#555;">100 Prestige Tower, UB City, Bengaluru 560001<br>support@shopease.com</div></div>
+    <div style="text-align:right;"><div style="font-size:18px;font-weight:800;">TAX INVOICE</div><div style="font-size:13px;">Order ID: <strong>${escapeHTML(o.orderId)}</strong><br>Date: ${escapeHTML(o.date)}<br>Stage: ${escapeHTML(o.status)}</div></div>
+  </div>
+  <div style="display:flex;justify-content:space-between;font-size:13px;gap:24px;">
+    <div><strong>Billed &amp; Shipped To:</strong><br>${escapeHTML(o.address.name)}<br>${escapeHTML(o.address.street)}<br>${escapeHTML(o.address.city)} - ${escapeHTML(o.address.pin)}<br>Phone: ${escapeHTML(o.address.phone)}</div>
+    <div style="text-align:right;"><strong>Payment Info:</strong><br>Method: ${escapeHTML(o.paymentMethod)}<br>Status: ${escapeHTML(o.paymentStatus || "paid")}${o.paymentId ? `<br>Payment ID: ${escapeHTML(o.paymentId)}` : ""}</div>
+  </div>
+  <table>
+    <thead><tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Unit Price</th><th style="text-align:right;">Line Total</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="totals">
+    <div><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
+    ${discount > 0 ? `<div><span>Coupon Discount</span><span>−${formatINR(discount)}</span></div>` : ""}
+    <div><span>Delivery Fee</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
+    <div class="grand"><span>Grand Total</span><span>${formatINR(o.total)}</span></div>
+  </div>
+  <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+  <script>window.onload = function() { setTimeout(function(){ window.print(); }, 300); };</script>
+</body>
+</html>`);
+    win.document.close();
+}
+
 export function renderOrders() {
     const el = document.getElementById("orders-content");
     if (!el) return;
@@ -59,6 +121,7 @@ export function renderOrders() {
                     </div>
                     <div class="flex items-center gap-2.5">
                         <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${o.status}</span>
+                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Download Invoice</button>
                         <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] hover:underline cursor-pointer">Print</button>
                         ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}
                         ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="text-xs font-semibold text-[#E05263] hover:underline cursor-pointer">Cancel</button>` : ""}

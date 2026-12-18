@@ -4,21 +4,51 @@ import { config, getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
 import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 
+let stageChartInstance = null;
+let topProductsChartInstance = null;
+
 export async function loadProducts() {
-    renderSkeletons();
-    state.products = await api("/api/products");
-    renderCategories();
-    renderBrandFilters();
-    renderHeroFeatured();
-    renderProducts();
-    renderRecentlyViewed();
+    renderSkeletons(false);
+    const wakeTimer = setTimeout(() => {
+        renderSkeletons(true);
+    }, 3000);
+
+    try {
+        state.products = await api("/api/products");
+        clearTimeout(wakeTimer);
+        renderCategories();
+        renderBrandFilters();
+        renderHeroFeatured();
+        renderProducts();
+        renderRecentlyViewed();
+    } catch (err) {
+        clearTimeout(wakeTimer);
+        const grid = document.getElementById("product-grid");
+        if (grid) {
+            grid.className = "space-y-4";
+            grid.innerHTML = `
+                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-10 text-center">
+                    <div class="text-3xl mb-2">⚠️</div>
+                    <h3 class="text-base font-bold text-[#0C0C14] dark:text-white">Unable to load products</h3>
+                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">${escapeHTML(err.message || "The server may still be waking up. Please try again.")}</p>
+                    <button onclick="loadProducts()" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full cursor-pointer">Retry</button>
+                </div>`;
+        }
+        throw err;
+    }
 }
 
-function renderSkeletons() {
+function renderSkeletons(showWakeMessage = false) {
     const grid = document.getElementById("product-grid");
     if (!grid) return;
     grid.className = "space-y-4";
-    grid.innerHTML = [1, 2, 3].map(() => `
+    const notice = showWakeMessage
+        ? `<div class="bg-[#44142C]/15 dark:bg-[#44142C]/45 border border-[#642444] text-[#642444] dark:text-[#D9B06C] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+                <span class="inline-block w-2 h-2 rounded-full bg-[#D9B06C] animate-pulse"></span>
+                <span>Waking up server... First load on free hosting can take up to 50 seconds.</span>
+           </div>`
+        : "";
+    grid.innerHTML = notice + [1, 2, 3].map(() => `
         <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex gap-4">
             <div class="w-44 h-36 rounded-xl skeleton-shimmer shrink-0"></div>
             <div class="flex-1 space-y-3 py-1">
@@ -177,6 +207,10 @@ export function openEditProductModal(id) {
     document.getElementById("adm-stock").value = p.stock ?? 15;
     document.getElementById("adm-delivery").value = p.deliveryDays ?? 3;
     document.getElementById("adm-tags").value = Array.isArray(p.tags) ? p.tags.join(", ") : (p.tags || "");
+    const variantsEl = document.getElementById("adm-variants");
+    if (variantsEl) {
+        variantsEl.value = Array.isArray(p.variants) ? p.variants.join(", ") : "";
+    }
     document.getElementById("adm-image").value = p.image || "";
     const previewEl = document.getElementById("adm-image-preview");
     const statusEl = document.getElementById("adm-upload-status");
@@ -242,7 +276,7 @@ export async function renderAdminDashboard() {
     el.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6">Loading store analytics...</div>`;
 
     try {
-        const stats = await api("/api/admin/stats");
+        const analytics = await api("/api/admin/analytics");
         const rowsHtml = state.products.map((p) => {
             const stock = p.stock ?? 15;
             const stockBadge = stock <= 0
@@ -277,25 +311,36 @@ export async function renderAdminDashboard() {
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
                     <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
-                    <div class="text-2xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(stats.totalRevenue)}</div>
+                    <div class="text-2xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
                 </div>
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
                     <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
-                    <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${stats.totalOrders}</div>
+                    <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
                 </div>
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Pending Shipments</div>
-                    <div class="text-2xl font-extrabold text-[#D9B06C] mt-1 tabular-nums">${stats.pendingOrders}</div>
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
+                    <div class="text-2xl font-extrabold text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
                 </div>
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
                     <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
-                    <div class="text-2xl font-extrabold ${stats.lowStockCount > 0 ? "text-[#E5A93B]" : "text-[#2ECC8B]"} mt-1 tabular-nums">${stats.lowStockCount}</div>
+                    <div class="text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#E5A93B]" : "text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
+                    <div class="h-56 relative"><canvas id="chart-orders-stage"></canvas></div>
+                </div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Top Selling Products</h3>
+                    <div class="h-56 relative"><canvas id="chart-top-products"></canvas></div>
                 </div>
             </div>
 
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
                 <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${stats.totalProducts})</h2>
+                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${state.products.length})</h2>
                     <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
                 </div>
                 <div class="overflow-x-auto">
@@ -313,6 +358,64 @@ export async function renderAdminDashboard() {
                     </table>
                 </div>
             </div>`;
+
+        if (stageChartInstance) { stageChartInstance.destroy(); stageChartInstance = null; }
+        if (topProductsChartInstance) { topProductsChartInstance.destroy(); topProductsChartInstance = null; }
+
+        if (typeof Chart !== "undefined") {
+            const isDark = document.documentElement.classList.contains("dark");
+            const textColor = isDark ? "#E4E4EC" : "#0C0C14";
+            const gridColor = isDark ? "rgba(228,228,236,0.08)" : "rgba(12,12,20,0.08)";
+
+            const stageCtx = document.getElementById("chart-orders-stage")?.getContext("2d");
+            if (stageCtx) {
+                const stageLabels = Object.keys(analytics.ordersByStage || {});
+                const stageValues = Object.values(analytics.ordersByStage || {});
+                stageChartInstance = new Chart(stageCtx, {
+                    type: "doughnut",
+                    data: {
+                        labels: stageLabels,
+                        datasets: [{
+                            data: stageValues,
+                            backgroundColor: ["#642444", "#D9B06C", "#44142C", "#2ECC8B"],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: "bottom", labels: { color: textColor, font: { size: 11 } } } }
+                    }
+                });
+            }
+
+            const topCtx = document.getElementById("chart-top-products")?.getContext("2d");
+            if (topCtx) {
+                const top = analytics.topProducts || [];
+                topProductsChartInstance = new Chart(topCtx, {
+                    type: "bar",
+                    data: {
+                        labels: top.length ? top.map((p) => p.name.slice(0, 22)) : ["No sales yet"],
+                        datasets: [{
+                            label: "Units Sold",
+                            data: top.length ? top.map((p) => p.unitsSold) : [0],
+                            backgroundColor: "#642444",
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        indexAxis: "y",
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: { ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } },
+                            y: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } }
+                        },
+                        plugins: { legend: { display: false } }
+                    }
+                });
+            }
+        }
     } catch (err) {
         el.innerHTML = `<div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-6 text-sm text-[#E05263]">${escapeHTML(err.message)}</div>`;
     }
@@ -332,6 +435,7 @@ export async function handleAddProduct(e) {
         stock: rawStock === "" || rawStock == null ? 15 : Math.max(0, Number(rawStock)),
         delivery_days: Number(document.getElementById("adm-delivery")?.value) || 3,
         tags: (document.getElementById("adm-tags")?.value || "").trim(),
+        variants: (document.getElementById("adm-variants")?.value || "").trim(),
         image: document.getElementById("adm-image").value.trim(),
         description: document.getElementById("adm-desc").value.trim()
     };

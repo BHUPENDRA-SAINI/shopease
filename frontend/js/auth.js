@@ -156,6 +156,71 @@ export async function logoutUser() {
     }
 }
 
+export async function handleForgotPassword(e) {
+    e.preventDefault();
+    const email = (document.getElementById("forgot-email")?.value || "").trim();
+    const resultEl = document.getElementById("forgot-result");
+    try {
+        const data = await api("/api/auth/forgot-password", {
+            method: "POST",
+            body: JSON.stringify({ email })
+        });
+        if (resultEl) {
+            const devLink = data.devResetUrl
+                ? `<div class="mt-2 p-2.5 rounded-lg bg-[#44142C]/20 border border-[#642444]"><div class="text-[11px] text-[#D9B06C] font-bold mb-1">Local Dev Reset Link:</div><a href="${escapeHTML(data.devResetUrl)}" class="underline break-all text-white">${escapeHTML(data.devResetUrl)}</a></div>`
+                : "";
+            resultEl.innerHTML = `<div class="p-3 rounded-xl bg-[#2ECC8B]/15 text-[#2ECC8B] font-medium">${escapeHTML(data.message)}</div>${devLink}`;
+        }
+    } catch (err) {
+        if (resultEl) resultEl.innerHTML = `<div class="text-[#E05263]">${escapeHTML(err.message)}</div>`;
+    }
+}
+
+export function renderResetPasswordView() {
+    const el = document.getElementById("reset-password-content");
+    if (!el) return;
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token") || "";
+    if (!token) {
+        el.innerHTML = `
+            <h1 class="text-xl font-extrabold text-[#0C0C14] dark:text-white mb-2">Invalid Reset Link</h1>
+            <p class="text-sm text-[#9E9EB3] mb-4">This password reset link is missing a token.</p>
+            <button onclick="navigate('home')" class="btn-wine font-bold px-5 py-2.5 rounded-full text-sm cursor-pointer">Return Home</button>`;
+        return;
+    }
+    el.innerHTML = `
+        <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mb-1">Set New Password</h1>
+        <p class="text-xs text-[#9E9EB3] mb-5">Enter a new password (6+ characters) for your ShopEase account.</p>
+        <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-3.5">
+            <input id="reset-token" type="hidden" value="${escapeHTML(token)}">
+            <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">New Password</label>
+                <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+            </div>
+            <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Update Password</button>
+        </form>
+        <div id="reset-result" class="mt-4 text-xs"></div>`;
+}
+
+export async function handleResetPasswordSubmit(e, navigate) {
+    e.preventDefault();
+    const token = document.getElementById("reset-token")?.value || "";
+    const new_password = document.getElementById("reset-new-password")?.value || "";
+    const resultEl = document.getElementById("reset-result");
+    try {
+        const data = await api("/api/auth/reset-password", {
+            method: "POST",
+            body: JSON.stringify({ token, new_password })
+        });
+        showToast(data.message || "Password updated!");
+        if (navigate) navigate("home");
+        switchAuthTab("login");
+        openAuthModal();
+    } catch (err) {
+        if (resultEl) resultEl.innerHTML = `<div class="text-[#E05263] font-medium">${escapeHTML(err.message)}</div>`;
+    }
+}
+
 export function renderAuthModal() {
     const body = document.getElementById("auth-modal-body");
     if (!body) return;
@@ -201,6 +266,25 @@ export function renderAuthModal() {
         return;
     }
 
+    if (state.authTab === "forgot") {
+        body.innerHTML = `
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <div class="mb-5">
+                <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Reset Password</h2>
+                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter your email and we will send a password reset link.</p>
+            </div>
+            <form onsubmit="handleForgotPassword(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
+                    <input id="forgot-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
+                <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Send Reset Link</button>
+            </form>
+            <div id="forgot-result" class="mt-4 text-xs"></div>
+            <button onclick="switchAuthTab('login')" class="mt-4 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Back to Sign In</button>`;
+        return;
+    }
+
     const isSignup = state.authTab === "signup";
     body.innerHTML = `
         <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
@@ -227,7 +311,10 @@ export function renderAuthModal() {
                 <input id="auth-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Password</label>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC]">Password</label>
+                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Forgot password?</button>` : ""}
+                </div>
                 <input id="auth-password" required type="password" minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
             <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm transition cursor-pointer">
