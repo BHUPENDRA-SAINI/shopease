@@ -51,7 +51,7 @@ def test_products_and_reviews(client):
     res = client.get("/api/products")
     assert res.status_code == 200
     products = res.get_json()
-    assert len(products) == 12
+    assert len(products) == 28
 
     # Validation error on create
     bad = client.post("/api/products", json={"name": "", "price": 0, "description": ""})

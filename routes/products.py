@@ -17,7 +17,47 @@ def list_products():
             {"id": r["id"], "author": r["author"], "rating": r["rating"], "text": r["text"]}
         )
 
-    return jsonify([serialize_product(p, reviews_by_product.get(p["id"], [])) for p in rows])
+    items = [serialize_product(p, reviews_by_product.get(p["id"], [])) for p in rows]
+
+    q = (request.args.get("q") or "").strip().lower()
+    category = (request.args.get("category") or "").strip()
+    brand = (request.args.get("brand") or "").strip()
+    sort = (request.args.get("sort") or "").strip()
+
+    if q:
+        items = [p for p in items if q in p["name"].lower() or q in p["category"].lower() or q in p["description"].lower() or q in p["brand"].lower()]
+    if category and category != "All":
+        items = [p for p in items if p["category"].lower() == category.lower()]
+    if brand:
+        brands = {b.strip().lower() for b in brand.split(",") if b.strip()}
+        items = [p for p in items if p["brand"].lower() in brands]
+
+    try:
+        if request.args.get("min_price") is not None:
+            min_p = int(request.args["min_price"])
+            items = [p for p in items if p["price"] >= min_p]
+        if request.args.get("max_price") is not None:
+            max_p = int(request.args["max_price"])
+            items = [p for p in items if p["price"] <= max_p]
+        if request.args.get("min_rating") is not None:
+            min_r = float(request.args["min_rating"])
+            items = [p for p in items if p["rating"] >= min_r]
+        if request.args.get("max_delivery_days") is not None:
+            max_d = int(request.args["max_delivery_days"])
+            items = [p for p in items if p["deliveryDays"] <= max_d]
+    except (TypeError, ValueError):
+        pass
+
+    if sort == "price-asc":
+        items.sort(key=lambda p: p["price"])
+    elif sort == "price-desc":
+        items.sort(key=lambda p: p["price"], reverse=True)
+    elif sort == "rating":
+        items.sort(key=lambda p: p["rating"], reverse=True)
+    elif sort == "discount":
+        items.sort(key=lambda p: ((p["mrp"] - p["price"]) / p["mrp"]) if p["mrp"] else 0, reverse=True)
+
+    return jsonify(items)
 
 
 @products_bp.route("", methods=["POST"])
@@ -26,6 +66,12 @@ def create_product():
     name = (data.get("name") or "").strip()
     category = (data.get("category") or "Electronics").strip()
     description = (data.get("description") or "").strip()
+    brand = (data.get("brand") or "Independent").strip() or "Independent"
+    tags = (data.get("tags") or category).strip() or category
+    try:
+        delivery_days = max(1, min(7, int(data.get("delivery_days", 3))))
+    except (TypeError, ValueError):
+        delivery_days = 3
 
     try:
         price = int(data.get("price", 0))
@@ -43,8 +89,8 @@ def create_product():
     cur = db.execute(
         """
         INSERT INTO products
-            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom)
-        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1)
+            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags)
+        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?)
         """,
         (
             name,
@@ -56,6 +102,9 @@ def create_product():
             fallback,
             description,
             json.dumps(["Seller Verified Item", "7-Day Replacement", "Fast Shipping"]),
+            brand,
+            delivery_days,
+            tags,
         ),
     )
     db.commit()

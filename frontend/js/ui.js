@@ -28,13 +28,16 @@ export function copyCoupon(code) {
 export function startFlashTimer() {
     let seconds = 4 * 3600 + 59 * 60 + 59;
     const el = document.getElementById("flash-timer");
+    const heroEl = document.getElementById("hero-flash-timer");
     setInterval(() => {
         if (seconds <= 0) seconds = 5 * 3600;
         seconds--;
         const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
         const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
         const s = String(seconds % 60).padStart(2, "0");
-        if (el) el.textContent = `${h}:${m}:${s}`;
+        const text = `${h}:${m}:${s}`;
+        if (el) el.textContent = text;
+        if (heroEl) heroEl.textContent = text;
     }, 1000);
 }
 
@@ -68,10 +71,8 @@ export function createNavigator(renderers) {
 
         document.querySelectorAll(".nav-btn").forEach((btn) => {
             const active = btn.dataset.nav === view;
-            btn.classList.toggle("bg-indigo-50", active);
-            btn.classList.toggle("dark:bg-indigo-950/60", active);
-            btn.classList.toggle("text-indigo-600", active);
-            btn.classList.toggle("dark:text-indigo-400", active);
+            btn.classList.toggle("border-[#642444]", active);
+            btn.classList.toggle("bg-[#44142C]/40", active);
             btn.classList.toggle("font-bold", active);
         });
 

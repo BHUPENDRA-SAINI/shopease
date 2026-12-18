@@ -28,6 +28,7 @@ export function addToCart(id, variant = null, silent = false) {
 
     saveLocalState();
     renderCartDrawer();
+    if (state.currentView === "home") renderProducts();
     if (state.currentView === "cart") renderCartPage();
     if (!silent) showToast(`Added "${p.name}" (${chosenVariant}) to cart`);
 }
@@ -39,6 +40,7 @@ export function updateQty(key, delta) {
     if (item.qty <= 0) state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
     renderCartDrawer();
+    if (state.currentView === "home") renderProducts();
     if (state.currentView === "cart") renderCartPage();
 }
 
@@ -46,6 +48,7 @@ export function removeFromCart(key) {
     state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
     renderCartDrawer();
+    if (state.currentView === "home") renderProducts();
     if (state.currentView === "cart") renderCartPage();
     showToast("Removed from cart");
 }

@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ShopEase — Modern Online Shopping App</title>
+    <title>ShopEase — Luxury Modern Shopping</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style type="text/tailwindcss">
         @custom-variant dark (&:where(.dark, .dark *));
@@ -11,99 +14,107 @@
     <link rel="stylesheet" href="style.css">
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script>
-        if (localStorage.getItem("shopease_theme") === "dark") {
+        if (localStorage.getItem("shopease_theme") !== "light") {
             document.documentElement.classList.add("dark");
         }
     </script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2344142C'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23D9B06C' font-family='serif' font-style='italic' font-weight='700' font-size='36'%3ES%3C/text%3E%3C/svg%3E">
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans pb-20 md:pb-0 transition-colors duration-200">
+<body class="bg-[#E4E4EC] dark:bg-[#0C0C14] text-[#0C0C14] dark:text-[#E4E4EC] font-sans pb-20 md:pb-0 transition-colors duration-200">
 
-    <!-- Top Flash Sale Strip -->
-    <div class="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white text-xs sm:text-sm py-2 px-4">
-        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-2">
-            <div class="flex items-center gap-2 font-medium">
-                <span class="bg-white/20 px-2 py-0.5 rounded font-bold tracking-wide">FLASH SALE</span>
-                <span>Extra 15% OFF today with code <button onclick="copyCoupon('FLASH15')" class="underline font-extrabold cursor-pointer hover:text-amber-200">FLASH15</button></span>
-            </div>
-            <div class="flex items-center gap-1.5 font-mono font-bold bg-black/20 px-2.5 py-0.5 rounded-full">
-                <span>Ends in</span>
-                <span id="flash-timer">04:59:59</span>
-            </div>
-        </div>
-    </div>
+    <!-- Dual Top Navigation Bar (ShopEase Luxury Dark & Wine) -->
+    <header class="sticky top-0 z-40 shadow-lg">
+        <!-- Main Header (#0C0C14) -->
+        <div class="bg-[#0C0C14] text-white border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <button onclick="resetFilters(); navigate('home');" class="flex items-center gap-2 px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer">
+                        <span class="bg-signature text-white w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm border border-[#642444]">S</span>
+                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-white">ShopEase</span>
+                    </button>
 
-    <!-- Sticky Navbar -->
-    <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-2xs transition-colors">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
-            <!-- Brand -->
-            <button onclick="navigate('home')" class="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-extrabold text-2xl tracking-tight cursor-pointer shrink-0">
-                <span class="bg-gradient-to-br from-indigo-600 to-violet-600 text-white w-9 h-9 rounded-xl flex items-center justify-center text-base shadow-sm">S</span>
-                <span>ShopEase</span>
-            </button>
+                    <button onclick="openAuthModal()" id="header-location-btn" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer">
+                        <span class="text-sm leading-none">📍</span>
+                        <div class="leading-tight">
+                            <div id="header-deliver-to" class="text-[11px] text-[#A1A1B5]">Deliver to Guest</div>
+                            <div id="header-location-text" class="text-xs font-bold text-white">Set location</div>
+                        </div>
+                    </button>
+                </div>
 
-            <!-- Desktop Search Bar with Live Dropdown -->
-            <div class="hidden md:block flex-1 max-w-lg relative" id="search-wrapper">
-                <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
-                <input id="search-input" type="text" autocomplete="off" placeholder="Search headphones, watches, shoes, audio..." oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); scrollToProducts(); }" class="w-full pl-11 pr-10 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 focus:bg-white dark:focus:bg-slate-800 border border-transparent focus:border-indigo-500 rounded-xl text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none transition">
-                <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer text-sm font-bold">✕</button>
+                <div class="order-3 md:order-2 w-full md:w-auto md:flex-1 max-w-2xl relative" id="search-wrapper">
+                    <div class="flex items-stretch rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#642444]">
+                        <select id="header-cat-select" onchange="setCategory(this.value); navigate('home');" aria-label="Search category" class="bg-[#E4E4EC] hover:bg-[#D5D5E0] text-[#0C0C14] text-xs font-semibold px-2.5 py-2.5 border-r border-[#D5D5E0] outline-none cursor-pointer max-w-[110px] sm:max-w-[130px]">
+                            <option value="All">All</option>
+                            <option value="Electronics">Electronics</option>
+                            <option value="Wearables">Wearables</option>
+                            <option value="Footwear">Footwear</option>
+                            <option value="Accessories">Accessories</option>
+                            <option value="Home">Home</option>
+                        </select>
+                        <div class="relative flex-1">
+                            <input id="search-input" type="text" autocomplete="off" placeholder="Search ShopEase (headphones, watches, shoes...)" oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); navigate('home'); scrollToProducts(); }" class="w-full pl-3 pr-16 py-2.5 text-sm text-[#0C0C14] placeholder:text-slate-500 outline-none bg-white">
+                            <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-[#E4E4EC] rounded border border-[#D6D6E2] absolute right-7 top-1/2 -translate-y-1/2 pointer-events-none">⌘K</kbd>
+                            <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0C0C14] cursor-pointer text-sm font-bold">✕</button>
+                        </div>
+                        <button onclick="hideSearchDropdown(); navigate('home'); scrollToProducts();" aria-label="Search" class="bg-[#642444] hover:bg-[#7B2E55] text-white px-4 flex items-center justify-center transition cursor-pointer shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+                        </button>
+                    </div>
+                    <div id="search-dropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl shadow-2xl overflow-hidden z-50"></div>
+                </div>
 
-                <!-- Live Autocomplete Dropdown -->
-                <div id="search-dropdown" class="hidden absolute left-0 right-0 top-full mt-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden z-50"></div>
-            </div>
+                <div class="order-2 md:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
+                    <button onclick="navigate('wishlist')" data-nav="wishlist" title="Wishlist" class="px-2 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5 text-xs font-bold">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
+                        <span id="wishlist-badge" class="hidden bg-[#642444] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
 
-            <!-- Desktop Navigation Actions -->
-            <div class="hidden md:flex items-center gap-1.5">
-                <button onclick="navigate('home')" data-nav="home" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
-                    Home
-                </button>
-                <button onclick="navigate('wishlist')" data-nav="wishlist" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5">
-                    <span>Wishlist</span>
-                    <span id="wishlist-badge" class="hidden bg-rose-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
-                </button>
-                <button onclick="navigate('orders')" data-nav="orders" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5">
-                    <span>Orders</span>
-                    <span id="orders-badge" class="hidden bg-emerald-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
-                </button>
+                    <button onclick="openAuthModal()" id="auth-btn-desktop" class="px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer leading-tight">
+                        <div class="text-[11px] text-[#9E9EB3]">Hello, Guest</div>
+                        <div class="text-xs font-bold text-white">Account</div>
+                    </button>
 
-                <!-- Seller / Add Product Button -->
-                <button onclick="openAdminModal()" title="Add a Product to Store" class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-xs font-bold transition cursor-pointer">
-                    + Sell
-                </button>
+                    <button onclick="navigate('orders')" data-nav="orders" class="hidden sm:flex flex-col px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer leading-tight">
+                        <span class="text-[11px] text-[#9E9EB3]">Track</span>
+                        <span class="text-xs font-bold text-white flex items-center gap-1">Orders <span id="orders-badge" class="hidden bg-[#642444] text-white text-[10px] font-bold px-1.5 rounded-full">0</span></span>
+                    </button>
 
-                <!-- Dark Mode Toggle -->
-                <button onclick="toggleTheme()" title="Toggle Dark Mode" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-base transition cursor-pointer">
-                    <span id="theme-icon-desktop">🌙</span>
-                </button>
-
-                <!-- User Account -->
-                <button onclick="openAuthModal()" id="auth-btn-desktop" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer flex items-center gap-2">
-                    <span>👤</span><span>Login</span>
-                </button>
-
-                <!-- Quick Cart Drawer Trigger -->
-                <button onclick="openCartDrawer()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xs transition cursor-pointer flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-8 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
-                    <span>Cart (<span id="cart-count">0</span>)</span>
-                </button>
-            </div>
-
-            <!-- Mobile Top Quick Actions -->
-            <div class="flex md:hidden items-center gap-1.5">
-                <button onclick="openAdminModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer">+ Sell</button>
-                <button onclick="toggleTheme()" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base cursor-pointer">
-                    <span id="theme-icon-mobile">🌙</span>
-                </button>
-                <button onclick="openAuthModal()" id="auth-btn-mobile" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-                    Login
-                </button>
+                    <button onclick="openCartDrawer()" class="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5">
+                        <div class="relative">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-8 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
+                            <span id="cart-count" class="absolute -top-1.5 -right-2 bg-[#642444] text-white text-[11px] font-black px-1.5 rounded-full leading-tight">0</span>
+                        </div>
+                        <span class="hidden sm:inline text-xs font-bold">Cart</span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <!-- Mobile Search Bar -->
-        <div class="md:hidden px-4 pb-3">
-            <div class="relative">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
-                <input id="mobile-search-input" type="text" placeholder="Search products..." oninput="handleSearch(this.value)" class="w-full pl-10 pr-8 py-2 bg-slate-100 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-transparent focus:border-indigo-500 rounded-xl text-sm text-slate-900 dark:text-slate-100 outline-none transition">
+        <!-- Secondary Sub-Nav Bar (Signature Gradient) -->
+        <div class="bg-signature text-white text-xs border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+                    <button onclick="resetFilters(); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 font-bold whitespace-nowrap cursor-pointer">☰ All</button>
+                    <button onclick="setSort('discount'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Today's Deals</button>
+                    <button onclick="copyCoupon('FLASH15')" class="px-2.5 py-1 rounded-md border border-white/15 bg-white/10 hover:bg-white/20 text-[#E4E4EC] font-semibold whitespace-nowrap cursor-pointer">Coupons: FLASH15 / SAVE10</button>
+                    <button onclick="setCategory('Electronics'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Electronics</button>
+                    <button onclick="setCategory('Wearables'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Wearables</button>
+                    <button onclick="setCategory('Footwear'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Footwear</button>
+                    <button onclick="setCategory('Accessories'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Accessories</button>
+                    <button onclick="setCategory('Home'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Home</button>
+                    <button onclick="openAdminModal()" class="px-2.5 py-1 rounded-md bg-[#642444] hover:bg-[#7B2E55] text-white font-bold whitespace-nowrap cursor-pointer">+ Sell</button>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="hidden sm:flex items-center gap-1.5 font-mono text-[11px] bg-black/30 px-2.5 py-0.5 rounded-full border border-white/10">
+                        <span class="text-[#E4E4EC] font-bold">FLASH</span>
+                        <span id="flash-timer">04:59:59</span>
+                    </div>
+                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" class="w-7 h-7 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm transition cursor-pointer">
+                        <span id="theme-icon-desktop">☀️</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
@@ -111,121 +122,199 @@
     <!-- MAIN CONTENT CONTAINER -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 min-h-[75vh]">
 
-        <!-- ==================== VIEW 1: HOME / STOREFRONT ==================== -->
+        <!-- ==================== VIEW 1: HOME / DISCOVERY WORKSPACE ==================== -->
         <div id="view-home" class="app-view view-fade">
-            <!-- Hero Banner -->
-            <section class="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 text-white py-12 sm:py-16 px-6 sm:px-12 my-6 rounded-3xl shadow-lg">
-                <div class="hero-glow"></div>
-                <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                    <div class="lg:col-span-7">
-                        <span class="inline-flex items-center gap-2 bg-white/10 backdrop-blur-xs border border-white/15 text-indigo-200 text-xs font-semibold px-3.5 py-1.5 rounded-full mb-4">
-                            ✨ Season Drop 2026 • Free Delivery Above ₹499
-                        </span>
-                        <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
-                            Upgrade Your Everyday Tech & Lifestyle.
-                        </h1>
-                        <p class="text-indigo-200/90 text-base sm:text-lg mt-4 max-w-xl">
-                            Shop curated audio gear, smart wearables, footwear, and desk essentials backed by instant checkout and 7-day easy returns.
-                        </p>
-                        <div class="flex flex-wrap gap-3 mt-7">
-                            <button onclick="scrollToProducts()" class="bg-white text-indigo-900 hover:bg-indigo-50 font-bold px-6 py-3 rounded-xl shadow-md transition cursor-pointer">
-                                Explore Deals
+            <!-- Editorial Bento Hero (auto-hides during active search/filtering) -->
+            <section id="hero-banner" class="my-4 space-y-3">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div class="lg:col-span-8 bg-signature text-white rounded-2xl p-6 sm:p-7 border border-white/10 shadow-xl flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="inline-flex items-center gap-2 bg-white/10 border border-white/15 text-[#D9B06C] text-[11px] font-bold px-3 py-1 rounded-full mb-3">
+                                <span>✦ SEASON DROP 2026</span>
+                                <span class="text-white/40">•</span>
+                                <span class="text-[#E5A93B] font-mono tabular-nums">FLASH <span id="hero-flash-timer">04:59:59</span></span>
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                                Elevated Tech &amp; <span class="font-editorial text-[#D9B06C]">Everyday</span> Essentials.
+                            </h1>
+                            <p class="text-xs sm:text-sm text-[#E4E4EC] mt-2 max-w-xl">
+                                Curated audio, smart wearables, and minimalist gear. Use <button onclick="copyCoupon('FLASH15')" class="underline font-bold text-[#D9B06C] cursor-pointer">FLASH15</button> for 15% off or <button onclick="copyCoupon('SAVE10')" class="underline font-bold text-[#D9B06C] cursor-pointer">SAVE10</button> for 10% off.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button onclick="scrollToProducts()" class="btn-wine font-bold px-6 py-2.5 rounded-full text-xs sm:text-sm shadow cursor-pointer">
+                                Explore Deals →
                             </button>
-                            <button onclick="openCartDrawer()" class="bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-6 py-3 rounded-xl transition cursor-pointer">
+                            <button onclick="openCartDrawer()" class="px-5 py-2.5 rounded-full border border-white/25 hover:bg-white/10 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
                                 Quick Cart
                             </button>
                         </div>
-                        <div class="flex flex-wrap gap-2 mt-6 text-xs">
-                            <span class="text-indigo-300">Coupons:</span>
-                            <button onclick="copyCoupon('SAVE10')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer">SAVE10 (10%)</button>
-                            <button onclick="copyCoupon('WELCOME200')" class="bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer">WELCOME200 (₹200)</button>
-                            <button onclick="copyCoupon('FLASH15')" class="bg-amber-400/20 text-amber-200 hover:bg-amber-400/30 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer">FLASH15 (15%)</button>
-                        </div>
                     </div>
-                    <div class="lg:col-span-5 hidden lg:grid grid-cols-2 gap-3">
-                        <div onclick="openProductModal(1)" class="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-2xl cursor-pointer hover:-translate-y-1 transition">
-                            <img src="https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80" alt="Headphones" class="w-full h-32 object-cover rounded-xl">
-                            <div class="mt-2 text-xs font-bold truncate">Pro ANC Headphones</div>
-                            <div class="text-xs text-emerald-300 font-extrabold">₹2,499 <span class="line-through text-white/50 font-normal">₹3,999</span></div>
-                        </div>
-                        <div onclick="openProductModal(2)" class="bg-white/10 backdrop-blur-md border border-white/15 p-3 rounded-2xl cursor-pointer hover:-translate-y-1 transition mt-6">
-                            <img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80" alt="Smart Watch" class="w-full h-32 object-cover rounded-xl">
-                            <div class="mt-2 text-xs font-bold truncate">AMOLED Smart Watch</div>
-                            <div class="text-xs text-emerald-300 font-extrabold">₹3,199 <span class="line-through text-white/50 font-normal">₹4,999</span></div>
-                        </div>
+                    <div id="hero-featured-card" class="lg:col-span-4 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-[#D9B06C]">✦ ShopEase Pick</div>
+                        <div class="text-xs text-[#9E9EB3] my-auto">Loading featured item...</div>
                     </div>
                 </div>
-            </section>
-
-            <!-- Trust & Perks Strip -->
-            <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 my-8">
-                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg shrink-0">🚚</div>
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Free Delivery</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs">Orders above ₹499</p>
+                <!-- Slim 4-Item Trust Bar -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                        <span class="text-[#2ECC8B] font-bold">🚚</span>
+                        <span class="font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Free Shipping ₹499+</span>
                     </div>
-                </div>
-                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg shrink-0">🔒</div>
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">Safe Payments</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs">Razorpay, UPI, COD</p>
+                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                        <span class="text-[#D9B06C] font-bold">🔒</span>
+                        <span class="font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Secure UPI &amp; Razorpay</span>
                     </div>
-                </div>
-                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg shrink-0">↩️</div>
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">7-Day Returns</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs">Instant replacement</p>
+                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                        <span class="text-[#D9B06C] font-bold">★</span>
+                        <span class="font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Verified Reviews</span>
                     </div>
-                </div>
-                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg shrink-0">⭐</div>
-                    <div>
-                        <h3 class="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">4.8/5 Rated</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs">10,000+ happy buyers</p>
+                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5">
+                        <span class="text-[#2ECC8B] font-bold">⚡</span>
+                        <span class="font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Fast Dispatch</span>
                     </div>
                 </div>
             </section>
 
-            <!-- Products Section -->
-            <section id="products-section" class="py-4">
-                <!-- Filter Bar -->
-                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div id="category-pills" class="flex flex-wrap gap-2"></div>
+            <!-- Top Summary & Sort Bar -->
+            <div class="bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl px-4 py-2.5 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="toggleMobileFilters()" class="lg:hidden px-2.5 py-1 rounded-lg border border-[#D5D5E0] dark:border-white/15 font-semibold text-xs cursor-pointer">
+                        ☰ Filters
+                    </button>
+                    <span id="results-count" class="text-[#0C0C14] dark:text-[#E4E4EC] font-medium">Showing products</span>
+                    <div id="active-filter-chips" class="flex flex-wrap items-center gap-1.5"></div>
+                </div>
 
-                    <div class="flex flex-wrap items-center gap-4">
-                        <!-- Max Price Range Filter -->
-                        <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-                            <span class="text-slate-500 dark:text-slate-400 whitespace-nowrap">Max Price:</span>
-                            <input id="price-range" type="range" min="500" max="6000" step="100" value="6000" oninput="handlePriceFilter(this.value)" class="w-28 accent-indigo-600 cursor-pointer">
-                            <span id="price-range-val" class="font-bold text-indigo-600 dark:text-indigo-400 min-w-[58px]">₹6,000</span>
-                        </div>
+                <div class="flex items-center gap-3">
+                    <!-- List / Grid Toggle -->
+                    <div class="inline-flex rounded-lg border border-[#D5D5E0] dark:border-white/15 overflow-hidden text-xs font-semibold">
+                        <button id="view-btn-list" onclick="setViewMode('list')" class="px-2.5 py-1 bg-[#642444] text-white cursor-pointer">☰ List</button>
+                        <button id="view-btn-grid" onclick="setViewMode('grid')" class="px-2.5 py-1 bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">⊞ Grid</button>
+                    </div>
 
-                        <!-- Sort -->
-                        <div class="flex items-center gap-2 shrink-0">
-                            <label for="sort-select" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Sort:</label>
-                            <select id="sort-select" onchange="handleSort(this.value)" class="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500 cursor-pointer">
-                                <option value="featured">Featured</option>
-                                <option value="price-asc">Price: Low to High</option>
-                                <option value="price-desc">Price: High to Low</option>
-                                <option value="rating">Highest Rated</option>
-                                <option value="discount">Biggest Discount</option>
-                            </select>
-                        </div>
+                    <!-- Sort -->
+                    <div class="flex items-center gap-1.5">
+                        <label for="sort-select" class="text-xs text-slate-500 dark:text-[#A1A1B5] hidden sm:inline">Sort by:</label>
+                        <select id="sort-select" onchange="setSort(this.value)" class="bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] cursor-pointer">
+                            <option value="featured">Featured</option>
+                            <option value="price-asc">Price: Low to High</option>
+                            <option value="price-desc">Price: High to Low</option>
+                            <option value="rating">Top Rated</option>
+                            <option value="discount">Biggest Discount</option>
+                        </select>
                     </div>
                 </div>
+            </div>
 
-                <!-- Search Status Bar -->
-                <div id="search-status" class="hidden mb-4 flex items-center justify-between bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-900 px-4 py-2.5 rounded-xl text-sm text-indigo-800 dark:text-indigo-200">
-                    <span id="search-status-text"></span>
-                    <button onclick="clearSearch()" class="font-semibold underline cursor-pointer">Clear Search</button>
+            <!-- Two-Column Marketplace Layout -->
+            <div id="products-section" class="flex flex-col lg:flex-row gap-6 items-start pb-10">
+                <!-- Left Filter Sidebar -->
+                <aside id="filter-sidebar" class="hidden lg:block w-full lg:w-[256px] shrink-0 bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl p-4 space-y-5 text-sm lg:sticky lg:top-28">
+                    <div id="clear-filters-wrap" class="hidden pb-3 border-b border-[#D5D5E0] dark:border-white/10">
+                        <button onclick="resetFilters()" class="text-xs font-bold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">✕ Clear all filters</button>
+                    </div>
+
+                    <!-- 1. Popular Shopping Ideas -->
+                    <div>
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Popular Shopping Ideas</h3>
+                        <div id="popular-ideas" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <!-- 2. Eligible for Free Delivery -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Eligible for Free Delivery</h3>
+                        <label class="flex items-start gap-2 text-xs text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+                            <input id="filter-freeship" type="checkbox" onchange="toggleFreeShipping(this.checked)" class="accent-[#642444] mt-0.5 rounded">
+                            <div>
+                                <div class="font-semibold">Free Shipping</div>
+                                <div class="text-[11px] text-slate-500 dark:text-[#A1A1B5]">Free shipping on orders ₹499+</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- 3. Customer Reviews -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Customer Reviews</h3>
+                        <div class="space-y-1 text-xs">
+                            <button onclick="setMinRating(4)" class="rating-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-rating="4"><span class="text-amber-400">★★★★☆</span> & Up</button>
+                            <button onclick="setMinRating(3)" class="rating-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-rating="3"><span class="text-amber-400">★★★☆☆</span> & Up</button>
+                            <button onclick="setMinRating(0)" class="block text-left w-full px-2 py-0.5 text-[#A1A1B5] hover:text-white cursor-pointer">Clear</button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Brands -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Brands</h3>
+                        <div id="brand-filters" class="space-y-1.5 text-xs"></div>
+                    </div>
+
+                    <!-- 5. Discount -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Discount</h3>
+                        <div class="space-y-1 text-xs">
+                            <button onclick="setMinDiscount(10)" class="discount-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-discount="10">10% Off or more</button>
+                            <button onclick="setMinDiscount(25)" class="discount-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-discount="25">25% Off or more</button>
+                            <button onclick="setMinDiscount(35)" class="discount-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-discount="35">35% Off or more</button>
+                            <button onclick="setMinDiscount(50)" class="discount-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-discount="50">50% Off or more</button>
+                        </div>
+                    </div>
+
+                    <!-- 6. Price Range -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Price Range</h3>
+                        <div class="space-y-1 text-xs text-[#0C0C14] dark:text-[#E4E4EC] mb-3">
+                            <button onclick="setPriceBracket(0, 999)" class="block text-left hover:text-[#642444] dark:hover:text-white cursor-pointer">Under ₹999</button>
+                            <button onclick="setPriceBracket(1000, 2999)" class="block text-left hover:text-[#642444] dark:hover:text-white cursor-pointer">₹1,000 – ₹2,999</button>
+                            <button onclick="setPriceBracket(3000, 6000)" class="block text-left hover:text-[#642444] dark:hover:text-white cursor-pointer">₹3,000+</button>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs mb-2">
+                            <input id="min-price-input" type="number" min="0" placeholder="Min ₹" class="w-full px-2 py-1 rounded bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 text-xs outline-none">
+                            <input id="max-price-input" type="number" min="0" placeholder="Max ₹" class="w-full px-2 py-1 rounded bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 text-xs outline-none">
+                            <button onclick="applyMinMaxInputs()" class="px-2 py-1 rounded bg-[#642444] text-white font-bold cursor-pointer">Go</button>
+                        </div>
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="text-slate-500 dark:text-[#A1A1B5]">Max:</span>
+                            <span id="price-range-label" class="font-bold text-[#642444] dark:text-white tabular-nums">₹6,000</span>
+                        </div>
+                        <input id="price-range" type="range" min="500" max="6000" step="100" value="6000" oninput="setMaxPrice(this.value)" class="w-full accent-[#642444] cursor-pointer">
+                    </div>
+                </aside>
+
+                <!-- Right Main Column — 3 Stacked Discovery Zones -->
+                <div class="flex-1 min-w-0 space-y-5">
+                    <!-- Zone 1: Featured Brand Spotlight Carousel -->
+                    <div id="spotlight-banner"></div>
+
+                    <!-- Zone 2: "Narrow your search" Visual Pill Strip -->
+                    <div id="narrow-search-strip"></div>
+
+                    <!-- Zone 3: Main "Results" List -->
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Results <span id="results-heading-count" class="text-xs font-normal text-slate-500 dark:text-[#A1A1B5]"></span></h2>
+                        <div id="category-pills" class="hidden"></div>
+                    </div>
+
+                    <div id="product-grid" class="space-y-4"></div>
+
+                    <!-- Empty State -->
+                    <div id="empty-products" class="hidden bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-10 text-center">
+                        <div class="text-4xl mb-2">🔍</div>
+                        <h3 class="text-lg font-bold text-[#0C0C14] dark:text-white">No matching products found</h3>
+                        <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Try one of these popular searches or clear your filters:</p>
+                        <div class="flex flex-wrap justify-center gap-2 mt-4">
+                            <button onclick="resetFilters(); handleSearch('Headphones');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Headphones</button>
+                            <button onclick="resetFilters(); handleSearch('Watch');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Watch</button>
+                            <button onclick="resetFilters(); handleSearch('Sneakers');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Sneakers</button>
+                            <button onclick="resetFilters(); handleSearch('Backpack');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Backpack</button>
+                        </div>
+                        <button onclick="resetFilters()" class="mt-4 btn-wine font-bold px-5 py-2 rounded-full text-sm cursor-pointer">Clear all filters</button>
+                    </div>
                 </div>
+            </div>
 
-                <!-- Products Grid -->
-                <div id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
-            </section>
+            <!-- Recently Viewed Strip -->
+            <section id="recently-viewed-section" class="hidden pb-10"></section>
         </div>
 
         <!-- ==================== VIEW 2: FULL CART PAGE ==================== -->
@@ -424,31 +513,41 @@
     </main>
 
     <!-- Footer -->
-    <footer class="bg-slate-900 dark:bg-slate-950 border-t border-slate-800 text-slate-300 mt-16">
+    <footer class="bg-[#0C0C14] border-t border-[#44142C] text-[#E4E4EC] mt-16">
         <div class="max-w-7xl mx-auto px-6 py-10 grid grid-cols-1 md:grid-cols-4 gap-8">
             <div class="md:col-span-2">
-                <h2 class="text-white font-extrabold text-2xl">ShopEase</h2>
-                <p class="text-slate-400 text-sm mt-2 max-w-md leading-relaxed">
-                    A modern, full-featured shopping storefront built with clean HTML, CSS, Tailwind, and vanilla JavaScript.
+                <div class="flex items-center gap-2">
+                    <span class="bg-signature text-white w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs border border-[#642444]">S</span>
+                    <h2 class="text-white font-extrabold text-xl">ShopEase</h2>
+                </div>
+                <p class="text-[#9E9EB3] text-sm mt-2.5 max-w-md leading-relaxed">
+                    Curated everyday tech, wearables, and minimalist essentials delivered across India.
                 </p>
+                <div class="flex flex-wrap gap-1.5 mt-4 text-[11px] font-semibold">
+                    <span class="px-2.5 py-1 rounded bg-[#151522] border border-white/10 text-[#E4E4EC]">UPI</span>
+                    <span class="px-2.5 py-1 rounded bg-[#151522] border border-white/10 text-[#E4E4EC]">Razorpay</span>
+                    <span class="px-2.5 py-1 rounded bg-[#151522] border border-white/10 text-[#E4E4EC]">Cards</span>
+                    <span class="px-2.5 py-1 rounded bg-[#151522] border border-white/10 text-[#E4E4EC]">COD</span>
+                </div>
             </div>
             <div>
                 <h3 class="text-white font-semibold mb-3">Quick Links</h3>
-                <ul class="space-y-2 text-sm">
-                    <li><button onclick="navigate('home')" class="hover:text-indigo-400 transition cursor-pointer">Home</button></li>
-                    <li><button onclick="navigate('cart')" class="hover:text-indigo-400 transition cursor-pointer">Shopping Cart</button></li>
-                    <li><button onclick="navigate('wishlist')" class="hover:text-indigo-400 transition cursor-pointer">Wishlist</button></li>
-                    <li><button onclick="navigate('orders')" class="hover:text-indigo-400 transition cursor-pointer">My Orders</button></li>
+                <ul class="space-y-2 text-sm text-[#9E9EB3]">
+                    <li><button onclick="navigate('home')" class="hover:text-[#D9B06C] transition cursor-pointer">Home</button></li>
+                    <li><button onclick="navigate('cart')" class="hover:text-[#D9B06C] transition cursor-pointer">Shopping Cart</button></li>
+                    <li><button onclick="navigate('wishlist')" class="hover:text-[#D9B06C] transition cursor-pointer">Wishlist</button></li>
+                    <li><button onclick="navigate('orders')" class="hover:text-[#D9B06C] transition cursor-pointer">My Orders</button></li>
                 </ul>
             </div>
             <div>
                 <h3 class="text-white font-semibold mb-3">Support</h3>
-                <p class="text-sm text-slate-400">support@shopease.com</p>
-                <p class="text-sm text-slate-400 mt-1">+91 98765 43210</p>
-                <button onclick="openAdminModal()" class="mt-3 text-xs font-semibold text-emerald-400 hover:underline cursor-pointer">List a Product (+ Sell)</button>
+                <p class="text-sm text-[#9E9EB3]">support@shopease.com</p>
+                <p class="text-xs text-[#9E9EB3] mt-1">Demo: <span class="text-[#E4E4EC] font-mono">aarav@shopease.demo</span></p>
+                <button onclick="openAdminModal()" class="mt-3 text-xs font-bold text-[#D9B06C] hover:underline cursor-pointer block">List a Product (+ Sell)</button>
+                <button onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" class="mt-3 text-xs font-semibold text-[#E4E4EC] hover:text-[#D9B06C] cursor-pointer">Back to top ↑</button>
             </div>
         </div>
-        <div class="border-t border-slate-800 text-center py-4 text-xs text-slate-500">
+        <div class="border-t border-white/10 text-center py-4 text-xs text-[#9E9EB3]">
             &copy; 2026 ShopEase. All rights reserved.
         </div>
     </footer>
@@ -499,6 +598,7 @@
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
             <form id="admin-form" onsubmit="handleAddProduct(event)" class="space-y-3">
                 <input id="adm-name" required placeholder="Product Name (e.g. Wireless Gaming Mouse)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <input id="adm-brand" placeholder="Brand (optional, e.g. SoundCore)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
                 <select id="adm-category" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
                     <option value="Electronics">Electronics</option>
                     <option value="Wearables">Wearables</option>
@@ -507,8 +607,12 @@
                     <option value="Home">Home</option>
                 </select>
                 <div class="grid grid-cols-2 gap-3">
-                    <input id="adm-price" required type="number" min="99" placeholder="Selling Price (₹)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
-                    <input id="adm-mrp" required type="number" min="99" placeholder="MRP (₹)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
+                    <input id="adm-price" required type="number" min="99" placeholder="Selling Price (₹)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="adm-mrp" type="number" min="99" placeholder="M.R.P. (₹, optional)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <input id="adm-delivery" type="number" min="1" max="7" value="3" placeholder="Delivery Days (1-7)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="adm-tags" placeholder="Tags (e.g. Wireless, Minimalist)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <input id="adm-image" type="url" placeholder="Image URL (optional — auto placeholder if blank)" class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500">
                 <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-indigo-500"></textarea>

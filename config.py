@@ -18,10 +18,10 @@ DELIVERY_FEE = 49
 
 
 def get_secret_key():
-    """Return the Flask secret key, requiring it in non-debug production mode."""
-    secret = os.environ.get("SHOPEASE_SECRET_KEY", "").strip()
+    """Return the Flask secret key from SECRET_KEY or SHOPEASE_SECRET_KEY."""
+    secret = (os.environ.get("SECRET_KEY") or os.environ.get("SHOPEASE_SECRET_KEY") or "").strip()
     if secret:
         return secret
-    if FLASK_DEBUG:
+    if FLASK_DEBUG or not (os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1"):
         return "dev-secret-change-in-production"
-    raise RuntimeError("SHOPEASE_SECRET_KEY must be set when FLASK_DEBUG is disabled.")
+    raise RuntimeError("SECRET_KEY must be set in production.")

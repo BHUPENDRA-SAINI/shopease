@@ -35,9 +35,22 @@ import {
     renderWishlist,
     resetFilters,
     selectVariant,
+    applyMinMaxInputs,
+    scrollNarrowStrip,
+    scrollSpotlight,
     setCategory,
     setMaxPrice,
+    setMinDiscount,
+    setMinRating,
+    setPriceBracket,
     setSort,
+    setViewMode,
+    toggleBrand,
+    toggleDeliveryFilter,
+    toggleFreeShipping,
+    toggleMobileFilters,
+    toggleNarrowTag,
+    toggleShowAllBrands,
     toggleWishlist
 } from "./products.js";
 import {
@@ -104,9 +117,22 @@ Object.assign(window, {
     clearSearch,
     renderSearchDropdown,
     hideSearchDropdown,
+    applyMinMaxInputs,
+    scrollNarrowStrip,
+    scrollSpotlight,
     setCategory,
     setMaxPrice,
+    setMinDiscount,
+    setMinRating,
+    setPriceBracket,
     setSort,
+    setViewMode,
+    toggleBrand,
+    toggleDeliveryFilter,
+    toggleFreeShipping,
+    toggleMobileFilters,
+    toggleNarrowTag,
+    toggleShowAllBrands,
     resetFilters,
     openProductModal,
     closeProductModal,
@@ -125,6 +151,22 @@ Object.assign(window, {
     handleCheckoutSubmit: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),
     advanceOrderStage,
     cancelOrder
+});
+
+document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        document.getElementById("search-input")?.focus();
+    } else if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        document.getElementById("search-input")?.focus();
+    } else if (e.key === "Escape") {
+        hideSearchDropdown();
+        closeAuthModal();
+        closeProductModal();
+        closeAdminModal();
+        closeCartDrawer();
+    }
 });
 
 initApp();

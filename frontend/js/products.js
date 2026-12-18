@@ -3,9 +3,82 @@ import { getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
 
 export async function loadProducts() {
+    renderSkeletons();
     state.products = await api("/api/products");
     renderCategories();
+    renderBrandFilters();
+    renderHeroFeatured();
     renderProducts();
+    renderRecentlyViewed();
+}
+
+function renderSkeletons() {
+    const grid = document.getElementById("product-grid");
+    if (!grid) return;
+    grid.className = "space-y-4";
+    grid.innerHTML = [1, 2, 3].map(() => `
+        <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex gap-4">
+            <div class="w-44 h-36 rounded-xl skeleton-shimmer shrink-0"></div>
+            <div class="flex-1 space-y-3 py-1">
+                <div class="h-3 w-24 rounded skeleton-shimmer"></div>
+                <div class="h-5 w-3/4 rounded skeleton-shimmer"></div>
+                <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
+                <div class="h-8 w-32 rounded-full skeleton-shimmer mt-4"></div>
+            </div>
+        </div>`).join("");
+}
+
+function renderHeroFeatured() {
+    const el = document.getElementById("hero-featured-card");
+    if (!el || state.products.length === 0) return;
+    const p = [...state.products].sort((a, b) => b.rating - a.rating)[0];
+    const discountPct = p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
+    const specLine = (p.specs && p.specs.length) ? p.specs.slice(0, 2).join(" • ") : p.category;
+    el.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#D9B06C]">✦ ShopEase Pick</span>
+            <span class="text-[11px] font-bold text-[#2ECC8B]">★ ${p.rating} (${p.reviews})</span>
+        </div>
+        <div class="flex items-center gap-3 my-auto">
+            <div onclick="openProductModal(${p.id})" class="w-24 h-24 rounded-xl bg-[#E4E4EC] p-1.5 shrink-0 cursor-pointer overflow-hidden">
+                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover rounded-lg">
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="text-[11px] text-[#9E9EB3] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
+                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-white truncate cursor-pointer hover:text-[#642444]">${escapeHTML(p.name)}</h3>
+                <p class="text-[11px] text-[#9E9EB3] truncate mt-0.5">${escapeHTML(specLine)}</p>
+                <div class="flex items-baseline gap-2 mt-1 tabular-nums">
+                    <span class="text-base font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                    ${discountPct > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#642444] text-white">${discountPct}% OFF</span>` : ""}
+                </div>
+                <div class="text-[11px] text-[#2ECC8B] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
+            </div>
+        </div>
+        <button onclick="addToCart(${p.id})" class="mt-3 w-full btn-wine text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
+}
+
+export function renderRecentlyViewed() {
+    const el = document.getElementById("recently-viewed-section");
+    if (!el) return;
+    const recentIds = JSON.parse(localStorage.getItem("shopease_recent") || "[]");
+    const items = recentIds.map((id) => getProduct(id)).filter(Boolean);
+    if (items.length === 0) {
+        el.classList.add("hidden");
+        return;
+    }
+    el.classList.remove("hidden");
+    el.innerHTML = `
+        <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-3">Recently Viewed</h2>
+        <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+            ${items.map((p) => `
+                <div onclick="openProductModal(${p.id})" class="min-w-[180px] max-w-[180px] bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
+                    <div class="bg-[#E4E4EC] rounded-lg h-28 overflow-hidden mb-2">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
+                    </div>
+                    <div class="text-xs font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#D9B06C] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
+                </div>`).join("")}
+        </div>`;
 }
 
 export function openAdminModal() {
@@ -18,11 +91,15 @@ export function closeAdminModal() {
 
 export async function handleAddProduct(e) {
     e.preventDefault();
+    const price = Number(document.getElementById("adm-price").value);
     const payload = {
         name: document.getElementById("adm-name").value.trim(),
+        brand: (document.getElementById("adm-brand")?.value || "").trim() || "Independent",
         category: document.getElementById("adm-category").value,
-        price: Number(document.getElementById("adm-price").value),
-        mrp: Number(document.getElementById("adm-mrp").value) || Number(document.getElementById("adm-price").value),
+        price,
+        mrp: Number(document.getElementById("adm-mrp")?.value) || price,
+        delivery_days: Number(document.getElementById("adm-delivery")?.value) || 3,
+        tags: (document.getElementById("adm-tags")?.value || "").trim(),
         image: document.getElementById("adm-image").value.trim(),
         description: document.getElementById("adm-desc").value.trim()
     };
@@ -33,6 +110,7 @@ export async function handleAddProduct(e) {
         e.target.reset();
         closeAdminModal();
         renderCategories();
+        renderBrandFilters();
         renderProducts();
         showToast(`"${created.name}" saved to SQLite & published!`);
     } catch (err) {
@@ -74,14 +152,17 @@ export function renderSearchDropdown() {
         dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 text-center">No matching products for "${escapeHTML(q)}"</div>`;
     } else {
         dropdown.innerHTML = matches.map((p) => `
-            <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition cursor-pointer border-b last:border-b-0 border-slate-100 dark:border-slate-800">
+            <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition cursor-pointer border-b border-slate-100 dark:border-slate-800">
                 <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover shrink-0">
                 <div class="flex-1 min-w-0">
                     <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHTML(p.name)}</div>
                     <div class="text-xs text-slate-500">${escapeHTML(p.category)}</div>
                 </div>
                 <div class="text-sm font-bold text-indigo-600 dark:text-indigo-400">${formatINR(p.price)}</div>
-            </button>`).join("");
+            </button>`).join("") + `
+            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-center transition cursor-pointer">
+                View all results →
+            </button>`;
     }
     dropdown.classList.remove("hidden");
 }
@@ -92,34 +173,171 @@ export function hideSearchDropdown() {
 
 export function setCategory(cat) {
     state.category = cat;
+    const sel = document.getElementById("header-cat-select");
+    if (sel) sel.value = cat;
     renderCategories();
     renderProducts();
 }
 
 export function setMaxPrice(val) {
+    state.minPrice = 0;
     state.maxPrice = Number(val);
     const label = document.getElementById("price-range-label");
     if (label) label.textContent = formatINR(state.maxPrice);
     renderProducts();
 }
 
+export function setPriceBracket(min, max) {
+    state.minPrice = min;
+    state.maxPrice = max;
+    const rangeEl = document.getElementById("price-range");
+    const label = document.getElementById("price-range-label");
+    if (rangeEl) rangeEl.value = max;
+    if (label) label.textContent = formatINR(max);
+    renderProducts();
+}
+
 export function setSort(val) {
     state.sort = val;
+    const sortEl = document.getElementById("sort-select");
+    if (sortEl) sortEl.value = val;
     renderProducts();
+}
+
+export function setViewMode(mode) {
+    state.viewMode = mode;
+    const listBtn = document.getElementById("view-btn-list");
+    const gridBtn = document.getElementById("view-btn-grid");
+    if (listBtn && gridBtn) {
+        const isList = mode === "list";
+        listBtn.className = `px-2.5 py-1 cursor-pointer ${isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`;
+        gridBtn.className = `px-2.5 py-1 cursor-pointer ${!isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`;
+    }
+    renderProducts();
+}
+
+export function toggleMobileFilters() {
+    document.getElementById("filter-sidebar")?.classList.toggle("hidden");
+}
+
+export function toggleDeliveryFilter(days, checked) {
+    if (checked) {
+        state.maxDeliveryDays = state.maxDeliveryDays ? Math.min(state.maxDeliveryDays, days) : days;
+    } else {
+        const tom = document.getElementById("filter-tomorrow")?.checked;
+        const two = document.getElementById("filter-twodays")?.checked;
+        state.maxDeliveryDays = tom ? 1 : (two ? 2 : null);
+    }
+    renderProducts();
+}
+
+export function toggleFreeShipping(checked) {
+    state.freeShippingOnly = checked;
+    renderProducts();
+}
+
+export function setMinRating(rating) {
+    state.minRating = rating;
+    renderProducts();
+}
+
+export function setMinDiscount(pct) {
+    state.minDiscount = state.minDiscount === pct ? 0 : pct;
+    document.querySelectorAll(".discount-filter-btn").forEach((btn) => {
+        const active = Number(btn.dataset.discount) === state.minDiscount;
+        btn.classList.toggle("bg-[#642444]", active);
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("font-bold", active);
+    });
+    renderProducts();
+}
+
+export function toggleShowAllBrands() {
+    state.showAllBrands = !state.showAllBrands;
+    renderBrandFilters();
+}
+
+export function applyMinMaxInputs() {
+    const minVal = Number(document.getElementById("min-price-input")?.value || 0);
+    const maxVal = Number(document.getElementById("max-price-input")?.value || 6000);
+    state.minPrice = Math.max(0, minVal);
+    state.maxPrice = Math.max(state.minPrice, maxVal || 6000);
+    const rangeEl = document.getElementById("price-range");
+    const labelEl = document.getElementById("price-range-label");
+    if (rangeEl) rangeEl.value = Math.min(6000, state.maxPrice);
+    if (labelEl) labelEl.textContent = formatINR(state.maxPrice);
+    renderProducts();
+}
+
+export function toggleNarrowTag(tag) {
+    state.narrowTag = state.narrowTag === tag ? null : tag;
+    renderProducts();
+}
+
+export function scrollSpotlight(dir) {
+    const track = document.getElementById("spotlight-track");
+    if (track) track.scrollBy({ left: dir * 340, behavior: "smooth" });
+}
+
+export function scrollNarrowStrip(dir) {
+    const track = document.getElementById("narrow-track");
+    if (track) track.scrollBy({ left: dir * 240, behavior: "smooth" });
+}
+
+export function toggleBrand(brand, checked) {
+    if (checked) {
+        if (!state.selectedBrands.includes(brand)) state.selectedBrands.push(brand);
+    } else {
+        state.selectedBrands = state.selectedBrands.filter((b) => b !== brand);
+    }
+    renderProducts();
+}
+
+export function renderBrandFilters() {
+    const container = document.getElementById("brand-filters");
+    if (!container) return;
+    const brands = [...new Set(state.products.map((p) => p.brand || "ShopEase"))].sort();
+    const visible = state.showAllBrands ? brands : brands.slice(0, 6);
+    container.innerHTML = visible.map((b) => `
+        <label class="flex items-center gap-2 text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+            <input type="checkbox" ${state.selectedBrands.includes(b) ? "checked" : ""} onchange="toggleBrand('${escapeHTML(b)}', this.checked)" class="accent-[#642444] rounded">
+            <span>${escapeHTML(b)}</span>
+        </label>
+    `).join("") + (brands.length > 6 ? `
+        <button onclick="toggleShowAllBrands()" class="text-[11px] font-bold text-[#642444] dark:text-[#E4E4EC] hover:underline mt-1 cursor-pointer">
+            ${state.showAllBrands ? "See less" : `See more (${brands.length - 6})`}
+        </button>` : "");
 }
 
 export function resetFilters() {
     state.category = "All";
+    state.minPrice = 0;
     state.maxPrice = 6000;
+    state.minRating = 0;
+    state.minDiscount = 0;
+    state.selectedBrands = [];
+    state.narrowTag = null;
+    state.maxDeliveryDays = null;
+    state.freeShippingOnly = false;
     state.sort = "featured";
+    const sel = document.getElementById("header-cat-select");
     const rangeEl = document.getElementById("price-range");
     const labelEl = document.getElementById("price-range-label");
     const sortEl = document.getElementById("sort-select");
+    const free = document.getElementById("filter-freeship");
+    const minIn = document.getElementById("min-price-input");
+    const maxIn = document.getElementById("max-price-input");
+    if (sel) sel.value = "All";
     if (rangeEl) rangeEl.value = 6000;
     if (labelEl) labelEl.textContent = "₹6,000";
     if (sortEl) sortEl.value = "featured";
+    if (free) free.checked = false;
+    if (minIn) minIn.value = "";
+    if (maxIn) maxIn.value = "";
+    document.querySelectorAll(".discount-filter-btn").forEach((b) => b.classList.remove("bg-[#642444]", "text-white", "font-bold"));
     clearSearch();
     renderCategories();
+    renderBrandFilters();
     renderProducts();
 }
 
@@ -137,25 +355,184 @@ export function renderCategories() {
     }).join("");
 }
 
+function getDeliveryLabel(p) {
+    const days = p.deliveryDays ?? 2;
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    const dateStr = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+    if (p.price >= 499) {
+        return `<span class="font-bold text-emerald-700 dark:text-emerald-400">FREE delivery</span> <span class="font-bold text-slate-900 dark:text-white">${dateStr}</span>`;
+    }
+    return `₹49 delivery <span class="font-bold text-slate-900 dark:text-white">${dateStr}</span>`;
+}
+
+function renderPopularIdeas(list) {
+    const el = document.getElementById("popular-ideas");
+    if (!el) return;
+    const tags = [...new Set(list.flatMap((p) => (p.tags || "").split(",").map((t) => t.trim()).filter(Boolean)))].slice(0, 6);
+    el.innerHTML = tags.map((t) => `
+        <button onclick="handleSearch('${escapeHTML(t)}')" class="px-2.5 py-1 rounded-full border border-[#D5D5E0] dark:border-white/15 bg-[#E4E4EC]/60 dark:bg-[#0C0C14] hover:bg-[#44142C] hover:text-white text-xs font-medium transition cursor-pointer">
+            ${escapeHTML(t)}
+        </button>`).join("");
+}
+
+function renderActiveFilterChips() {
+    const el = document.getElementById("active-filter-chips");
+    if (!el) return;
+    const chips = [];
+    if (state.category !== "All") chips.push({ label: state.category, clear: "setCategory('All')" });
+    if (state.minRating > 0) chips.push({ label: `${state.minRating}★ & Up`, clear: "setMinRating(0)" });
+    if (state.minDiscount > 0) chips.push({ label: `${state.minDiscount}%+ Off`, clear: `setMinDiscount(${state.minDiscount})` });
+    if (state.freeShippingOnly) chips.push({ label: "Free Shipping", clear: "toggleFreeShipping(false)" });
+    if (state.narrowTag) chips.push({ label: state.narrowTag, clear: `toggleNarrowTag('${escapeHTML(state.narrowTag)}')` });
+    state.selectedBrands.forEach((b) => chips.push({ label: b, clear: `toggleBrand('${escapeHTML(b)}', false)` }));
+
+    el.innerHTML = chips.map((c) => `
+        <button onclick="${c.clear}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#44142C] text-white text-[11px] font-semibold cursor-pointer">
+            <span>${escapeHTML(c.label)}</span><span>×</span>
+        </button>`).join("");
+}
+
+function renderSpotlight(list) {
+    const el = document.getElementById("spotlight-banner");
+    if (!el) return;
+    const top = [...list].sort((a, b) => b.rating - a.rating).slice(0, 4);
+    if (top.length === 0) {
+        el.innerHTML = "";
+        return;
+    }
+    const leadBrand = top[0].brand || "ShopEase";
+    const initial = leadBrand.charAt(0).toUpperCase();
+    el.innerHTML = `
+        <div class="bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-2xl p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-signature text-white font-black text-sm flex items-center justify-center border border-[#642444]">${escapeHTML(initial)}</div>
+                    <div>
+                        <div class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(leadBrand)} Top Picks</div>
+                        <button onclick="toggleBrand('${escapeHTML(leadBrand)}', true)" class="text-[11px] font-semibold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">
+                            Featured Collection · Shop ${escapeHTML(leadBrand)} ›
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="scrollSpotlight(-1)" aria-label="Previous" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">‹</button>
+                    <button onclick="scrollSpotlight(1)" aria-label="Next" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
+                </div>
+            </div>
+            <div id="spotlight-track" class="flex gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory">
+                ${top.map((p) => `
+                    <div onclick="openProductModal(${p.id})" class="w-full md:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/10 hover:border-[#642444] cursor-pointer transition">
+                        <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] shrink-0 overflow-hidden">
+                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold text-[#0C0C14] dark:text-white line-clamp-2">${escapeHTML(p.name)}</div>
+                            <div class="text-[11px] text-amber-400 font-bold mt-0.5">★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></div>
+                            <div class="flex items-baseline gap-1.5 mt-1 tabular-nums">
+                                <span class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                                ${p.mrp > p.price ? `<span class="text-[11px] text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
+                            </div>
+                        </div>
+                    </div>`).join("")}
+            </div>
+        </div>`;
+}
+
+function renderNarrowSearchStrip(list) {
+    const el = document.getElementById("narrow-search-strip");
+    if (!el || list.length === 0) {
+        if (el) el.innerHTML = "";
+        return;
+    }
+
+    const pills = [];
+    const seen = new Set();
+    const parseTags = (t) => Array.isArray(t) ? t : String(t || "").split(",").map((s) => s.trim()).filter(Boolean);
+    // Round-robin across distinct products so thumbnails are diverse
+    for (let round = 0; round < 3 && pills.length < 8; round++) {
+        for (const p of list) {
+            const pTags = parseTags(p.tags);
+            const tag = pTags[round];
+            if (tag && !seen.has(tag) && pills.length < 8) {
+                seen.add(tag);
+                pills.push({ label: tag, image: p.image, fallback: p.fallback });
+            }
+        }
+    }
+
+    el.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Narrow your search</h3>
+            <button onclick="scrollNarrowStrip(1)" aria-label="Scroll right" class="w-6 h-6 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-xs hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
+        </div>
+        <div id="narrow-track" class="flex gap-2.5 overflow-x-auto no-scrollbar scroll-smooth pb-1">
+            ${pills.map((pill) => {
+                const active = state.narrowTag === pill.label;
+                return `
+                    <button onclick="toggleNarrowTag('${escapeHTML(pill.label)}')" class="shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
+                        active
+                            ? "bg-[#642444] border-[#642444] text-white"
+                            : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"
+                    }">
+                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#E4E4EC]">
+                        <span class="whitespace-nowrap">${escapeHTML(pill.label)}</span>
+                    </button>`;
+            }).join("")}
+        </div>`;
+}
+
 export function renderProducts() {
     let list = state.products.filter((p) => {
+        const discountPct = p.mrp ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
         const matchCat = state.category === "All" || p.category === state.category;
-        const matchPrice = p.price <= state.maxPrice;
+        const matchPrice = p.price >= state.minPrice && p.price <= state.maxPrice;
+        const matchRating = p.rating >= state.minRating;
+        const matchDiscount = discountPct >= state.minDiscount;
+        const matchBrand = state.selectedBrands.length === 0 || state.selectedBrands.includes(p.brand || "ShopEase");
+        const matchDelivery = !state.maxDeliveryDays || (p.deliveryDays ?? 2) <= state.maxDeliveryDays;
+        const matchFreeShip = !state.freeShippingOnly || p.price >= 499;
+        const matchNarrow = !state.narrowTag || (p.tags || "").toLowerCase().includes(state.narrowTag.toLowerCase()) || p.category.toLowerCase() === state.narrowTag.toLowerCase();
         const matchSearch = !state.searchQuery ||
             p.name.toLowerCase().includes(state.searchQuery) ||
             p.category.toLowerCase().includes(state.searchQuery) ||
-            p.description.toLowerCase().includes(state.searchQuery);
-        return matchCat && matchPrice && matchSearch;
+            p.description.toLowerCase().includes(state.searchQuery) ||
+            (p.brand || "").toLowerCase().includes(state.searchQuery) ||
+            (p.tags || "").toLowerCase().includes(state.searchQuery);
+        return matchCat && matchPrice && matchRating && matchDiscount && matchBrand && matchDelivery && matchFreeShip && matchNarrow && matchSearch;
     });
 
     if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price);
     else if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price);
     else if (state.sort === "rating") list.sort((a, b) => b.rating - a.rating);
+    else if (state.sort === "discount") {
+        list.sort((a, b) => ((b.mrp - b.price) / (b.mrp || 1)) - ((a.mrp - a.price) / (a.mrp || 1)));
+    }
+
+    const hasActiveFilters = state.category !== "All" || state.minPrice > 0 || state.maxPrice < 6000 ||
+        state.minRating > 0 || state.minDiscount > 0 || state.selectedBrands.length > 0 ||
+        state.narrowTag !== null || state.maxDeliveryDays !== null ||
+        state.freeShippingOnly || Boolean(state.searchQuery);
+
+    document.getElementById("clear-filters-wrap")?.classList.toggle("hidden", !hasActiveFilters);
+    document.getElementById("hero-banner")?.classList.toggle("hidden", hasActiveFilters);
 
     const grid = document.getElementById("product-grid");
     const empty = document.getElementById("empty-products");
     const countLabel = document.getElementById("results-count");
-    if (countLabel) countLabel.textContent = `Showing ${list.length} of ${state.products.length} products`;
+    const headingCount = document.getElementById("results-heading-count");
+    if (headingCount) headingCount.textContent = `(${list.length})`;
+    if (countLabel) {
+        const rangeText = list.length ? `Showing 1–${list.length} of ${state.products.length} results` : `Showing 0 of ${state.products.length} results`;
+        countLabel.innerHTML = state.searchQuery
+            ? `${rangeText} for <span class="font-bold px-1.5 py-0.5 rounded bg-[#44142C] text-white">"${escapeHTML(state.searchQuery)}"</span>`
+            : rangeText;
+    }
+
+    renderPopularIdeas(state.products);
+    renderActiveFilterChips();
+    renderSpotlight(list);
+    renderNarrowSearchStrip(list);
     if (!grid || !empty) return;
 
     if (list.length === 0) {
@@ -165,37 +542,84 @@ export function renderProducts() {
     }
 
     empty.classList.add("hidden");
+    const isList = state.viewMode === "list";
+    grid.className = isList ? "space-y-4" : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5";
+
     grid.innerHTML = list.map((p) => {
         const discountPct = Math.round(((p.mrp - p.price) / p.mrp) * 100);
         const isWished = state.wishlist.includes(p.id);
+        const badgeText = p.badge || (discountPct >= 35 ? "Limited time deal" : "");
+
+        if (isList) {
+            return `
+                <article class="bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] transition flex flex-col sm:flex-row">
+                    <div class="relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] p-3 flex items-center justify-center">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 sm:h-48 object-cover rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300">
+                        ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">${escapeHTML(badgeText)}</span>` : ""}
+                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
+                            <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
+                        </button>
+                    </div>
+                    <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
+                            <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
+                            <div class="flex items-center gap-2 text-xs mt-1">
+                                <span class="font-bold text-amber-400">${p.rating} ★★★★☆</span>
+                                <span class="text-slate-500 dark:text-[#A1A1B5]">(${p.reviews})</span>
+                                ${p.boughtLabel ? `<span class="text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
+                            </div>
+                            ${discountPct >= 20 ? `<span class="inline-block mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
+                        </div>
+                        <div class="flex flex-wrap items-end justify-between gap-3 pt-1">
+                            <div>
+                                <div class="flex items-baseline gap-2 tabular-nums">
+                                    <span class="text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                                    ${p.mrp > p.price ? `<span class="text-xs text-slate-500 dark:text-[#A1A1B5] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-xs font-bold text-[#642444] dark:text-[#E4E4EC]">(${discountPct}% off)</span>` : ""}
+                                </div>
+                                <div class="text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${(() => {
+                                    const cartItem = state.cart.find((c) => c.id === p.id);
+                                    if (cartItem) {
+                                        return `<div class="inline-flex items-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
+                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', -1)" class="px-3 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                            <span class="px-2 tabular-nums">${cartItem.qty}</span>
+                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', 1)" class="px-3 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                        </div>`;
+                                    }
+                                    return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
+                                })()}
+                                <button onclick="openProductModal(${p.id})" class="px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
+                            </div>
+                        </div>
+                    </div>
+                </article>`;
+        }
+
         return `
-            <article class="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs hover:shadow-xl hover:-translate-y-1 transition-all duration-200 flex flex-col">
-                <div class="relative overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-52 object-cover cursor-pointer group-hover:scale-105 transition-transform duration-300">
-                    ${discountPct > 0 ? `<span class="absolute top-3 left-3 bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-xs">${discountPct}% OFF</span>` : ""}
-                    ${p.isCustom ? `<span class="absolute bottom-3 left-3 bg-indigo-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">NEW</span>` : ""}
-                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs flex items-center justify-center text-base shadow-sm hover:scale-110 transition cursor-pointer">
-                        ${isWished ? "❤️" : "🤍"}
+            <article class="group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] transition flex flex-col">
+                <div class="relative overflow-hidden bg-[#E4E4EC] p-3">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 object-cover rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300">
+                    ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">${escapeHTML(badgeText)}</span>` : ""}
+                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
+                        <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                     </button>
                 </div>
-                <div class="p-4 flex flex-col flex-grow justify-between gap-3">
+                <div class="p-4 flex flex-col flex-grow justify-between gap-2.5">
                     <div>
-                        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-                            <span class="font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">${escapeHTML(p.category)}</span>
-                            <span class="font-semibold text-amber-500">★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></span>
-                        </div>
-                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-slate-900 dark:text-white text-base leading-snug cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition line-clamp-1">${escapeHTML(p.name)}</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs mt-1 line-clamp-2">${escapeHTML(p.description)}</p>
+                        <div class="text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")}</div>
+                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5">${escapeHTML(p.name)}</h3>
+                        <div class="text-xs text-amber-400 font-bold mt-1">★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></div>
                     </div>
                     <div>
-                        <div class="flex items-baseline gap-2 mb-3">
-                            <span class="text-lg font-extrabold text-slate-900 dark:text-white">${formatINR(p.price)}</span>
+                        <div class="flex items-baseline gap-1.5 mb-1 tabular-nums">
+                            <span class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
                             ${p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
                         </div>
-                        <div class="flex gap-2">
-                            <button onclick="addToCart(${p.id})" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold py-2.5 rounded-xl transition cursor-pointer">Add to Cart</button>
-                            <button onclick="openProductModal(${p.id})" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer">View</button>
-                        </div>
+                        <div class="text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2.5">${getDeliveryLabel(p)}</div>
+                        <button onclick="addToCart(${p.id})" class="w-full btn-wine text-xs font-bold py-2.5 rounded-full cursor-pointer">Add to Cart</button>
                     </div>
                 </div>
             </article>`;
@@ -217,6 +641,10 @@ export function selectVariant(variant) {
 export function openProductModal(id, preselectedVariant = null) {
     const p = getProduct(id);
     if (!p) return;
+    const recent = JSON.parse(localStorage.getItem("shopease_recent") || "[]").filter((rid) => rid !== id);
+    recent.unshift(id);
+    localStorage.setItem("shopease_recent", JSON.stringify(recent.slice(0, 6)));
+    renderRecentlyViewed();
     const variants = p.variants?.length ? p.variants : ["Standard"];
     state.selectedVariant = preselectedVariant || variants[0];
     const discountPct = Math.round(((p.mrp - p.price) / p.mrp) * 100);

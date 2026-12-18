@@ -2,7 +2,7 @@ venv/
 __pycache__/
 *.pyc
 *.pyo
-shopease.db
+*.db
 .env
 .DS_Store
 node_modules/
