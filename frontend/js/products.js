@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { addToCart } from "./cart.js";
 import { getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
 import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
@@ -721,8 +722,8 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
             </div>
 
             <div class="flex gap-2.5 pt-2">
-                <button onclick="addToCart(${p.id}, state.selectedVariant); closeProductModal();" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>
-                <button onclick="toggleWishlist(${p.id}); openProductModal(${p.id}, state.selectedVariant);" class="px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
+                <button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>
+                <button onclick="toggleModalWishlist(${p.id})" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
             </div>
         </div>`;
 
@@ -734,6 +735,17 @@ export function closeProductModal(skipHistory = false) {
     if (!skipHistory && window.location.pathname.startsWith("/product/")) {
         syncUrl(buildSearchUrl());
     }
+}
+
+export function addModalProductToCart(id) {
+    const variant = state.selectedVariant;
+    closeProductModal();
+    addToCart(id, variant);
+}
+
+export function toggleModalWishlist(id) {
+    toggleWishlist(id);
+    openProductModal(id, state.selectedVariant, { skipHistory: true });
 }
 
 export async function handleAddReview(e, productId) {

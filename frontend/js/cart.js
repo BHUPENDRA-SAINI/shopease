@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { renderProducts } from "./products.js";
 import { config, getProduct, getTotals, saveLocalState, state, updateBadges } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
 
@@ -16,6 +17,13 @@ export function prefillCheckoutAddress(force = false) {
     });
 }
 
+function pulseCartBadge() {
+    const badge = document.getElementById("cart-count");
+    if (!badge) return;
+    badge.classList.add("transition-transform", "duration-200", "scale-125");
+    setTimeout(() => badge.classList.remove("scale-125"), 220);
+}
+
 export function addToCart(id, variant = null, silent = false) {
     const p = getProduct(id);
     if (!p) return;
@@ -27,9 +35,14 @@ export function addToCart(id, variant = null, silent = false) {
     else state.cart.push({ key, id, variant: chosenVariant, qty: 1 });
 
     saveLocalState();
-    renderCartDrawer();
-    if (state.currentView === "home") renderProducts();
-    if (state.currentView === "cart") renderCartPage();
+    pulseCartBadge();
+    try {
+        renderCartDrawer();
+        if (state.currentView === "home") renderProducts();
+        if (state.currentView === "cart") renderCartPage();
+    } catch (err) {
+        console.error("Cart UI refresh error:", err);
+    }
     if (!silent) showToast(`Added "${p.name}" (${chosenVariant}) to cart`);
 }
 
@@ -39,17 +52,25 @@ export function updateQty(key, delta) {
     item.qty += delta;
     if (item.qty <= 0) state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
-    renderCartDrawer();
-    if (state.currentView === "home") renderProducts();
-    if (state.currentView === "cart") renderCartPage();
+    try {
+        renderCartDrawer();
+        if (state.currentView === "home") renderProducts();
+        if (state.currentView === "cart") renderCartPage();
+    } catch (err) {
+        console.error("Cart UI refresh error:", err);
+    }
 }
 
 export function removeFromCart(key) {
     state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
-    renderCartDrawer();
-    if (state.currentView === "home") renderProducts();
-    if (state.currentView === "cart") renderCartPage();
+    try {
+        renderCartDrawer();
+        if (state.currentView === "home") renderProducts();
+        if (state.currentView === "cart") renderCartPage();
+    } catch (err) {
+        console.error("Cart UI refresh error:", err);
+    }
     showToast("Removed from cart");
 }
 
