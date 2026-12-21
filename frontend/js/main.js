@@ -36,7 +36,6 @@ import {
     handleSearch,
     hideSearchDropdown,
     loadProducts,
-    loadProducts,
     openAdminModal,
     openEditProductModal,
     openProductModal,
