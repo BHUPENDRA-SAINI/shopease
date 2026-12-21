@@ -10,7 +10,6 @@ export function isAdmin() {
 
 export function updateAuthUI() {
     const desktopBtn = document.getElementById("auth-btn-desktop");
-    const mobileBtn = document.getElementById("auth-btn-mobile");
     const checkoutHint = document.getElementById("checkout-login-hint");
     const deliverTo = document.getElementById("header-deliver-to");
     const locationText = document.getElementById("header-location-text");
@@ -28,7 +27,6 @@ export function updateAuthUI() {
         if (desktopBtn) {
             desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-white flex items-center gap-1.5"><span>Account</span>${admin ? `<span class="px-1.5 py-0.2 rounded bg-[#642444] text-[#D9B06C] text-[9px] font-extrabold tracking-wider">ADMIN</span>` : ""}</div>`;
         }
-        if (mobileBtn) mobileBtn.textContent = firstName;
         if (checkoutHint) checkoutHint.textContent = `Signed in as ${firstName}`;
         if (deliverTo) deliverTo.textContent = `Deliver to ${firstName}`;
         if (locationText) {
@@ -39,7 +37,6 @@ export function updateAuthUI() {
         if (desktopBtn) {
             desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, Guest</div><div class="text-xs font-bold text-white">Account</div>`;
         }
-        if (mobileBtn) mobileBtn.textContent = "Login";
         if (checkoutHint) checkoutHint.textContent = "Login to auto-fill";
         if (deliverTo) deliverTo.textContent = "Deliver to Guest";
         if (locationText) locationText.textContent = "Set location";
@@ -315,7 +312,7 @@ export function renderAuthModal() {
                     <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC]">Password</label>
                     ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Forgot password?</button>` : ""}
                 </div>
-                <input id="auth-password" required type="password" minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="auth-password" required type="password" minlength="${isSignup ? "6" : "4"}" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
             <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm transition cursor-pointer">
                 ${isSignup ? "Create Account" : "Sign In"}

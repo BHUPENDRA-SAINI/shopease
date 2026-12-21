@@ -45,9 +45,7 @@ export function syncThemeIcons() {
     const isDark = document.documentElement.classList.contains("dark");
     const icon = isDark ? "☀️" : "🌙";
     const desktop = document.getElementById("theme-icon-desktop");
-    const mobile = document.getElementById("theme-icon-mobile");
     if (desktop) desktop.textContent = icon;
-    if (mobile) mobile.textContent = icon;
 }
 
 export function toggleTheme() {

@@ -3,13 +3,14 @@ import hashlib
 import hmac
 import json
 import random
+import secrets
 import urllib.error
 import urllib.request
 from datetime import datetime
 from flask import Blueprint, jsonify, request, session
 from auth_utils import get_current_user, require_admin
 from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_razorpay_config
-from db import get_db, serialize_order
+from db import DB_INTEGRITY_ERRORS, get_db, serialize_order
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
@@ -29,7 +30,7 @@ class StockError(ValueError):
 
 
 def _calculate_order_pricing(db, cart_items, coupon_code):
-    """Verify cart items against database prices & stock, and compute authoritative totals."""
+    """Verify cart items against database prices, variants & stock, and compute authoritative totals."""
     verified_items = []
     subtotal = 0
     requested_by_product = {}
@@ -40,10 +41,23 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
             qty = max(1, int(item.get("qty", 1)))
         except (TypeError, ValueError):
             qty = 1
-        variant = (item.get("variant") or "Standard").strip()
+        raw_variant = (item.get("variant") or "").strip()
         p = db.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
         if not p:
             continue
+
+        try:
+            valid_variants = json.loads(p["variants_json"]) if p["variants_json"] else []
+        except (TypeError, ValueError):
+            valid_variants = []
+        if not isinstance(valid_variants, list):
+            valid_variants = []
+        if raw_variant:
+            if valid_variants and raw_variant not in valid_variants and raw_variant != "Standard":
+                raise StockError(f"Invalid variant '{raw_variant}' for {p['name']}")
+            variant = raw_variant
+        else:
+            variant = valid_variants[0] if valid_variants else "Standard"
 
         available = p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15
         total_requested = requested_by_product.get(p["id"], 0) + qty
@@ -67,14 +81,16 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
         )
 
     discount = 0
+    applied_coupon = ""
     if coupon_code in COUPONS:
         c = COUPONS[coupon_code]
         if subtotal >= c["minOrder"]:
             discount = round(subtotal * (c["value"] / 100)) if c["type"] == "percent" else c["value"]
+            applied_coupon = coupon_code
 
     shipping = 0 if (subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD) else DELIVERY_FEE
     total = max(0, subtotal - discount + shipping)
-    return verified_items, subtotal, discount, shipping, total
+    return verified_items, subtotal, discount, shipping, total, applied_coupon
 
 
 def _save_order(
@@ -86,39 +102,59 @@ def _save_order(
     payment_id,
     razorpay_order_id="",
     payment_status="paid",
+    subtotal=0,
+    discount=0,
+    shipping=0,
+    coupon_code="",
 ):
-    """Insert an order row, persist shipping address/guest session, and return serialized dict."""
-    order_id = f"SE-{random.randint(100000, 999999)}"
+    """Insert an order row with atomic conditional stock deduction and return serialized dict."""
     date_str = datetime.now().strftime("%d %b %Y")
     user_id = session.get("user_id")
 
-    db.execute(
-        """
-        INSERT INTO orders
-            (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json, razorpay_order_id, payment_status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?, ?, ?)
-        """,
-        (
-            order_id,
-            user_id,
-            payment_id,
-            date_str,
-            json.dumps(verified_items),
-            total,
-            payment_method,
-            json.dumps(address),
-            razorpay_order_id or "",
-            payment_status or "paid",
-        ),
-    )
+    order_id = None
+    for _ in range(5):
+        candidate = f"SE-{secrets.randbelow(900000) + 100000}"
+        try:
+            db.execute(
+                """
+                INSERT INTO orders
+                    (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json, razorpay_order_id, payment_status, subtotal, discount, shipping, coupon_code)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    candidate,
+                    user_id,
+                    payment_id,
+                    date_str,
+                    json.dumps(verified_items),
+                    total,
+                    payment_method,
+                    json.dumps(address),
+                    razorpay_order_id or "",
+                    payment_status or "paid",
+                    subtotal,
+                    discount,
+                    shipping,
+                    coupon_code or "",
+                ),
+            )
+            order_id = candidate
+            break
+        except DB_INTEGRITY_ERRORS:
+            db.rollback()
+    if not order_id:
+        raise RuntimeError("Could not generate unique order ID")
 
-    # Deduct ordered quantities from product stock (engine-agnostic)
+    # Atomically deduct ordered quantities from product stock in SQL
     for item in verified_items:
-        p = db.execute("SELECT stock FROM products WHERE id = ?", (item["id"],)).fetchone()
-        if p:
-            current_stock = p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15
-            new_stock = max(0, current_stock - int(item["qty"]))
-            db.execute("UPDATE products SET stock = ? WHERE id = ?", (new_stock, item["id"]))
+        qty = int(item["qty"])
+        cur = db.execute(
+            "UPDATE products SET stock = COALESCE(stock, 15) - ? WHERE id = ? AND COALESCE(stock, 15) >= ?",
+            (qty, item["id"], qty),
+        )
+        if cur.rowcount == 0:
+            db.rollback()
+            raise StockError(f"Insufficient stock for {item['name']}")
 
     if user_id:
         db.execute(
@@ -217,15 +253,15 @@ def create_order():
     payment_id = data.get("paymentId")
     coupon_code = (data.get("coupon") or "").strip().upper()
 
-    if get_razorpay_config()["enabled"] and "razorpay" in payment_method.lower():
-        return jsonify({"error": "Use Razorpay verification endpoint"}), 400
+    if get_razorpay_config()["enabled"] and payment_method.upper() != "COD":
+        return jsonify({"error": "Online payments must be verified via Razorpay"}), 400
 
     if not cart_items:
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
     try:
-        verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+        verified_items, subtotal, discount, shipping, total, applied_coupon = _calculate_order_pricing(
             db, cart_items, coupon_code
         )
     except StockError as exc:
@@ -233,17 +269,24 @@ def create_order():
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
-    initial_status = "cod_pending" if payment_method.upper() == "COD" else "paid"
-    order = _save_order(
-        db,
-        verified_items,
-        total,
-        address,
-        payment_method,
-        payment_id,
-        razorpay_order_id="",
-        payment_status=initial_status,
-    )
+    initial_status = "cod_pending" if payment_method.upper() == "COD" else "simulated"
+    try:
+        order = _save_order(
+            db,
+            verified_items,
+            total,
+            address,
+            payment_method,
+            payment_id,
+            razorpay_order_id="",
+            payment_status=initial_status,
+            subtotal=subtotal,
+            discount=discount,
+            shipping=shipping,
+            coupon_code=applied_coupon,
+        )
+    except StockError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify(order), 201
 
 
@@ -258,7 +301,7 @@ def create_razorpay_order():
 
     db = get_db()
     try:
-        verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+        verified_items, _subtotal, _discount, _shipping, total, _applied_coupon = _calculate_order_pricing(
             db, cart_items, coupon_code
         )
     except StockError as exc:
@@ -328,7 +371,7 @@ def verify_razorpay_order():
 
     db = get_db()
     try:
-        verified_items, _subtotal, _discount, _shipping, total = _calculate_order_pricing(
+        verified_items, subtotal, discount, shipping, total, applied_coupon = _calculate_order_pricing(
             db, cart_items, coupon_code
         )
     except StockError as exc:
@@ -364,16 +407,23 @@ def verify_razorpay_order():
             ).fetchone()
             return jsonify(serialize_order(updated)), 200
 
-        order = _save_order(
-            db,
-            verified_items,
-            total,
-            address,
-            "Razorpay (Verified)",
-            razorpay_payment_id,
-            razorpay_order_id=server_order_id,
-            payment_status="paid",
-        )
+        try:
+            order = _save_order(
+                db,
+                verified_items,
+                total,
+                address,
+                "Razorpay (Verified)",
+                razorpay_payment_id,
+                razorpay_order_id=server_order_id,
+                payment_status="paid",
+                subtotal=subtotal,
+                discount=discount,
+                shipping=shipping,
+                coupon_code=applied_coupon,
+            )
+        except StockError as exc:
+            return jsonify({"error": str(exc)}), 400
         return jsonify(order), 201
 
     payment_id = razorpay_payment_id or f"pay_sim_{random.randint(100000, 999999)}"
@@ -394,16 +444,23 @@ def verify_razorpay_order():
             ).fetchone()
             return jsonify(serialize_order(updated)), 200
 
-    order = _save_order(
-        db,
-        verified_items,
-        total,
-        address,
-        "Razorpay (Simulated)",
-        payment_id,
-        razorpay_order_id=sim_order_id,
-        payment_status="simulated",
-    )
+    try:
+        order = _save_order(
+            db,
+            verified_items,
+            total,
+            address,
+            "Razorpay (Simulated)",
+            payment_id,
+            razorpay_order_id=sim_order_id,
+            payment_status="simulated",
+            subtotal=subtotal,
+            discount=discount,
+            shipping=shipping,
+            coupon_code=applied_coupon,
+        )
+    except StockError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify(order), 201
 
 
@@ -439,15 +496,21 @@ def cancel_order(order_id):
     if order["stage_index"] >= 2:
         return jsonify({"error": "Shipped or delivered orders cannot be cancelled"}), 400
 
-    db.execute("UPDATE orders SET status = 'Cancelled' WHERE order_id = ?", (order_id,))
+    # Atomically transition status so concurrent cancels cannot double-restore stock
+    cur = db.execute(
+        "UPDATE orders SET status = 'Cancelled' WHERE order_id = ? AND status != 'Cancelled' AND stage_index < 2",
+        (order_id,),
+    )
+    if cur.rowcount == 0:
+        db.rollback()
+        return jsonify({"error": "Order cannot be cancelled"}), 400
 
-    # Restore ordered item quantities back to product stock
+    # Atomically restore ordered item quantities back to product stock
     for item in json.loads(order["items_json"]):
-        p = db.execute("SELECT stock FROM products WHERE id = ?", (item["id"],)).fetchone()
-        if p:
-            current_stock = p["stock"] if "stock" in p.keys() and p["stock"] is not None else 0
-            new_stock = current_stock + int(item.get("qty", 1))
-            db.execute("UPDATE products SET stock = ? WHERE id = ?", (new_stock, item["id"]))
+        db.execute(
+            "UPDATE products SET stock = COALESCE(stock, 0) + ? WHERE id = ?",
+            (int(item.get("qty", 1)), item["id"]),
+        )
 
     db.commit()
     updated = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()

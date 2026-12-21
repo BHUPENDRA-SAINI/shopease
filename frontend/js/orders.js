@@ -34,9 +34,16 @@ export function downloadOrderInvoice(orderId) {
     const o = state.orders.find((ord) => ord.orderId === orderId);
     if (!o) return showToast("Order not found");
 
-    const subtotal = o.items.reduce((s, item) => s + item.price * item.qty, 0);
-    const shipping = subtotal >= (config.freeShippingThreshold || 499) ? 0 : (config.deliveryFee || 49);
-    const discount = Math.max(0, subtotal + shipping - o.total);
+    const computedSubtotal = o.items.reduce((s, item) => s + item.price * item.qty, 0);
+    const hasSnapshot = Number(o.subtotal) > 0;
+    const subtotal = hasSnapshot ? Number(o.subtotal) : computedSubtotal;
+    const shipping = hasSnapshot
+        ? Number(o.shipping ?? 0)
+        : (subtotal >= (config.freeShippingThreshold || 499) ? 0 : (config.deliveryFee || 49));
+    const discount = hasSnapshot
+        ? Number(o.discount ?? 0)
+        : Math.max(0, subtotal + shipping - o.total);
+    const couponLabel = o.couponCode ? ` (${escapeHTML(o.couponCode)})` : "";
     const rows = o.items.map((item) => `
         <tr>
             <td style="padding:10px;border-bottom:1px solid #e4e4ec;"><strong>${escapeHTML(item.name)}</strong><br><span style="color:#666;font-size:12px;">${escapeHTML(item.variant || "Standard")}</span></td>
@@ -81,7 +88,7 @@ export function downloadOrderInvoice(orderId) {
   </table>
   <div class="totals">
     <div><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
-    ${discount > 0 ? `<div><span>Coupon Discount</span><span>−${formatINR(discount)}</span></div>` : ""}
+    ${discount > 0 ? `<div><span>Coupon Discount${couponLabel}</span><span>−${formatINR(discount)}</span></div>` : ""}
     <div><span>Delivery Fee</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
     <div class="grand"><span>Grand Total</span><span>${formatINR(o.total)}</span></div>
   </div>

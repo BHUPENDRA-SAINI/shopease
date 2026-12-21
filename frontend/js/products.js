@@ -7,6 +7,30 @@ import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 let stageChartInstance = null;
 let topProductsChartInstance = null;
 
+function syncPriceRangeBounds() {
+    const maxCatalog = state.products.length
+        ? Math.max(6000, ...state.products.map((p) => Number(p.price) || 0))
+        : 25000;
+    const roundedMax = Math.ceil(maxCatalog / 1000) * 1000;
+    const prevMax = state.catalogMaxPrice;
+    state.catalogMaxPrice = roundedMax;
+    if (state.maxPrice >= prevMax || state.maxPrice < 0) {
+        state.maxPrice = roundedMax;
+    }
+    const rangeEl = document.getElementById("price-range");
+    const labelEl = document.getElementById("price-range-label");
+    if (rangeEl) {
+        rangeEl.max = String(roundedMax);
+        rangeEl.value = String(Math.min(roundedMax, state.maxPrice));
+    }
+    if (labelEl) labelEl.textContent = formatINR(state.maxPrice);
+}
+
+function renderStars(rating) {
+    const filled = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+    return "★".repeat(filled) + "☆".repeat(5 - filled);
+}
+
 export async function loadProducts() {
     renderSkeletons(false);
     const wakeTimer = setTimeout(() => {
@@ -16,6 +40,7 @@ export async function loadProducts() {
     try {
         state.products = await api("/api/products");
         clearTimeout(wakeTimer);
+        syncPriceRangeBounds();
         renderCategories();
         renderBrandFilters();
         renderHeroFeatured();
@@ -470,9 +495,7 @@ export async function handleAddProduct(e) {
 export function handleSearch(val) {
     state.searchQuery = val.trim().toLowerCase();
     const desktopInput = document.getElementById("search-input");
-    const mobileInput = document.getElementById("mobile-search-input");
     if (desktopInput && desktopInput.value !== val) desktopInput.value = val;
-    if (mobileInput && mobileInput.value !== val) mobileInput.value = val;
 
     document.getElementById("clear-search-btn")?.classList.toggle("hidden", !val);
     renderSearchDropdown();
@@ -502,15 +525,15 @@ export function renderSearchDropdown() {
         dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 text-center">No matching products for "${escapeHTML(q)}"</div>`;
     } else {
         dropdown.innerHTML = matches.map((p) => `
-            <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition cursor-pointer border-b border-slate-100 dark:border-slate-800">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover shrink-0">
+            <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-[#E4E4EC]/50 dark:hover:bg-[#1E1E2E] text-left transition cursor-pointer border-b border-[#D6D6E2] dark:border-white/10">
+                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#E4E4EC]">
                 <div class="flex-1 min-w-0">
-                    <div class="text-sm font-semibold text-slate-900 dark:text-white truncate">${escapeHTML(p.name)}</div>
-                    <div class="text-xs text-slate-500">${escapeHTML(p.category)}</div>
+                    <div class="text-sm font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}</div>
                 </div>
-                <div class="text-sm font-bold text-indigo-600 dark:text-indigo-400">${formatINR(p.price)}</div>
+                <div class="text-sm font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
             </button>`).join("") + `
-            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-center transition cursor-pointer">
+            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#D9B06C] hover:bg-[#44142C]/10 dark:hover:bg-[#44142C]/40 text-center transition cursor-pointer">
                 View all results →
             </button>`;
     }
@@ -561,8 +584,8 @@ export function setViewMode(mode) {
     const gridBtn = document.getElementById("view-btn-grid");
     if (listBtn && gridBtn) {
         const isList = mode === "list";
-        listBtn.className = `px-2.5 py-1 cursor-pointer ${isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`;
-        gridBtn.className = `px-2.5 py-1 cursor-pointer ${!isList ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"}`;
+        listBtn.className = `px-2.5 py-1 cursor-pointer ${isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
+        gridBtn.className = `px-2.5 py-1 cursor-pointer ${!isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
     }
     renderProducts();
 }
@@ -572,13 +595,9 @@ export function toggleMobileFilters() {
 }
 
 export function toggleDeliveryFilter(days, checked) {
-    if (checked) {
-        state.maxDeliveryDays = state.maxDeliveryDays ? Math.min(state.maxDeliveryDays, days) : days;
-    } else {
-        const tom = document.getElementById("filter-tomorrow")?.checked;
-        const two = document.getElementById("filter-twodays")?.checked;
-        state.maxDeliveryDays = tom ? 1 : (two ? 2 : null);
-    }
+    state.maxDeliveryDays = checked
+        ? (state.maxDeliveryDays ? Math.min(state.maxDeliveryDays, days) : days)
+        : null;
     renderProducts();
 }
 
@@ -609,13 +628,14 @@ export function toggleShowAllBrands() {
 }
 
 export function applyMinMaxInputs() {
+    const cap = state.catalogMaxPrice || 25000;
     const minVal = Number(document.getElementById("min-price-input")?.value || 0);
-    const maxVal = Number(document.getElementById("max-price-input")?.value || 6000);
+    const maxVal = Number(document.getElementById("max-price-input")?.value || cap);
     state.minPrice = Math.max(0, minVal);
-    state.maxPrice = Math.max(state.minPrice, maxVal || 6000);
+    state.maxPrice = Math.max(state.minPrice, maxVal || cap);
     const rangeEl = document.getElementById("price-range");
     const labelEl = document.getElementById("price-range-label");
-    if (rangeEl) rangeEl.value = Math.min(6000, state.maxPrice);
+    if (rangeEl) rangeEl.value = Math.min(cap, state.maxPrice);
     if (labelEl) labelEl.textContent = formatINR(state.maxPrice);
     renderProducts();
 }
@@ -651,7 +671,7 @@ export function renderBrandFilters() {
     const visible = state.showAllBrands ? brands : brands.slice(0, 6);
     container.innerHTML = visible.map((b) => `
         <label class="flex items-center gap-2 text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
-            <input type="checkbox" ${state.selectedBrands.includes(b) ? "checked" : ""} onchange="toggleBrand('${escapeHTML(b)}', this.checked)" class="accent-[#642444] rounded">
+            <input type="checkbox" data-brand="${escapeHTML(b)}" ${state.selectedBrands.includes(b) ? "checked" : ""} class="brand-filter-checkbox accent-[#642444] rounded">
             <span>${escapeHTML(b)}</span>
         </label>
     `).join("") + (brands.length > 6 ? `
@@ -661,9 +681,10 @@ export function renderBrandFilters() {
 }
 
 export function resetFilters() {
+    const cap = state.catalogMaxPrice || 25000;
     state.category = "All";
     state.minPrice = 0;
-    state.maxPrice = 6000;
+    state.maxPrice = cap;
     state.minRating = 0;
     state.minDiscount = 0;
     state.selectedBrands = [];
@@ -679,8 +700,11 @@ export function resetFilters() {
     const minIn = document.getElementById("min-price-input");
     const maxIn = document.getElementById("max-price-input");
     if (sel) sel.value = "All";
-    if (rangeEl) rangeEl.value = 6000;
-    if (labelEl) labelEl.textContent = "₹6,000";
+    if (rangeEl) {
+        rangeEl.max = String(cap);
+        rangeEl.value = String(cap);
+    }
+    if (labelEl) labelEl.textContent = formatINR(cap);
     if (sortEl) sortEl.value = "featured";
     if (free) free.checked = false;
     if (minIn) minIn.value = "";
@@ -698,10 +722,10 @@ export function renderCategories() {
     if (!container) return;
     container.innerHTML = categories.map((cat) => {
         const active = state.category === cat;
-        return `<button onclick="setCategory('${escapeHTML(cat)}')" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
+        return `<button data-category="${escapeHTML(cat)}" class="category-pill-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
             active
-                ? "bg-indigo-600 text-white shadow-xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                ? "bg-[#642444] text-white shadow-xs"
+                : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-[#E4E4EC] hover:bg-[#44142C]/20"
         }">${escapeHTML(cat)}</button>`;
     }).join("");
 }
@@ -722,7 +746,7 @@ function renderPopularIdeas(list) {
     if (!el) return;
     const tags = [...new Set(list.flatMap((p) => (p.tags || "").split(",").map((t) => t.trim()).filter(Boolean)))].slice(0, 6);
     el.innerHTML = tags.map((t) => `
-        <button onclick="handleSearch('${escapeHTML(t)}')" class="px-2.5 py-1 rounded-full border border-[#D5D5E0] dark:border-white/15 bg-[#E4E4EC]/60 dark:bg-[#0C0C14] hover:bg-[#44142C] hover:text-white text-xs font-medium transition cursor-pointer">
+        <button data-search-tag="${escapeHTML(t)}" class="popular-idea-btn px-2.5 py-1 rounded-full border border-[#D5D5E0] dark:border-white/15 bg-[#E4E4EC]/60 dark:bg-[#0C0C14] hover:bg-[#44142C] hover:text-white text-xs font-medium transition cursor-pointer">
             ${escapeHTML(t)}
         </button>`).join("");
 }
@@ -731,15 +755,15 @@ function renderActiveFilterChips() {
     const el = document.getElementById("active-filter-chips");
     if (!el) return;
     const chips = [];
-    if (state.category !== "All") chips.push({ label: state.category, clear: "setCategory('All')" });
-    if (state.minRating > 0) chips.push({ label: `${state.minRating}★ & Up`, clear: "setMinRating(0)" });
-    if (state.minDiscount > 0) chips.push({ label: `${state.minDiscount}%+ Off`, clear: `setMinDiscount(${state.minDiscount})` });
-    if (state.freeShippingOnly) chips.push({ label: "Free Shipping", clear: "toggleFreeShipping(false)" });
-    if (state.narrowTag) chips.push({ label: state.narrowTag, clear: `toggleNarrowTag('${escapeHTML(state.narrowTag)}')` });
-    state.selectedBrands.forEach((b) => chips.push({ label: b, clear: `toggleBrand('${escapeHTML(b)}', false)` }));
+    if (state.category !== "All") chips.push({ label: state.category, action: "clear-category" });
+    if (state.minRating > 0) chips.push({ label: `${state.minRating}★ & Up`, action: "clear-rating" });
+    if (state.minDiscount > 0) chips.push({ label: `${state.minDiscount}%+ Off`, action: "clear-discount", val: String(state.minDiscount) });
+    if (state.freeShippingOnly) chips.push({ label: "Free Shipping", action: "clear-freeship" });
+    if (state.narrowTag) chips.push({ label: state.narrowTag, action: "clear-narrow", val: state.narrowTag });
+    state.selectedBrands.forEach((b) => chips.push({ label: b, action: "clear-brand", val: b }));
 
     el.innerHTML = chips.map((c) => `
-        <button onclick="${c.clear}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#44142C] text-white text-[11px] font-semibold cursor-pointer">
+        <button data-chip-action="${c.action}" data-chip-val="${escapeHTML(c.val || "")}" class="filter-chip-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#44142C] text-white text-[11px] font-semibold cursor-pointer">
             <span>${escapeHTML(c.label)}</span><span>×</span>
         </button>`).join("");
 }
@@ -761,7 +785,7 @@ function renderSpotlight(list) {
                     <div class="w-8 h-8 rounded-lg bg-signature text-white font-black text-sm flex items-center justify-center border border-[#642444]">${escapeHTML(initial)}</div>
                     <div>
                         <div class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(leadBrand)} Top Picks</div>
-                        <button onclick="toggleBrand('${escapeHTML(leadBrand)}', true)" class="text-[11px] font-semibold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">
+                        <button data-spotlight-brand="${escapeHTML(leadBrand)}" class="spotlight-brand-btn text-[11px] font-semibold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">
                             Featured Collection · Shop ${escapeHTML(leadBrand)} ›
                         </button>
                     </div>
@@ -821,7 +845,7 @@ function renderNarrowSearchStrip(list) {
             ${pills.map((pill) => {
                 const active = state.narrowTag === pill.label;
                 return `
-                    <button onclick="toggleNarrowTag('${escapeHTML(pill.label)}')" class="shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
+                    <button data-narrow-tag="${escapeHTML(pill.label)}" class="narrow-tag-btn shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
                         active
                             ? "bg-[#642444] border-[#642444] text-white"
                             : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"
@@ -860,7 +884,7 @@ export function renderProducts() {
         list.sort((a, b) => ((b.mrp - b.price) / (b.mrp || 1)) - ((a.mrp - a.price) / (a.mrp || 1)));
     }
 
-    const hasActiveFilters = state.category !== "All" || state.minPrice > 0 || state.maxPrice < 6000 ||
+    const hasActiveFilters = state.category !== "All" || state.minPrice > 0 || state.maxPrice < (state.catalogMaxPrice || 25000) ||
         state.minRating > 0 || state.minDiscount > 0 || state.selectedBrands.length > 0 ||
         state.narrowTag !== null || state.maxDeliveryDays !== null ||
         state.freeShippingOnly || Boolean(state.searchQuery);
@@ -916,7 +940,7 @@ export function renderProducts() {
                             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
                             <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
                             <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
-                                <span class="font-bold text-amber-400">${p.rating} ★★★★☆</span>
+                                <span class="font-bold text-amber-400">${p.rating} ${renderStars(p.rating)}</span>
                                 <span class="text-slate-500 dark:text-[#A1A1B5]">(${p.reviews})</span>
                                 ${p.boughtLabel ? `<span class="text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
                                 ${getStockBadge(p.stock)}
@@ -939,9 +963,9 @@ export function renderProducts() {
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
                                         return `<div class="inline-flex items-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
-                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', -1)" class="px-3 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                            <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
-                                            <button onclick="updateQty('${escapeHTML(cartItem.key)}', 1)" class="px-3 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                            <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
                                         </div>`;
                                     }
                                     return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
@@ -990,11 +1014,13 @@ export function selectVariant(variant) {
     state.selectedVariant = variant;
     document.querySelectorAll(".variant-pill").forEach((btn) => {
         const active = btn.dataset.variant === variant;
-        btn.classList.toggle("border-indigo-600", active);
-        btn.classList.toggle("bg-indigo-50", active);
-        btn.classList.toggle("dark:bg-indigo-950/60", active);
-        btn.classList.toggle("text-indigo-700", active);
-        btn.classList.toggle("dark:text-indigo-300", active);
+        btn.classList.toggle("border-[#642444]", active);
+        btn.classList.toggle("bg-[#44142C]/15", active);
+        btn.classList.toggle("dark:bg-[#44142C]/60", active);
+        btn.classList.toggle("text-[#642444]", active);
+        btn.classList.toggle("dark:text-[#D9B06C]", active);
+        btn.classList.toggle("border-[#D6D6E2]", !active);
+        btn.classList.toggle("dark:border-white/15", !active);
     });
 }
 
@@ -1018,57 +1044,59 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
     if (!modalBody) return;
 
     modalBody.innerHTML = `
-        <div class="relative bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+        <div class="relative bg-[#E4E4EC] dark:bg-[#1E1E2E] flex items-center justify-center">
             <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" class="w-full h-72 md:h-full max-h-[520px] object-cover">
-            ${discountPct > 0 ? `<span class="absolute top-4 left-4 bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-full">${discountPct}% OFF</span>` : ""}
+            ${discountPct > 0 ? `<span class="absolute top-4 left-4 bg-[#642444] text-white text-xs font-bold px-3 py-1 rounded-full shadow">${discountPct}% OFF</span>` : ""}
         </div>
         <div class="p-6 sm:p-7 flex flex-col justify-between gap-4">
             <div>
                 <div class="flex items-center justify-between pr-8">
-                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">${escapeHTML(p.category)}</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
                     <span class="text-xs font-semibold text-amber-500">★ ${p.rating} (${p.reviews + reviews.length} reviews)</span>
                 </div>
-                <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">${escapeHTML(p.name)}</h2>
-                <div class="flex items-baseline gap-2.5 mt-2">
-                    <span class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">${formatINR(p.price)}</span>
+                <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
+                <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
+                    <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D9B06C]">${formatINR(p.price)}</span>
                     ${p.mrp > p.price ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
                 </div>
-                <p class="text-slate-600 dark:text-slate-300 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
+                <p class="text-slate-600 dark:text-[#E4E4EC]/85 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
 
                 <div class="mt-4">
-                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Select Option / Size</div>
+                    <div class="text-xs font-bold text-slate-500 dark:text-[#9E9EB3] uppercase mb-2">Select Option / Size</div>
                     <div class="flex flex-wrap gap-2">
                         ${variants.map((v) => `
-                            <button type="button" data-variant="${escapeHTML(v)}" onclick="selectVariant('${escapeHTML(v)}')" class="variant-pill px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold transition cursor-pointer ${v === state.selectedVariant ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300" : "text-slate-700 dark:text-slate-300"}">
+                            <button type="button" data-variant="${escapeHTML(v)}" class="variant-pill px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${v === state.selectedVariant ? "border-[#642444] bg-[#44142C]/15 dark:bg-[#44142C]/60 text-[#642444] dark:text-[#D9B06C]" : "border-[#D6D6E2] dark:border-white/15 text-slate-700 dark:text-[#E4E4EC]"}">
                                 ${escapeHTML(v)}
                             </button>`).join("")}
                     </div>
                 </div>
 
-                <ul class="mt-4 grid grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                    ${p.specs.map((s) => `<li class="flex items-center gap-1.5"><span class="text-emerald-500">✔</span> ${escapeHTML(s)}</li>`).join("")}
+                <ul class="mt-4 grid grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-[#E4E4EC]/85">
+                    ${p.specs.map((s) => `<li class="flex items-center gap-1.5"><span class="text-[#2ECC8B]">✔</span> ${escapeHTML(s)}</li>`).join("")}
                 </ul>
 
-                <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Customer Reviews</h4>
+                <div class="mt-5 pt-4 border-t border-[#D6D6E2] dark:border-white/10">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mb-2">Customer Reviews</h4>
                     <div id="modal-reviews-list" class="space-y-2 max-h-28 overflow-y-auto custom-scroll mb-3">
                         ${reviews.length ? reviews.map((r) => `
-                            <div class="bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl text-xs">
-                                <div class="flex justify-between font-bold text-slate-800 dark:text-slate-200">
+                            <div class="bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-2.5 rounded-xl text-xs">
+                                <div class="flex justify-between font-bold text-[#0C0C14] dark:text-white">
                                     <span>${escapeHTML(r.author)}</span>
                                     <span class="text-amber-500">${"★".repeat(r.rating)}</span>
                                 </div>
-                                <p class="text-slate-600 dark:text-slate-400 mt-0.5">${escapeHTML(r.text)}</p>
-                            </div>`).join("") : `<p class="text-xs text-slate-400">No reviews yet. Be the first to review!</p>`}
+                                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">${escapeHTML(r.text)}</p>
+                            </div>`).join("") : `<p class="text-xs text-[#9E9EB3]">No reviews yet. Be the first to review!</p>`}
                     </div>
                     <form onsubmit="handleAddReview(event, ${p.id})" class="flex gap-2">
-                        <select id="rev-rating" class="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold outline-none">
+                        <select id="rev-rating" class="px-2 py-1.5 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-xs font-bold outline-none">
                             <option value="5">5★</option>
                             <option value="4">4★</option>
                             <option value="3">3★</option>
+                            <option value="2">2★</option>
+                            <option value="1">1★</option>
                         </select>
-                        <input id="rev-text" required placeholder="Write a quick review..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs outline-none">
-                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Post</button>
+                        <input id="rev-text" required placeholder="Write a quick review..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-xs outline-none focus:border-[#642444]">
+                        <button type="submit" class="px-3.5 py-1.5 rounded-lg btn-wine text-xs font-semibold cursor-pointer">Post</button>
                     </form>
                 </div>
             </div>
@@ -1147,10 +1175,10 @@ export function renderWishlist() {
     if (!el) return;
     if (state.wishlist.length === 0) {
         el.innerHTML = `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-12 text-center">
                 <div class="text-5xl mb-3">🤍</div>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Your wishlist is empty</h2>
-                <button onclick="navigate('home')" class="mt-4 bg-indigo-600 text-white font-semibold px-6 py-2.5 rounded-xl cursor-pointer">Browse Products</button>
+                <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white">Your wishlist is empty</h2>
+                <button onclick="navigate('home')" class="mt-4 btn-wine font-semibold px-6 py-2.5 rounded-full cursor-pointer">Browse Products</button>
             </div>`;
         return;
     }
@@ -1160,16 +1188,16 @@ export function renderWishlist() {
             const p = getProduct(id);
             if (!p) return "";
             return `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-48 object-cover cursor-pointer" onclick="openProductModal(${p.id})">
+                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 overflow-hidden flex flex-col">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-48 object-cover cursor-pointer bg-[#E4E4EC]" onclick="openProductModal(${p.id})">
                     <div class="p-4 flex flex-col flex-grow justify-between gap-3">
                         <div>
-                            <h3 class="font-bold text-slate-900 dark:text-white">${escapeHTML(p.name)}</h3>
-                            <div class="font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">${formatINR(p.price)}</div>
+                            <h3 class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(p.name)}</h3>
+                            <div class="font-extrabold text-[#642444] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(p.price)}</div>
                         </div>
                         <div class="flex gap-2">
-                            <button onclick="addToCart(${p.id}); toggleWishlist(${p.id});" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 rounded-lg cursor-pointer">Move to Cart</button>
-                            <button onclick="toggleWishlist(${p.id})" class="px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-rose-600 cursor-pointer">Remove</button>
+                            <button onclick="addToCart(${p.id}); toggleWishlist(${p.id});" class="flex-1 btn-wine text-xs font-semibold py-2 rounded-full cursor-pointer">Move to Cart</button>
+                            <button onclick="toggleWishlist(${p.id})" class="px-3 py-2 border border-[#E05263]/40 rounded-full text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Remove</button>
                         </div>
                     </div>
                 </div>`;

@@ -61,19 +61,23 @@ def auth_signup():
     password = data.get("password") or ""
     phone = (data.get("phone") or "").strip()
 
-    if not name or not email or len(password) < 4:
-        return jsonify({"error": "Name, valid email, and password (4+ chars) are required"}), 400
+    if not name or not email or len(password) < 6:
+        return jsonify({"error": "Name, valid email, and password (6+ chars) are required"}), 400
 
     db = get_db()
     if db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone():
         return jsonify({"error": "An account with this email already exists"}), 409
 
-    cur = db.execute(
-        "INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'customer') RETURNING id",
-        (name, email, generate_password_hash(password), phone),
-    )
-    user_id = cur.fetchone()["id"]
-    db.commit()
+    try:
+        cur = db.execute(
+            "INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, 'customer') RETURNING id",
+            (name, email, generate_password_hash(password), phone),
+        )
+        user_id = cur.fetchone()["id"]
+        db.commit()
+    except DB_INTEGRITY_ERRORS:
+        db.rollback()
+        return jsonify({"error": "An account with this email already exists"}), 409
 
     session["user_id"] = user_id
     user = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -232,6 +236,6 @@ def reset_password():
         "UPDATE users SET password_hash = ? WHERE id = ?",
         (generate_password_hash(new_password), row["user_id"]),
     )
-    db.execute("UPDATE password_reset_tokens SET used = 1 WHERE id = ?", (row["id"],))
+    db.execute("UPDATE password_reset_tokens SET used = 1 WHERE user_id = ? AND used = 0", (row["user_id"],))
     db.commit()
     return jsonify({"ok": True, "message": "Password updated successfully. You can now sign in."}), 200

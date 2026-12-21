@@ -537,7 +537,7 @@ SEED_PRODUCTS = [
         "rating": 4.7,
         "reviews_count": 389,
         "variants": ["Space Grey", "Silver"],
-        "image": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=600&q=80",
+        "image": "https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?w=600&q=80",
         "fallback": "https://placehold.co/600x450/e4e4ec/44142c?text=Laptop+Stand",
         "description": "CNC-machined anodized aluminum laptop riser with silicone pads and open-back airflow cooling.",
         "specs": ['Fits 11"-17" Laptops', "Anodized Aluminum", "Silicone Grip", "Foldable Design"],
@@ -652,6 +652,10 @@ def init_db(db_path=None, database_url=None):
                 address_json TEXT NOT NULL,
                 razorpay_order_id TEXT DEFAULT '',
                 payment_status TEXT DEFAULT 'paid',
+                subtotal INTEGER DEFAULT 0,
+                discount INTEGER DEFAULT 0,
+                shipping INTEGER DEFAULT 0,
+                coupon_code TEXT DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -678,6 +682,10 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 15",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT DEFAULT ''",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid'",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal INTEGER DEFAULT 0",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount INTEGER DEFAULT 0",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping INTEGER DEFAULT 0",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT DEFAULT ''",
         ):
             db.execute(col_ddl)
     else:
@@ -741,6 +749,10 @@ def init_db(db_path=None, database_url=None):
                 address_json TEXT NOT NULL,
                 razorpay_order_id TEXT DEFAULT '',
                 payment_status TEXT DEFAULT 'paid',
+                subtotal INTEGER DEFAULT 0,
+                discount INTEGER DEFAULT 0,
+                shipping INTEGER DEFAULT 0,
+                coupon_code TEXT DEFAULT '',
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
             );
@@ -778,6 +790,10 @@ def init_db(db_path=None, database_url=None):
         order_migrations = {
             "razorpay_order_id": "TEXT DEFAULT ''",
             "payment_status": "TEXT DEFAULT 'paid'",
+            "subtotal": "INTEGER DEFAULT 0",
+            "discount": "INTEGER DEFAULT 0",
+            "shipping": "INTEGER DEFAULT 0",
+            "coupon_code": "TEXT DEFAULT ''",
         }
         for col, col_def in order_migrations.items():
             if col not in order_cols:
@@ -951,4 +967,8 @@ def serialize_order(row):
         "address": json.loads(row["address_json"]),
         "razorpayOrderId": row["razorpay_order_id"] if "razorpay_order_id" in keys and row["razorpay_order_id"] else "",
         "paymentStatus": row["payment_status"] if "payment_status" in keys and row["payment_status"] else "paid",
+        "subtotal": row["subtotal"] if "subtotal" in keys and row["subtotal"] else 0,
+        "discount": row["discount"] if "discount" in keys and row["discount"] else 0,
+        "shipping": row["shipping"] if "shipping" in keys and row["shipping"] is not None else 0,
+        "couponCode": row["coupon_code"] if "coupon_code" in keys and row["coupon_code"] else "",
     }

@@ -27,6 +27,18 @@ function pulseCartBadge() {
 export function addToCart(id, variant = null, silent = false) {
     const p = getProduct(id);
     if (!p) return;
+    const stock = p.stock ?? 15;
+    if (stock <= 0) {
+        showToast(`"${p.name}" is out of stock`);
+        return;
+    }
+    const totalInCart = state.cart
+        .filter((c) => c.id === id)
+        .reduce((sum, c) => sum + c.qty, 0);
+    if (totalInCart >= stock) {
+        showToast(`Only ${stock} left in stock for "${p.name}"`);
+        return;
+    }
     const chosenVariant = variant || p.variants?.[0] || "Standard";
     const key = `${id}__${chosenVariant}`;
     const existing = state.cart.find((c) => c.key === key);
@@ -49,6 +61,17 @@ export function addToCart(id, variant = null, silent = false) {
 export function updateQty(key, delta) {
     const item = state.cart.find((c) => c.key === key);
     if (!item) return;
+    if (delta > 0) {
+        const p = getProduct(item.id);
+        const stock = p?.stock ?? 15;
+        const totalInCart = state.cart
+            .filter((c) => c.id === item.id)
+            .reduce((sum, c) => sum + c.qty, 0);
+        if (totalInCart + delta > stock) {
+            showToast(`Only ${stock} left in stock for "${p?.name || "this item"}"`);
+            return;
+        }
+    }
     item.qty += delta;
     if (item.qty <= 0) state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
@@ -126,11 +149,11 @@ export function renderCartDrawer() {
                     <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">${escapeHTML(item.variant)} • ${formatINR(p.price)}</div>
                     <div class="flex items-center justify-between mt-2">
                         <div class="inline-flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-lg bg-white dark:bg-[#151522]">
-                            <button onclick="updateQty('${escapeHTML(item.key)}', -1)" class="px-2 py-0.5 text-xs font-bold cursor-pointer">−</button>
+                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-2 py-0.5 text-xs font-bold cursor-pointer">−</button>
                             <span class="px-2 text-xs font-bold tabular-nums">${item.qty}</span>
-                            <button onclick="updateQty('${escapeHTML(item.key)}', 1)" class="px-2 py-0.5 text-xs font-bold cursor-pointer">+</button>
+                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-2 py-0.5 text-xs font-bold cursor-pointer">+</button>
                         </div>
-                        <button onclick="removeFromCart('${escapeHTML(item.key)}')" class="text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
@@ -208,47 +231,71 @@ export function updateCartSummary() {
 export function renderCartPage() {
     const container = document.getElementById("cart-items-container");
     const summaryBox = document.getElementById("cart-summary-box");
+    const subtitle = document.getElementById("cart-subtitle");
     if (!container || !summaryBox) return;
+
+    const totalItems = state.cart.reduce((sum, i) => sum + i.qty, 0);
+    if (subtitle) {
+        subtitle.textContent = totalItems === 0 ? "Your shopping bag is empty" : `${totalItems} item${totalItems === 1 ? "" : "s"} in your bag`;
+    }
 
     if (state.cart.length === 0) {
         summaryBox.classList.add("hidden");
+        container.className = "lg:col-span-3";
         container.innerHTML = `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-12 text-center">
                 <div class="text-5xl mb-3">🛒</div>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Your cart is empty</h2>
-                <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Explore our deals and add items to your cart.</p>
-                <button onclick="navigate('home')" class="mt-5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl cursor-pointer">Start Shopping</button>
+                <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white">Your cart is empty</h2>
+                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Explore our deals and add items to your cart.</p>
+                <button onclick="navigate('home')" class="mt-5 btn-wine font-semibold px-6 py-2.5 rounded-full cursor-pointer">Start Shopping</button>
             </div>`;
         return;
     }
 
+    container.className = "lg:col-span-2 space-y-4";
     summaryBox.classList.remove("hidden");
     container.innerHTML = state.cart.map((item) => {
         const p = getProduct(item.id);
         if (!p) return "";
         return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div class="flex items-center gap-4">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-20 h-20 rounded-xl object-cover bg-slate-100 dark:bg-slate-800 cursor-pointer" onclick="openProductModal(${p.id})">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-20 h-20 rounded-xl object-cover bg-[#E4E4EC] cursor-pointer" onclick="openProductModal(${p.id})">
                     <div>
-                        <span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${escapeHTML(p.category)}</span>
-                        <h3 class="font-bold text-slate-900 dark:text-white">${escapeHTML(p.name)}</h3>
-                        <div class="text-xs text-slate-500 mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
+                        <span class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(p.name)}</h3>
+                        <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-4 self-end sm:self-center">
-                    <div class="flex items-center border border-slate-300 dark:border-slate-700 rounded-xl">
-                        <button onclick="updateQty('${escapeHTML(item.key)}', -1)" class="px-3 py-1.5 font-bold cursor-pointer">−</button>
-                        <span class="px-3 py-1.5 font-bold text-sm">${item.qty}</span>
-                        <button onclick="updateQty('${escapeHTML(item.key)}', 1)" class="px-3 py-1.5 font-bold cursor-pointer">+</button>
+                    <div class="flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-xl bg-white dark:bg-[#1E1E2E]">
+                        <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-3 py-1.5 font-bold cursor-pointer">−</button>
+                        <span class="px-3 py-1.5 font-bold text-sm tabular-nums">${item.qty}</span>
+                        <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-3 py-1.5 font-bold cursor-pointer">+</button>
                     </div>
                     <div class="text-right min-w-[80px]">
-                        <div class="font-extrabold text-slate-900 dark:text-white">${formatINR(p.price * item.qty)}</div>
-                        <button onclick="removeFromCart('${escapeHTML(item.key)}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Remove</button>
+                        <div class="font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(p.price * item.qty)}</div>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn text-xs text-[#E05263] hover:underline cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
     }).join("");
+
+    const couponInput = document.getElementById("coupon-input");
+    const couponMsg = document.getElementById("coupon-msg");
+    if (state.coupon && config.coupons[state.coupon]) {
+        const c = config.coupons[state.coupon];
+        const { subtotal } = getTotals();
+        if (subtotal >= c.minOrder) {
+            if (couponInput) couponInput.value = state.coupon;
+            if (couponMsg) {
+                couponMsg.innerHTML = `<span class="text-[#2ECC8B] font-semibold">✔ ${escapeHTML(state.coupon)} applied (${escapeHTML(c.label)}) <button onclick="removeCoupon()" class="underline ml-1 text-[#E05263] cursor-pointer">Remove</button></span>`;
+            }
+        } else {
+            state.coupon = null;
+            if (couponMsg) couponMsg.textContent = "";
+        }
+    }
 
     updateCartSummary();
 }
@@ -315,11 +362,8 @@ export function togglePaymentFields(method) {
         label.classList.toggle("border-[#642444]", active);
         label.classList.toggle("bg-[#44142C]/10", active);
         label.classList.toggle("dark:bg-[#44142C]/35", active);
-        label.classList.toggle("border-slate-200", !active);
-        label.classList.toggle("dark:border-slate-700", !active);
-        label.classList.toggle("border-indigo-600", false);
-        label.classList.toggle("bg-indigo-50/50", false);
-        label.classList.toggle("dark:bg-indigo-950/40", false);
+        label.classList.toggle("border-[#D6D6E2]", !active);
+        label.classList.toggle("dark:border-white/15", !active);
     });
     if (method === "Razorpay") {
         updateRazorpayBanner();

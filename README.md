@@ -12,12 +12,12 @@
 
 ## Feature Highlights
 
-- **Auth & Forgot Password Flow:** Session-based auth with salted password hashes (`werkzeug.security`), profile management, and SHA-256 expiring password reset tokens (30 min TTL) via Resend REST API (or local dev reset links when unconfigured).
-- **Real-Time Stock Management:** Server-side stock checks on order creation & Razorpay checkout, atomic stock deduction on confirmation, automatic stock restoration on cancellation, plus `Out of Stock` and `Only X left` badges.
-- **Product Variants:** Interactive variant selectors inside Quick View, separate cart line items keyed by `productId + variant`, preserved end-to-end across cart, checkout, order history, and invoices.
-- **Razorpay Test/Live Mode & Webhooks:** Server-side order creation (`POST /api/orders/razorpay/create`), HMAC-SHA256 signature verification (`POST /api/orders/razorpay/verify`), idempotent order updates, live webhook handler (`POST /api/webhooks/razorpay`), and automatic simulated fallback when keys are absent.
-- **Cloudinary Image Uploads:** Signed stdlib uploads (`POST /api/products/upload-image`) with MIME and 5 MB size validation, plus automatic local `frontend/uploads/` fallback in dev.
-- **Downloadable Order Invoices:** One-click formatted HTML invoice view with `@media print` CSS and save-as-PDF prompt—zero OS-level PDF binary dependencies.
+- **Auth & Forgot Password Flow:** Session-based auth with salted password hashes (`werkzeug.security`), 6+ char password validation, profile management, and SHA-256 expiring password reset tokens (30 min TTL) via Resend REST API (or local dev reset links when unconfigured).
+- **Real-Time Stock Management:** Server-side stock checks on order creation & Razorpay checkout, atomic conditional SQL stock deduction (`WHERE stock >= ?`) on confirmation, race-safe cancellation status transition with automatic stock restoration, client-side cart stock limits, plus `Out of Stock` and `Only X left` badges.
+- **Product Variants:** Interactive variant selectors inside Quick View, server-side variant validation against `variants_json`, separate cart line items keyed by `productId + variant`, preserved end-to-end across cart, checkout, order history, and invoices.
+- **Razorpay Test/Live Mode & Webhooks:** Server-side order creation (`POST /api/orders/razorpay/create`), HMAC-SHA256 signature verification (`POST /api/orders/razorpay/verify`), unverified non-COD payment blocking when Razorpay is enabled, idempotent order updates, live webhook handler (`POST /api/webhooks/razorpay`), and automatic simulated fallback when keys are absent.
+- **Cloudinary Image Uploads:** Signed stdlib uploads (`POST /api/products/upload-image`) with magic-byte, MIME, URL scheme, and 5 MB size validation, plus automatic local `frontend/uploads/` fallback in dev.
+- **Downloadable Order Invoices:** One-click formatted HTML invoice view backed by persisted order pricing snapshots (`subtotal`, `discount`, `shipping`, `coupon_code`) with `@media print` CSS and save-as-PDF prompt—zero OS-level PDF binary dependencies.
 - **Seller Hub Analytics (Chart.js):** Admin-only `/api/admin/analytics` endpoint feeding 4 KPI cards (`Total Revenue`, `Total Orders`, `Avg Order Value`, `Low Stock Alerts`), an **Orders by Stage** doughnut chart, and a **Top Selling Products** horizontal bar chart.
 - **Production Security Lockdown:** `ENABLE_DEMO_ADMIN` / `ALLOW_DEMO_ADMIN` disables 1-click demo admin login on Render/production; `ADMIN_EMAIL` / `ADMIN_PASSWORD` provision a real admin account.
 - **Cold-Start Loading State:** Animated skeleton cards with a 3-second free-tier wake-up notice and Retry action on failure.
@@ -33,7 +33,7 @@
 | Payments | Razorpay Checkout + HMAC-SHA256 signature & webhook verification |
 | Media | Cloudinary signed REST API (stdlib `urllib.request`) + local fallback |
 | Email | Resend REST API (stdlib `urllib.request`) for password resets |
-| Frontend | Vanilla ES Modules, History API router, Tailwind CSS v4, Chart.js 4.6.3 |
+| Frontend | Vanilla ES Modules, History API router, Tailwind CSS v4 (Play CDN), Chart.js 4.6.3 |
 | CI & Testing | GitHub Actions (`3.12.7`), `pytest` |
 
 ---
@@ -42,7 +42,7 @@
 
 - **`users`**: `id`, `name`, `email` (unique), `password_hash`, `phone`, `street`, `city`, `pin`, `role` (`customer` / `admin`), `created_at`
 - **`products`**: `id`, `name`, `category`, `brand`, `price`, `mrp`, `stock`, `rating`, `reviews_count`, `variants_json`, `image`, `fallback`, `description`, `specs_json`, `delivery_days`, `badge`, `bought_label`, `tags`, `is_custom`
-- **`orders`**: `order_id` (PK), `user_id` (FK), `payment_id`, `razorpay_order_id`, `payment_status`, `date`, `items_json`, `total`, `payment_method`, `stage_index`, `status`, `address_json`, `created_at`
+- **`orders`**: `order_id` (PK), `user_id` (FK), `payment_id`, `razorpay_order_id`, `payment_status`, `subtotal`, `discount`, `shipping`, `coupon_code`, `date`, `items_json`, `total`, `payment_method`, `stage_index`, `status`, `address_json`, `created_at`
 - **`reviews`**: `id`, `product_id` (FK), `author`, `rating`, `text`, `created_at`
 - **`password_reset_tokens`**: `id`, `user_id` (FK), `token_hash` (SHA-256), `expires_at`, `used`, `created_at`
 
@@ -101,9 +101,5 @@ gunicorn --bind 0.0.0.0:$PORT wsgi:app
 
 ## Screenshots
 
-Drop images into `docs/screenshots/` (e.g., `home.png`, `search.png`, `seller-hub.png`, `invoice.png`):
-
 - `docs/home.png` — Storefront Home
 - `docs/search.png` — 5-Zone Discovery Search Workspace
-- `docs/screenshots/seller-hub.png` — Seller Hub & Chart.js Analytics *(placeholder)*
-- `docs/screenshots/invoice.png` — Printable Order Invoice *(placeholder)*

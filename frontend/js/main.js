@@ -36,6 +36,7 @@ import {
     handleSearch,
     hideSearchDropdown,
     loadProducts,
+    loadProducts,
     openAdminModal,
     openEditProductModal,
     openProductModal,
@@ -175,6 +176,7 @@ Object.assign(window, {
     handleResetPasswordSubmit: (e) => handleResetPasswordSubmit(e, navigate),
     handleSaveProfile,
     logoutUser,
+    loadProducts,
     openAdminModal,
     openEditProductModal,
     closeAdminModal,
@@ -232,6 +234,70 @@ Object.assign(window, {
     advanceOrderStage,
     cancelOrder,
     downloadOrderInvoice
+});
+
+document.addEventListener("change", (e) => {
+    const brandCb = e.target.closest(".brand-filter-checkbox");
+    if (brandCb) {
+        toggleBrand(brandCb.dataset.brand, brandCb.checked);
+    }
+});
+
+document.addEventListener("click", (e) => {
+    const cartBtn = e.target.closest(".cart-action-btn");
+    if (cartBtn) {
+        const key = cartBtn.dataset.cartKey;
+        const action = cartBtn.dataset.cartAction;
+        if (action === "inc") updateQty(key, 1);
+        else if (action === "dec") updateQty(key, -1);
+        else if (action === "rem") removeFromCart(key);
+        return;
+    }
+
+    const catBtn = e.target.closest(".category-pill-btn");
+    if (catBtn) {
+        setCategory(catBtn.dataset.category);
+        return;
+    }
+
+    const ideaBtn = e.target.closest(".popular-idea-btn");
+    if (ideaBtn) {
+        handleSearch(ideaBtn.dataset.searchTag);
+        return;
+    }
+
+    const chipBtn = e.target.closest(".filter-chip-btn");
+    if (chipBtn) {
+        const { chipAction, chipVal } = chipBtn.dataset;
+        if (chipAction === "clear-category") setCategory("All");
+        else if (chipAction === "clear-rating") setMinRating(0);
+        else if (chipAction === "clear-discount") setMinDiscount(Number(chipVal));
+        else if (chipAction === "clear-freeship") toggleFreeShipping(false);
+        else if (chipAction === "clear-narrow") toggleNarrowTag(chipVal);
+        else if (chipAction === "clear-brand") toggleBrand(chipVal, false);
+        return;
+    }
+
+    const spotBtn = e.target.closest(".spotlight-brand-btn");
+    if (spotBtn) {
+        toggleBrand(spotBtn.dataset.spotlightBrand, true);
+        return;
+    }
+
+    const narrowBtn = e.target.closest(".narrow-tag-btn");
+    if (narrowBtn) {
+        toggleNarrowTag(narrowBtn.dataset.narrowTag);
+        return;
+    }
+
+    const variantBtn = e.target.closest(".variant-pill");
+    if (variantBtn) {
+        selectVariant(variantBtn.dataset.variant);
+        return;
+    }
+
+    const wrapper = document.getElementById("search-wrapper");
+    if (wrapper && !wrapper.contains(e.target)) hideSearchDropdown();
 });
 
 document.addEventListener("keydown", (e) => {

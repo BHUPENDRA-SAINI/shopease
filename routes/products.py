@@ -21,6 +21,29 @@ ALLOWED_IMAGE_MIMES = {
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 
+def _detect_image_mime(raw):
+    """Detect real image MIME type from magic bytes."""
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if raw.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _is_safe_image_url(url):
+    """Allow only http(s) URLs or local /uploads/ paths."""
+    if not url:
+        return True
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return True
+    return not parsed.scheme and not parsed.netloc and url.startswith("/uploads/")
+
+
 def _upload_to_cloudinary(data_uri, cloud_name, api_key, api_secret, folder="shopease/products"):
     """Upload a base64 data URI to Cloudinary using signed stdlib POST request."""
     timestamp = str(int(time.time()))
@@ -137,6 +160,8 @@ def create_product():
 
     fallback = f"https://placehold.co/600x450/e0e7ff/4f46e5?text={name.replace(' ', '+')}"
     image = (data.get("image") or "").strip() or fallback
+    if not _is_safe_image_url(image):
+        return jsonify({"error": "Image URL must be http(s) or a local /uploads/ path"}), 400
     raw_variants = data.get("variants")
     if isinstance(raw_variants, str) and raw_variants.strip():
         variants = [v.strip() for v in raw_variants.split(",") if v.strip()] or ["Standard"]
@@ -217,6 +242,8 @@ def update_product(product_id):
 
     fallback = existing["fallback"]
     image = ((data.get("image") if "image" in data else existing["image"]) or "").strip() or fallback
+    if not _is_safe_image_url(image):
+        return jsonify({"error": "Image URL must be http(s) or a local /uploads/ path"}), 400
     if "variants" in data:
         raw_variants = data.get("variants")
         if isinstance(raw_variants, str) and raw_variants.strip():
@@ -274,6 +301,10 @@ def upload_product_image():
         return jsonify({"error": "Uploaded file is empty"}), 400
     if len(raw) > MAX_IMAGE_BYTES:
         return jsonify({"error": "Image must be 5MB or smaller"}), 400
+    detected_mime = _detect_image_mime(raw)
+    if not detected_mime or detected_mime not in ALLOWED_IMAGE_MIMES:
+        return jsonify({"error": "File contents are not a valid JPEG, PNG, WebP, or GIF image"}), 400
+    mimetype = detected_mime
 
     cld = get_cloudinary_config()
     if cld["enabled"]:

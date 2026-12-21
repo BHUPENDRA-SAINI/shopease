@@ -21,7 +21,8 @@ export const state = {
     searchQuery: "",
     category: "All",
     minPrice: 0,
-    maxPrice: 6000,
+    maxPrice: 25000,
+    catalogMaxPrice: 25000,
     minRating: 0,
     minDiscount: 0,
     selectedBrands: [],
@@ -51,11 +52,11 @@ export function updateBadges() {
     const cartCountEl = document.getElementById("cart-count");
     if (cartCountEl) cartCountEl.textContent = cartCount;
 
-    const mobBadge = document.getElementById("mobile-cart-badge");
-    if (mobBadge) {
-        mobBadge.textContent = cartCount;
-        mobBadge.classList.toggle("hidden", cartCount === 0);
-    }
+    const mobCartCount = document.getElementById("mob-cart-count");
+    if (mobCartCount) mobCartCount.textContent = cartCount;
+
+    const mobWishCount = document.getElementById("mob-wish-count");
+    if (mobWishCount) mobWishCount.textContent = state.wishlist.length;
 
     const wishBadge = document.getElementById("wishlist-badge");
     if (wishBadge) {

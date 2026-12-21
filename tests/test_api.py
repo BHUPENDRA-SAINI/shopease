@@ -757,6 +757,90 @@ def test_forgot_and_reset_password_flow(app, client, monkeypatch):
     assert "expired" in expired.get_json()["error"].lower()
 
 
+def test_order_pricing_snapshot_variant_and_payment_gating(client, monkeypatch):
+    # Without Razorpay keys, direct UPI is recorded as 'simulated', not 'paid'
+    monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
+    monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
+    sim_upi = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 1, "variant": "Midnight Black"}],
+            "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "UPI",
+            "coupon": "SAVE10",
+        },
+    )
+    assert sim_upi.status_code == 201
+    order = sim_upi.get_json()
+    assert order["paymentStatus"] == "simulated"
+    assert order["subtotal"] == 2499
+    assert order["discount"] == 250
+    assert order["shipping"] == 0
+    assert order["couponCode"] == "SAVE10"
+    assert order["total"] == 2249
+
+    # Invalid variant rejected
+    bad_variant = client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "qty": 1, "variant": "Imaginary Neon"}],
+            "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert bad_variant.status_code == 400
+    assert "variant" in bad_variant.get_json()["error"].lower()
+
+    # With Razorpay enabled, unverified UPI/Card on POST /api/orders are rejected
+    monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_gate")
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "gate_secret")
+    for method in ("UPI", "Card", "Razorpay"):
+        blocked = client.post(
+            "/api/orders",
+            json={
+                "items": [{"id": 1, "qty": 1, "variant": "Midnight Black"}],
+                "address": {"name": "Buyer"},
+                "paymentMethod": method,
+            },
+        )
+        assert blocked.status_code == 400
+
+
+def test_security_hardening_signup_image_url_and_magic_bytes(app, client):
+    import io
+
+    # Signup password must be 6+ chars (matches reset-password)
+    short_pw = client.post(
+        "/api/auth/signup",
+        json={"name": "Short", "email": "short@example.com", "password": "1234"},
+    )
+    assert short_pw.status_code == 400
+
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+
+    # Unsafe image URL scheme rejected
+    bad_url = admin_client.post(
+        "/api/products",
+        json={
+            "name": "Bad Scheme Item",
+            "category": "Electronics",
+            "price": 500,
+            "image": "javascript:alert(1)",
+            "description": "Nope",
+        },
+    )
+    assert bad_url.status_code == 400
+
+    # Spoofed image MIME header with non-image body rejected
+    spoof_img = admin_client.post(
+        "/api/products/upload-image",
+        data={"image": (io.BytesIO(b"not really a png"), "fake.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+    assert spoof_img.status_code == 400
+
+
 
 
 
