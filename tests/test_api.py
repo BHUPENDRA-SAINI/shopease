@@ -841,6 +841,148 @@ def test_security_hardening_signup_image_url_and_magic_bytes(app, client):
     assert spoof_img.status_code == 400
 
 
+def test_multivendor_marketplace_onboarding_isolation_and_earnings(app):
+    # Sign up Seller A and Seller B as regular customers
+    seller_a = app.test_client()
+    res_a = seller_a.post(
+        "/api/auth/signup",
+        json={"name": "Seller A", "email": "sellera@example.com", "password": "password123"},
+    )
+    assert res_a.status_code == 201
+    seller_a_id = res_a.get_json()["user"]["id"]
+
+    seller_b = app.test_client()
+    res_b = seller_b.post(
+        "/api/auth/signup",
+        json={"name": "Seller B", "email": "sellerb@example.com", "password": "password123"},
+    )
+    assert res_b.status_code == 201
+    seller_b_id = res_b.get_json()["user"]["id"]
+
+    # 1. Customer applies to become a seller -> pending status
+    apply_a = seller_a.post(
+        "/api/seller/apply",
+        json={
+            "store_name": "Kora Audio",
+            "description": "Studio gear",
+            "phone": "9876543210",
+            "pickup_address": "MG Road, Bengaluru",
+        },
+    )
+    assert apply_a.status_code == 201
+    app_a_id = apply_a.get_json()["profile"]["id"]
+    assert apply_a.get_json()["profile"]["status"] == "pending"
+
+    status_a = seller_a.get("/api/seller/status").get_json()
+    assert status_a["role"] == "customer"
+    assert status_a["profile"]["status"] == "pending"
+
+    apply_b = seller_b.post(
+        "/api/seller/apply",
+        json={
+            "store_name": "Nova Wear",
+            "description": "Minimalist watches",
+            "phone": "9123456780",
+            "pickup_address": "Indiranagar, Bengaluru",
+        },
+    )
+    assert apply_b.status_code == 201
+    app_b_id = apply_b.get_json()["profile"]["id"]
+
+    # 2. Non-admin cannot approve applications (403)
+    assert seller_a.post(f"/api/admin/seller-applications/{app_a_id}/approve").status_code == 403
+    assert seller_a.get("/api/admin/seller-applications").status_code == 403
+
+    # 3. Admin approves both -> users become 'seller' and can create owned products
+    admin_client = app.test_client()
+    assert admin_client.post("/api/auth/demo-admin").status_code == 200
+    assert admin_client.post(f"/api/admin/seller-applications/{app_a_id}/approve").status_code == 200
+    assert admin_client.post(f"/api/admin/seller-applications/{app_b_id}/approve").status_code == 200
+
+    assert seller_a.get("/api/seller/status").get_json()["role"] == "seller"
+
+    prod_a_res = seller_a.post(
+        "/api/products",
+        json={
+            "name": "Kora DAC Amp",
+            "category": "Electronics",
+            "price": 1000,
+            "mrp": 1500,
+            "stock": 10,
+            "description": "Hi-res USB DAC",
+        },
+    )
+    assert prod_a_res.status_code == 201
+    prod_a = prod_a_res.get_json()
+    assert prod_a["seller_id"] == seller_a_id
+    assert prod_a["seller_store_name"] == "Kora Audio"
+
+    prod_b_res = seller_b.post(
+        "/api/products",
+        json={
+            "name": "Nova Minimal Watch",
+            "category": "Wearables",
+            "price": 2000,
+            "mrp": 2500,
+            "stock": 5,
+            "description": "Sleek dial",
+        },
+    )
+    assert prod_b_res.status_code == 201
+    prod_b = prod_b_res.get_json()
+    assert prod_b["seller_id"] == seller_b_id
+    assert prod_b["seller_store_name"] == "Nova Wear"
+
+    # 4. Ownership isolation: Seller A cannot edit or delete Seller B's product (403); Admin can
+    assert seller_a.put(f"/api/products/{prod_b['id']}", json={"price": 999}).status_code == 403
+    assert seller_a.delete(f"/api/products/{prod_b['id']}").status_code == 403
+    assert admin_client.put(f"/api/products/{prod_b['id']}", json={"price": 2000}).status_code == 200
+
+    # Seller-scoped product listing
+    mine_a = seller_a.get("/api/products?mine=1").get_json()
+    assert [p["id"] for p in mine_a] == [prod_a["id"]]
+
+    # 5. Earnings calculation: customer orders 2x Seller A (2000) + 1x Seller B (2000)
+    buyer = app.test_client()
+    ord_res = buyer.post(
+        "/api/orders",
+        json={
+            "items": [
+                {"id": prod_a["id"], "qty": 2},
+                {"id": prod_b["id"], "qty": 1},
+            ],
+            "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert ord_res.status_code == 201
+
+    earn_a = seller_a.get("/api/seller/earnings").get_json()
+    assert earn_a["scope"] == "seller"
+    assert earn_a["gross_sales"] == 2000.0
+    assert earn_a["platform_fee"] == 200.0
+    assert earn_a["net_payout"] == 1800.0
+
+    # Scoped seller orders only return Seller A's line items
+    scoped_orders_a = seller_a.get("/api/orders?scope=seller").get_json()
+    assert len(scoped_orders_a) == 1
+    assert [it["id"] for it in scoped_orders_a[0]["items"]] == [prod_a["id"]]
+
+    # Admin platform-wide earnings
+    earn_admin = admin_client.get("/api/seller/earnings").get_json()
+    assert earn_admin["scope"] == "platform"
+    assert earn_admin["gross_sales"] == 4000.0
+    assert earn_admin["platform_commission_earned"] == 400.0
+    assert earn_admin["net_payout"] == 3600.0
+
+    # Admin suspends Seller A -> reverts to customer
+    suspend_res = admin_client.post(f"/api/admin/sellers/{app_a_id}/suspend")
+    assert suspend_res.status_code == 200
+    assert suspend_res.get_json()["profile"]["status"] == "suspended"
+    assert seller_a.get("/api/seller/status").get_json()["role"] == "customer"
+    assert seller_a.post("/api/products", json={"name": "Blocked", "price": 500, "description": "Nope"}).status_code == 403
+
+
 
 
 

@@ -104,6 +104,7 @@
                     <button onclick="setCategory('Footwear'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Footwear</button>
                     <button onclick="setCategory('Accessories'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Accessories</button>
                     <button onclick="setCategory('Home'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Home</button>
+                    <button id="nav-become-seller-btn" onclick="openSellerApplyModal()" class="hidden px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 border border-[#D9B06C]/40 text-[#D9B06C] font-bold whitespace-nowrap cursor-pointer">Become a Seller</button>
                     <button id="nav-sell-btn" onclick="openAdminModal()" class="hidden px-2.5 py-1 rounded-md bg-[#642444] hover:bg-[#7B2E55] text-white font-bold whitespace-nowrap cursor-pointer">+ Sell</button>
                     <button id="nav-admin-btn" onclick="navigate('admin')" class="hidden px-2.5 py-1 rounded-md bg-[#44142C] hover:bg-[#642444] border border-[#D9B06C]/40 text-[#D9B06C] font-bold whitespace-nowrap cursor-pointer">📊 Seller Hub</button>
                 </div>
@@ -672,6 +673,11 @@
     <!-- User Login / Profile Modal -->
     <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAuthModal()">
         <div id="auth-modal-body" class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
+    </div>
+
+    <!-- Become a Seller Modal -->
+    <div id="seller-apply-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSellerApplyModal()">
+        <div id="seller-apply-modal-body" class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
     </div>
 
     <!-- Seller / Add Product Modal -->

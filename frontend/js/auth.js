@@ -8,6 +8,10 @@ export function isAdmin() {
     return Boolean(state.user && state.user.role === "admin");
 }
 
+export function isSellerOrAdmin() {
+    return Boolean(state.user && (state.user.role === "seller" || state.user.role === "admin"));
+}
+
 export function updateAuthUI() {
     const desktopBtn = document.getElementById("auth-btn-desktop");
     const checkoutHint = document.getElementById("checkout-login-hint");
@@ -15,17 +19,26 @@ export function updateAuthUI() {
     const locationText = document.getElementById("header-location-text");
     const navSellBtn = document.getElementById("nav-sell-btn");
     const navAdminBtn = document.getElementById("nav-admin-btn");
+    const navBecomeSellerBtn = document.getElementById("nav-become-seller-btn");
     const footerSellBtn = document.getElementById("footer-sell-btn");
 
     const admin = isAdmin();
-    if (navSellBtn) navSellBtn.classList.toggle("hidden", !admin);
-    if (navAdminBtn) navAdminBtn.classList.toggle("hidden", !admin);
-    if (footerSellBtn) footerSellBtn.classList.toggle("hidden", !admin);
+    const canSell = isSellerOrAdmin();
+    const isCustomer = Boolean(state.user && (state.user.role || "customer") === "customer");
+    if (navSellBtn) navSellBtn.classList.toggle("hidden", !canSell);
+    if (navAdminBtn) navAdminBtn.classList.toggle("hidden", !canSell);
+    if (navBecomeSellerBtn) navBecomeSellerBtn.classList.toggle("hidden", !isCustomer);
+    if (footerSellBtn) footerSellBtn.classList.toggle("hidden", !canSell);
 
     if (state.user) {
         const firstName = state.user.name.split(" ")[0];
+        const roleBadge = admin
+            ? `<span class="px-1.5 py-0.2 rounded bg-[#642444] text-[#D9B06C] text-[9px] font-extrabold tracking-wider">ADMIN</span>`
+            : state.user.role === "seller"
+                ? `<span class="px-1.5 py-0.2 rounded bg-[#2ECC8B]/20 text-[#2ECC8B] text-[9px] font-extrabold tracking-wider">SELLER</span>`
+                : "";
         if (desktopBtn) {
-            desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-white flex items-center gap-1.5"><span>Account</span>${admin ? `<span class="px-1.5 py-0.2 rounded bg-[#642444] text-[#D9B06C] text-[9px] font-extrabold tracking-wider">ADMIN</span>` : ""}</div>`;
+            desktopBtn.innerHTML = `<div class="text-[11px] text-[#9E9EB3]">Hello, ${escapeHTML(firstName)}</div><div class="text-xs font-bold text-white flex items-center gap-1.5"><span>Account</span>${roleBadge}</div>`;
         }
         if (checkoutHint) checkoutHint.textContent = `Signed in as ${firstName}`;
         if (deliverTo) deliverTo.textContent = `Deliver to ${firstName}`;
@@ -56,6 +69,72 @@ export function openAuthModal() {
 
 export function closeAuthModal() {
     document.getElementById("auth-modal")?.classList.add("hidden");
+}
+
+export function closeSellerApplyModal() {
+    document.getElementById("seller-apply-modal")?.classList.add("hidden");
+}
+
+export async function openSellerApplyModal() {
+    if (!state.user) {
+        openAuthModal();
+        showToast("Sign in to apply as a seller");
+        return;
+    }
+    const modal = document.getElementById("seller-apply-modal");
+    const body = document.getElementById("seller-apply-modal-body");
+    if (!modal || !body) return;
+    body.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6 text-center">Loading seller status...</div>`;
+    modal.classList.remove("hidden");
+
+    try {
+        const data = await api("/api/seller/status");
+        const p = data.profile;
+        const statusBanner = p
+            ? p.status === "pending"
+                ? `<div class="mb-4 p-3 rounded-xl bg-[#E5A93B]/15 border border-[#D9B06C]/40 text-xs text-[#44142C] dark:text-[#D9B06C] font-semibold">⏳ Pending Approval — Your application for <strong>${escapeHTML(p.store_name)}</strong> is awaiting founder review.</div>`
+                : p.status === "rejected"
+                    ? `<div class="mb-4 p-3 rounded-xl bg-[#E05263]/15 border border-[#E05263]/40 text-xs text-[#E05263] font-semibold">✕ Application Rejected — You can update your details below and re-apply.</div>`
+                    : p.status === "suspended"
+                        ? `<div class="mb-4 p-3 rounded-xl bg-[#E05263]/15 border border-[#E05263]/40 text-xs text-[#E05263] font-semibold">⚠ Store Suspended — Contact support@shopease.com for review.</div>`
+                        : `<div class="mb-4 p-3 rounded-xl bg-[#2ECC8B]/15 border border-[#2ECC8B]/40 text-xs text-[#2ECC8B] font-semibold">✔ Approved — Your store <strong>${escapeHTML(p.store_name)}</strong> is active.</div>`
+            : "";
+
+        body.innerHTML = `
+            <button onclick="closeSellerApplyModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Become a Seller</h2>
+            <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">List your products on ShopEase (10% platform commission on completed sales).</p>
+            ${statusBanner}
+            ${p && p.status === "approved" ? `
+                <button onclick="closeSellerApplyModal(); navigate('admin');" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Seller Hub →</button>
+            ` : `
+            <form onsubmit="handleSellerApplySubmit(event)" class="space-y-3">
+                <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="Store Name (e.g. Kora Audio Studio)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <textarea id="seller-store-desc" rows="2" placeholder="Business Description" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">${escapeHTML(p?.description || "")}</textarea>
+                <input id="seller-phone" required value="${escapeHTML(p?.phone || state.user.phone || "")}" placeholder="Business Phone Number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="seller-pickup-address" required value="${escapeHTML(p?.pickup_address || [state.user.street, state.user.city, state.user.pin].filter(Boolean).join(", "))}" placeholder="Pickup Address" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">${p ? "Update Application" : "Submit Seller Application"}</button>
+            </form>`}`;
+    } catch (err) {
+        body.innerHTML = `<div class="text-sm text-[#E05263]">${escapeHTML(err.message)}</div>`;
+    }
+}
+
+export async function handleSellerApplySubmit(e) {
+    e.preventDefault();
+    const payload = {
+        store_name: document.getElementById("seller-store-name").value.trim(),
+        description: document.getElementById("seller-store-desc").value.trim(),
+        phone: document.getElementById("seller-phone").value.trim(),
+        pickup_address: document.getElementById("seller-pickup-address").value.trim()
+    };
+    try {
+        await api("/api/seller/apply", { method: "POST", body: JSON.stringify(payload) });
+        showToast("Seller application submitted! Pending admin approval.");
+        openSellerApplyModal();
+    } catch (err) {
+        showToast(err.message);
+    }
 }
 
 export function switchAuthTab(tab) {
@@ -243,6 +322,10 @@ export function renderAuthModal() {
                     <div class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${state.wishlist.length}</div>
                 </button>
             </div>
+            ${(state.user.role || "customer") === "customer" ? `
+            <button type="button" onclick="closeAuthModal(); openSellerApplyModal();" class="mb-4 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-xs font-bold transition cursor-pointer">
+                🏪 Become a Seller on ShopEase
+            </button>` : ""}
             <form onsubmit="handleSaveProfile(event)" class="space-y-3">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[#9E9EB3]">Saved Delivery Details</h3>
                 <div class="grid grid-cols-2 gap-2.5">

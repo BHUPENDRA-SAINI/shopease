@@ -1,7 +1,7 @@
 import os
 from flask import Flask, jsonify, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
-from auth_utils import require_admin
+from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import (
     COUPONS,
     DELIVERY_FEE,
@@ -18,6 +18,7 @@ from db import DEFAULT_DB_PATH, close_db, get_db, init_db
 from routes.auth import auth_bp
 from routes.orders import orders_bp, webhooks_bp
 from routes.products import products_bp
+from routes.sellers import sellers_bp
 
 
 def create_app(test_config=None):
@@ -42,6 +43,7 @@ def create_app(test_config=None):
     app.register_blueprint(products_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(webhooks_bp)
+    app.register_blueprint(sellers_bp)
 
     @app.route("/")
     @app.route("/cart")
@@ -102,32 +104,52 @@ def create_app(test_config=None):
         )
 
     @app.route("/api/admin/analytics", methods=["GET"])
-    @require_admin
+    @require_seller_or_admin
     def admin_analytics():
         import json as _json
 
+        user = get_current_user()
+        role = user["role"] or "customer"
         db = get_db()
         orders = db.execute("SELECT total, status, items_json FROM orders").fetchall()
-        products = db.execute("SELECT id, name, stock FROM products").fetchall()
+        if role == "admin":
+            products = db.execute("SELECT id, name, stock FROM products").fetchall()
+            allowed_product_ids = None
+        else:
+            products = db.execute("SELECT id, name, stock FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
+            allowed_product_ids = {p["id"] for p in products}
 
-        valid_orders = [o for o in orders if o["status"] != "Cancelled"]
-        total_revenue = sum(o["total"] for o in valid_orders)
-        total_orders = len(valid_orders)
-        average_order_value = round(total_revenue / total_orders) if total_orders > 0 else 0
         low_stock_count = sum(
             1 for p in products if (p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15) <= 5
         )
 
         orders_by_stage = {stage: 0 for stage in ORDER_STAGES}
         product_sales = {}
-        for o in valid_orders:
-            status = o["status"]
-            if status in orders_by_stage:
-                orders_by_stage[status] += 1
+        total_revenue = 0
+        total_orders = 0
+
+        for o in orders:
+            if o["status"] == "Cancelled":
+                continue
             try:
                 items = _json.loads(o["items_json"])
             except (TypeError, ValueError):
                 items = []
+
+            if allowed_product_ids is not None:
+                items = [it for it in items if it.get("id") in allowed_product_ids]
+                if not items:
+                    continue
+                order_rev = sum(int(it.get("price", 0) or 0) * int(it.get("qty", 1) or 1) for it in items)
+            else:
+                order_rev = o["total"]
+
+            total_orders += 1
+            total_revenue += order_rev
+            status = o["status"]
+            if status in orders_by_stage:
+                orders_by_stage[status] += 1
+
             for item in items:
                 pid = item.get("id")
                 name = item.get("name") or f"Product #{pid}"
@@ -139,12 +161,14 @@ def create_app(test_config=None):
                 entry["unitsSold"] += qty
                 entry["revenue"] += price * qty
 
+        average_order_value = round(total_revenue / total_orders) if total_orders > 0 else 0
         top_products = sorted(
             product_sales.values(), key=lambda x: (x["unitsSold"], x["revenue"]), reverse=True
         )[:5]
 
         return jsonify(
             {
+                "scope": "platform" if role == "admin" else "seller",
                 "totalRevenue": total_revenue,
                 "totalOrders": total_orders,
                 "averageOrderValue": average_order_value,

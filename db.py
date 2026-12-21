@@ -621,7 +621,24 @@ def init_db(db_path=None, database_url=None):
                 badge TEXT DEFAULT '',
                 bought_label TEXT DEFAULT '',
                 tags TEXT DEFAULT '',
-                stock INTEGER DEFAULT 15
+                stock INTEGER DEFAULT 15,
+                seller_id INTEGER REFERENCES users(id) ON DELETE SET NULL
+            )
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS seller_profiles (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                store_name TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                phone TEXT DEFAULT '',
+                pickup_address TEXT DEFAULT '',
+                status TEXT DEFAULT 'pending',
+                commission_rate DOUBLE PRECISION DEFAULT 10.0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                reviewed_at TIMESTAMP
             )
             """
         )
@@ -680,6 +697,7 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS bought_label TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 15",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS seller_id INTEGER REFERENCES users(id) ON DELETE SET NULL",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT DEFAULT ''",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid'",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal INTEGER DEFAULT 0",
@@ -723,7 +741,23 @@ def init_db(db_path=None, database_url=None):
                 badge TEXT DEFAULT '',
                 bought_label TEXT DEFAULT '',
                 tags TEXT DEFAULT '',
-                stock INTEGER DEFAULT 15
+                stock INTEGER DEFAULT 15,
+                seller_id INTEGER,
+                FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS seller_profiles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER UNIQUE NOT NULL,
+                store_name TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                phone TEXT DEFAULT '',
+                pickup_address TEXT DEFAULT '',
+                status TEXT DEFAULT 'pending',
+                commission_rate REAL DEFAULT 10.0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                reviewed_at TEXT,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS reviews (
@@ -781,6 +815,7 @@ def init_db(db_path=None, database_url=None):
             "bought_label": "TEXT DEFAULT ''",
             "tags": "TEXT DEFAULT ''",
             "stock": "INTEGER DEFAULT 15",
+            "seller_id": "INTEGER",
         }
         for col, col_def in migrations.items():
             if col not in existing_cols:
@@ -907,6 +942,21 @@ def init_db(db_path=None, database_url=None):
                 ),
             )
 
+    # Ensure primary admin has an approved default seller profile and backfill NULL product seller_id
+    admin_row = db.execute("SELECT id, phone, street, city, pin FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").fetchone()
+    if admin_row:
+        admin_id = admin_row["id"]
+        if not db.execute("SELECT id FROM seller_profiles WHERE user_id = ?", (admin_id,)).fetchone():
+            addr = ", ".join(p for p in (admin_row["street"], admin_row["city"], admin_row["pin"]) if p) or "UB City, Bengaluru"
+            db.execute(
+                """
+                INSERT INTO seller_profiles (user_id, store_name, description, phone, pickup_address, status, commission_rate, reviewed_at)
+                VALUES (?, 'ShopEase Official', 'Official curated storefront by ShopEase.', ?, ?, 'approved', 10.0, CURRENT_TIMESTAMP)
+                """,
+                (admin_id, admin_row["phone"] or "", addr),
+            )
+        db.execute("UPDATE products SET seller_id = ? WHERE seller_id IS NULL", (admin_id,))
+
     db.commit()
     db.close()
 
@@ -927,8 +977,34 @@ def serialize_user(row):
     }
 
 
-def serialize_product(row, reviews_list):
+def get_seller_store_map(db):
+    """Return mapping of user_id -> store_name for seller profiles."""
+    rows = db.execute("SELECT user_id, store_name FROM seller_profiles").fetchall()
+    return {r["user_id"]: r["store_name"] for r in rows}
+
+
+def serialize_seller_profile(row):
+    if not row:
+        return None
     keys = row.keys()
+    return {
+        "id": row["id"],
+        "user_id": row["user_id"],
+        "store_name": row["store_name"],
+        "description": row["description"] or "",
+        "phone": row["phone"] or "",
+        "pickup_address": row["pickup_address"] or "",
+        "status": row["status"] or "pending",
+        "commission_rate": float(row["commission_rate"]) if row["commission_rate"] is not None else 10.0,
+        "created_at": str(row["created_at"]) if "created_at" in keys and row["created_at"] else "",
+        "reviewed_at": str(row["reviewed_at"]) if "reviewed_at" in keys and row["reviewed_at"] else "",
+    }
+
+
+def serialize_product(row, reviews_list, seller_store_name=None):
+    keys = row.keys()
+    seller_id = row["seller_id"] if "seller_id" in keys else None
+    store_name = seller_store_name or (row["seller_store_name"] if "seller_store_name" in keys and row["seller_store_name"] else "ShopEase Official")
     return {
         "id": row["id"],
         "name": row["name"],
@@ -949,6 +1025,8 @@ def serialize_product(row, reviews_list):
         "boughtLabel": row["bought_label"] if "bought_label" in keys and row["bought_label"] else "",
         "tags": row["tags"] if "tags" in keys and row["tags"] else "",
         "stock": row["stock"] if "stock" in keys and row["stock"] is not None else 15,
+        "seller_id": seller_id,
+        "seller_store_name": store_name,
         "reviewsList": reviews_list,
     }
 

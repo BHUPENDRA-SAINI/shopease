@@ -8,7 +8,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from flask import Blueprint, jsonify, request, session
-from auth_utils import get_current_user, require_admin
+from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_razorpay_config
 from db import DB_INTEGRITY_ERRORS, get_db, serialize_order
 
@@ -219,10 +219,28 @@ def list_orders():
     user = get_current_user()
     user_id = session.get("user_id")
     guest_ids = session.get("guest_order_ids", [])
+    scope = (request.args.get("scope") or "").strip().lower()
 
     if user and (user["role"] or "customer") == "admin":
         rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
-    elif user_id and guest_ids:
+        return jsonify([serialize_order(r) for r in rows])
+
+    if scope == "seller" and user and (user["role"] or "customer") == "seller":
+        seller_product_ids = {
+            r["id"] for r in db.execute("SELECT id FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
+        }
+        rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
+        scoped = []
+        for r in rows:
+            data = serialize_order(r)
+            seller_items = [it for it in data["items"] if it.get("id") in seller_product_ids]
+            if seller_items:
+                data["items"] = seller_items
+                data["sellerSubtotal"] = sum(int(it.get("price", 0)) * int(it.get("qty", 1)) for it in seller_items)
+                scoped.append(data)
+        return jsonify(scoped)
+
+    if user_id and guest_ids:
         placeholders = ",".join("?" * len(guest_ids))
         rows = db.execute(
             f"SELECT * FROM orders WHERE user_id = ? OR order_id IN ({placeholders}) ORDER BY created_at DESC",
@@ -465,12 +483,20 @@ def verify_razorpay_order():
 
 
 @orders_bp.route("/<order_id>/advance", methods=["PATCH"])
-@require_admin
+@require_seller_or_admin
 def advance_order(order_id):
+    user = get_current_user()
     db = get_db()
     order = db.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
     if not order:
         return jsonify({"error": "Order not found"}), 404
+    if (user["role"] or "customer") != "admin":
+        seller_product_ids = {
+            r["id"] for r in db.execute("SELECT id FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
+        }
+        order_items = json.loads(order["items_json"])
+        if not any(it.get("id") in seller_product_ids for it in order_items):
+            return jsonify({"error": "Forbidden"}), 403
     if order["status"] == "Cancelled":
         return jsonify({"error": "Cannot advance a cancelled order"}), 400
 

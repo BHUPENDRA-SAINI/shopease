@@ -8,9 +8,9 @@ import urllib.parse
 import urllib.request
 import uuid
 from flask import Blueprint, current_app, jsonify, request, session
-from auth_utils import require_admin
+from auth_utils import get_current_user, require_seller_or_admin
 from config import get_cloudinary_config
-from db import get_db, serialize_product
+from db import get_db, get_seller_store_map, serialize_product
 
 ALLOWED_IMAGE_MIMES = {
     "image/jpeg": ".jpg",
@@ -86,7 +86,22 @@ def list_products():
             {"id": r["id"], "author": r["author"], "rating": r["rating"], "text": r["text"]}
         )
 
-    items = [serialize_product(p, reviews_by_product.get(p["id"], [])) for p in rows]
+    store_map = get_seller_store_map(db)
+    items = [
+        serialize_product(
+            p,
+            reviews_by_product.get(p["id"], []),
+            seller_store_name=store_map.get(p["seller_id"]) if "seller_id" in p.keys() else None,
+        )
+        for p in rows
+    ]
+
+    if (request.args.get("mine") or "").strip() == "1":
+        user = get_current_user()
+        if not user:
+            return jsonify({"error": "Authentication required"}), 401
+        if (user["role"] or "customer") != "admin":
+            items = [p for p in items if p.get("seller_id") == user["id"]]
 
     q = (request.args.get("q") or "").strip().lower()
     category = (request.args.get("category") or "").strip()
@@ -130,8 +145,9 @@ def list_products():
 
 
 @products_bp.route("", methods=["POST"])
-@require_admin
+@require_seller_or_admin
 def create_product():
+    user = get_current_user()
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
     category = (data.get("category") or "Electronics").strip()
@@ -174,8 +190,8 @@ def create_product():
     cur = db.execute(
         """
         INSERT INTO products
-            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock)
-        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?)
+            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock, seller_id)
+        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?, ?)
         RETURNING id
         """,
         (
@@ -192,21 +208,27 @@ def create_product():
             delivery_days,
             tags,
             stock,
+            user["id"],
         ),
     )
     new_id = cur.fetchone()["id"]
     db.commit()
     new_row = db.execute("SELECT * FROM products WHERE id = ?", (new_id,)).fetchone()
-    return jsonify(serialize_product(new_row, [])), 201
+    store_map = get_seller_store_map(db)
+    return jsonify(serialize_product(new_row, [], seller_store_name=store_map.get(user["id"]))), 201
 
 
 @products_bp.route("/<int:product_id>", methods=["PUT"])
-@require_admin
+@require_seller_or_admin
 def update_product(product_id):
+    user = get_current_user()
     db = get_db()
     existing = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
     if not existing:
         return jsonify({"error": "Product not found"}), 404
+    existing_seller_id = existing["seller_id"] if "seller_id" in existing.keys() else None
+    if (user["role"] or "customer") != "admin" and existing_seller_id != user["id"]:
+        return jsonify({"error": "You can only edit your own products"}), 403
 
     data = request.get_json(silent=True) or {}
     name = (data.get("name") if "name" in data else existing["name"])
@@ -269,16 +291,27 @@ def update_product(product_id):
     updated = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
     review_rows = db.execute("SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC", (product_id,)).fetchall()
     reviews_list = [{"id": r["id"], "author": r["author"], "rating": r["rating"], "text": r["text"]} for r in review_rows]
-    return jsonify(serialize_product(updated, reviews_list))
+    store_map = get_seller_store_map(db)
+    return jsonify(
+        serialize_product(
+            updated,
+            reviews_list,
+            seller_store_name=store_map.get(updated["seller_id"]) if "seller_id" in updated.keys() else None,
+        )
+    )
 
 
 @products_bp.route("/<int:product_id>", methods=["DELETE"])
-@require_admin
+@require_seller_or_admin
 def delete_product(product_id):
+    user = get_current_user()
     db = get_db()
-    existing = db.execute("SELECT id FROM products WHERE id = ?", (product_id,)).fetchone()
+    existing = db.execute("SELECT id, seller_id FROM products WHERE id = ?", (product_id,)).fetchone()
     if not existing:
         return jsonify({"error": "Product not found"}), 404
+    existing_seller_id = existing["seller_id"] if "seller_id" in existing.keys() else None
+    if (user["role"] or "customer") != "admin" and existing_seller_id != user["id"]:
+        return jsonify({"error": "You can only delete your own products"}), 403
 
     db.execute("DELETE FROM products WHERE id = ?", (product_id,))
     db.commit()
@@ -286,7 +319,7 @@ def delete_product(product_id):
 
 
 @products_bp.route("/upload-image", methods=["POST"])
-@require_admin
+@require_seller_or_admin
 def upload_product_image():
     file_obj = request.files.get("image")
     if not file_obj or not file_obj.filename:

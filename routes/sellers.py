@@ -1,0 +1,228 @@
+import json
+from flask import Blueprint, jsonify, request
+from auth_utils import get_current_user, require_admin, require_auth, require_seller_or_admin
+from db import get_db, serialize_seller_profile
+
+sellers_bp = Blueprint("sellers", __name__)
+
+
+@sellers_bp.route("/api/seller/apply", methods=["POST"])
+@require_auth
+def apply_seller():
+    user = get_current_user()
+    data = request.get_json(silent=True) or {}
+    store_name = (data.get("store_name") or "").strip()
+    description = (data.get("description") or "").strip()
+    phone = (data.get("phone") or "").strip()
+    pickup_address = (data.get("pickup_address") or "").strip()
+
+    if not store_name or not phone or not pickup_address:
+        return jsonify({"error": "Store name, phone, and pickup address are required"}), 400
+
+    db = get_db()
+    existing = db.execute("SELECT * FROM seller_profiles WHERE user_id = ?", (user["id"],)).fetchone()
+    if existing and existing["status"] == "approved":
+        return jsonify({"error": "Your seller account is already approved"}), 409
+
+    if existing:
+        db.execute(
+            """
+            UPDATE seller_profiles
+            SET store_name = ?, description = ?, phone = ?, pickup_address = ?, status = 'pending', reviewed_at = NULL
+            WHERE user_id = ?
+            """,
+            (store_name, description, phone, pickup_address, user["id"]),
+        )
+    else:
+        db.execute(
+            """
+            INSERT INTO seller_profiles (user_id, store_name, description, phone, pickup_address, status, commission_rate)
+            VALUES (?, ?, ?, ?, ?, 'pending', 10.0)
+            """,
+            (user["id"], store_name, description, phone, pickup_address),
+        )
+    db.commit()
+    profile = db.execute("SELECT * FROM seller_profiles WHERE user_id = ?", (user["id"],)).fetchone()
+    return jsonify({"profile": serialize_seller_profile(profile)}), 201 if not existing else 200
+
+
+@sellers_bp.route("/api/seller/status", methods=["GET"])
+@require_auth
+def seller_status():
+    user = get_current_user()
+    db = get_db()
+    profile = db.execute("SELECT * FROM seller_profiles WHERE user_id = ?", (user["id"],)).fetchone()
+    return jsonify(
+        {
+            "role": user["role"] or "customer",
+            "profile": serialize_seller_profile(profile),
+        }
+    )
+
+
+@sellers_bp.route("/api/admin/seller-applications", methods=["GET"])
+@require_admin
+def list_seller_applications():
+    status_filter = (request.args.get("status") or "").strip().lower()
+    db = get_db()
+    base_sql = """
+        SELECT sp.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
+        FROM seller_profiles sp
+        JOIN users u ON u.id = sp.user_id
+    """
+    params = []
+    if status_filter in ("pending", "approved", "rejected", "suspended"):
+        base_sql += " WHERE sp.status = ?"
+        params.append(status_filter)
+    base_sql += " ORDER BY sp.created_at DESC, sp.id DESC"
+    rows = db.execute(base_sql, params).fetchall()
+
+    results = []
+    for r in rows:
+        item = serialize_seller_profile(r)
+        item["user_name"] = r["user_name"]
+        item["user_email"] = r["user_email"]
+        item["user_role"] = r["user_role"] or "customer"
+        results.append(item)
+    return jsonify(results)
+
+
+@sellers_bp.route("/api/admin/seller-applications/<int:profile_id>/approve", methods=["POST"])
+@require_admin
+def approve_seller_application(profile_id):
+    db = get_db()
+    profile = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    if not profile:
+        return jsonify({"error": "Seller application not found"}), 404
+
+    db.execute(
+        "UPDATE seller_profiles SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (profile_id,),
+    )
+    target_user = db.execute("SELECT id, role FROM users WHERE id = ?", (profile["user_id"],)).fetchone()
+    if target_user and (target_user["role"] or "customer") != "admin":
+        db.execute("UPDATE users SET role = 'seller' WHERE id = ?", (profile["user_id"],))
+    db.commit()
+
+    updated = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    return jsonify({"profile": serialize_seller_profile(updated)})
+
+
+@sellers_bp.route("/api/admin/seller-applications/<int:profile_id>/reject", methods=["POST"])
+@require_admin
+def reject_seller_application(profile_id):
+    db = get_db()
+    profile = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    if not profile:
+        return jsonify({"error": "Seller application not found"}), 404
+
+    db.execute(
+        "UPDATE seller_profiles SET status = 'rejected', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (profile_id,),
+    )
+    db.commit()
+
+    updated = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    return jsonify({"profile": serialize_seller_profile(updated)})
+
+
+@sellers_bp.route("/api/admin/sellers/<int:profile_id>/suspend", methods=["POST"])
+@require_admin
+def suspend_seller(profile_id):
+    db = get_db()
+    profile = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    if not profile:
+        return jsonify({"error": "Seller profile not found"}), 404
+
+    db.execute(
+        "UPDATE seller_profiles SET status = 'suspended', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (profile_id,),
+    )
+    target_user = db.execute("SELECT id, role FROM users WHERE id = ?", (profile["user_id"],)).fetchone()
+    if target_user and (target_user["role"] or "customer") != "admin":
+        db.execute("UPDATE users SET role = 'customer' WHERE id = ?", (profile["user_id"],))
+    db.commit()
+
+    updated = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    return jsonify({"profile": serialize_seller_profile(updated)})
+
+
+@sellers_bp.route("/api/seller/earnings", methods=["GET"])
+@require_seller_or_admin
+def seller_earnings():
+    user = get_current_user()
+    role = user["role"] or "customer"
+    db = get_db()
+
+    # Build product_id -> seller_id and seller_id -> commission_rate maps
+    product_rows = db.execute("SELECT id, seller_id FROM products").fetchall()
+    product_seller = {p["id"]: p["seller_id"] for p in product_rows}
+
+    profile_rows = db.execute("SELECT user_id, commission_rate FROM seller_profiles").fetchall()
+    commission_by_seller = {
+        r["user_id"]: (float(r["commission_rate"]) if r["commission_rate"] is not None else 10.0)
+        for r in profile_rows
+    }
+
+    orders = db.execute("SELECT order_id, status, items_json FROM orders").fetchall()
+    valid_orders = [o for o in orders if o["status"] != "Cancelled"]
+
+    if role == "admin":
+        gross_sales = 0.0
+        platform_fee = 0.0
+        matching_orders = set()
+        for o in valid_orders:
+            try:
+                items = json.loads(o["items_json"])
+            except (TypeError, ValueError):
+                items = []
+            for item in items:
+                pid = item.get("id")
+                line_total = float(item.get("price", 0) or 0) * int(item.get("qty", 1) or 1)
+                seller_id = product_seller.get(pid)
+                rate = commission_by_seller.get(seller_id, 10.0)
+                gross_sales += line_total
+                platform_fee += line_total * (rate / 100.0)
+                matching_orders.add(o["order_id"])
+        gross_sales = round(gross_sales, 2)
+        platform_fee = round(platform_fee, 2)
+        net_payout = round(gross_sales - platform_fee, 2)
+        return jsonify(
+            {
+                "scope": "platform",
+                "commission_rate": 10.0,
+                "orders_count": len(matching_orders),
+                "gross_sales": gross_sales,
+                "platform_fee": platform_fee,
+                "platform_commission_earned": platform_fee,
+                "net_payout": net_payout,
+            }
+        )
+
+    rate = commission_by_seller.get(user["id"], 10.0)
+    gross_sales = 0.0
+    matching_orders = set()
+    for o in valid_orders:
+        try:
+            items = json.loads(o["items_json"])
+        except (TypeError, ValueError):
+            items = []
+        for item in items:
+            pid = item.get("id")
+            if product_seller.get(pid) == user["id"]:
+                line_total = float(item.get("price", 0) or 0) * int(item.get("qty", 1) or 1)
+                gross_sales += line_total
+                matching_orders.add(o["order_id"])
+    gross_sales = round(gross_sales, 2)
+    platform_fee = round(gross_sales * (rate / 100.0), 2)
+    net_payout = round(gross_sales - platform_fee, 2)
+    return jsonify(
+        {
+            "scope": "seller",
+            "commission_rate": rate,
+            "orders_count": len(matching_orders),
+            "gross_sales": gross_sales,
+            "platform_fee": platform_fee,
+            "net_payout": net_payout,
+        }
+    )

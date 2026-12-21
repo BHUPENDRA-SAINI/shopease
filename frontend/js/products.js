@@ -149,9 +149,13 @@ function getStockBadge(stock) {
     return "";
 }
 
+function canManageCatalog() {
+    return state.user?.role === "admin" || state.user?.role === "seller";
+}
+
 export function openAdminModal() {
-    if (state.user?.role !== "admin") {
-        showToast("Admin access required");
+    if (!canManageCatalog()) {
+        showToast("Seller or admin access required");
         return;
     }
     const form = document.getElementById("admin-form");
@@ -217,12 +221,16 @@ export async function handleImageFileUpload(input) {
 }
 
 export function openEditProductModal(id) {
-    if (state.user?.role !== "admin") {
-        showToast("Admin access required");
+    if (!canManageCatalog()) {
+        showToast("Seller or admin access required");
         return;
     }
     const p = getProduct(id);
     if (!p) return;
+    if (state.user?.role !== "admin" && p.seller_id !== state.user?.id) {
+        showToast("You can only edit your own products");
+        return;
+    }
     document.getElementById("adm-product-id").value = String(p.id);
     document.getElementById("adm-name").value = p.name || "";
     document.getElementById("adm-brand").value = p.brand || "";
@@ -256,11 +264,15 @@ export function closeAdminModal() {
 }
 
 export async function deleteProduct(id) {
-    if (state.user?.role !== "admin") {
-        showToast("Admin access required");
+    if (!canManageCatalog()) {
+        showToast("Seller or admin access required");
         return;
     }
     const p = getProduct(id);
+    if (p && state.user?.role !== "admin" && p.seller_id !== state.user?.id) {
+        showToast("You can only delete your own products");
+        return;
+    }
     const label = p ? `"${p.name}"` : `product #${id}`;
     if (!window.confirm(`Delete ${label} from the catalog?`)) return;
 
@@ -277,32 +289,74 @@ export async function deleteProduct(id) {
     }
 }
 
+export async function approveSellerApp(profileId) {
+    try {
+        await api(`/api/admin/seller-applications/${profileId}/approve`, { method: "POST" });
+        showToast("Seller application approved!");
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function rejectSellerApp(profileId) {
+    try {
+        await api(`/api/admin/seller-applications/${profileId}/reject`, { method: "POST" });
+        showToast("Seller application rejected");
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function suspendSellerAccount(profileId) {
+    if (!window.confirm("Suspend this seller and revert their account to customer?")) return;
+    try {
+        await api(`/api/admin/sellers/${profileId}/suspend`, { method: "POST" });
+        showToast("Seller suspended");
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
 export async function renderAdminDashboard() {
     const el = document.getElementById("admin-dashboard-content");
     if (!el) return;
 
-    if (state.user?.role !== "admin") {
+    if (!canManageCatalog()) {
         el.innerHTML = `
             <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-10 text-center max-w-lg mx-auto">
                 <div class="text-4xl mb-3">🛡️</div>
-                <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Admin access required</h2>
-                <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">Sign in with an administrator account to manage inventory, stock levels, and store metrics.</p>
+                <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Seller or admin access required</h2>
+                <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">Sign in as an approved seller or administrator to manage inventory, earnings, and store metrics.</p>
                 ${config.demoAdminEnabled ? `
                 <button onclick="loginDemoAdmin().then(() => renderAdminDashboard())" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
                     🛡️ 1-Click Demo Admin Login
                 </button>` : `
                 <button onclick="switchAuthTab('login'); openAuthModal();" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
-                    Sign In as Admin
+                    Sign In
                 </button>`}
             </div>`;
         return;
     }
 
+    const isAdminUser = state.user?.role === "admin";
     el.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6">Loading store analytics...</div>`;
 
     try {
-        const analytics = await api("/api/admin/analytics");
-        const rowsHtml = state.products.map((p) => {
+        const requests = [
+            api("/api/admin/analytics"),
+            api("/api/seller/earnings")
+        ];
+        if (isAdminUser) requests.push(api("/api/admin/seller-applications"));
+        const [analytics, earnings, applications = []] = await Promise.all(requests);
+
+        const visibleProducts = isAdminUser
+            ? state.products
+            : state.products.filter((p) => p.seller_id === state.user.id);
+
+        const rowsHtml = visibleProducts.map((p) => {
             const stock = p.stock ?? 15;
             const stockBadge = stock <= 0
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
@@ -332,6 +386,48 @@ export async function renderAdminDashboard() {
                 </tr>`;
         }).join("");
 
+        const appsSectionHtml = isAdminUser ? `
+            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
+                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex items-center justify-between">
+                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Seller Applications (${applications.length})</h2>
+                    <span class="text-xs text-slate-500 dark:text-[#9E9EB3]">Founder Moderation</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                            <tr>
+                                <th class="px-4 py-3">Store</th>
+                                <th class="px-4 py-3">Owner</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${applications.length === 0
+                                ? `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-[#9E9EB3]">No seller applications yet.</td></tr>`
+                                : applications.map((a) => {
+                                    const badge = a.status === "approved"
+                                        ? `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[11px] font-bold">Approved</span>`
+                                        : a.status === "pending"
+                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[11px] font-bold">Pending</span>`
+                                            : `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">${escapeHTML(a.status)}</span>`;
+                                    return `
+                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10">
+                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-[#9E9EB3]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div></td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold">${escapeHTML(a.user_name || "")}</div><div class="text-[#9E9EB3]">${escapeHTML(a.user_email || "")}</div></td>
+                                        <td class="px-4 py-3 whitespace-nowrap">${badge}</td>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                                            ${a.status !== "approved" ? `<button onclick="approveSellerApp(${a.id})" class="px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button>` : ""}
+                                            ${a.status === "pending" ? `<button onclick="rejectSellerApp(${a.id})" class="px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
+                                            ${a.status === "approved" && a.user_role !== "admin" ? `<button onclick="suspendSellerAccount(${a.id})" class="px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Suspend</button>` : ""}
+                                        </td>
+                                    </tr>`;
+                                }).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            </div>` : "";
+
         el.innerHTML = `
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
@@ -352,6 +448,23 @@ export async function renderAdminDashboard() {
                 </div>
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
+                    <div class="text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
+                </div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Commission" : `Platform Fee (${earnings.commission_rate}%)`}</div>
+                    <div class="text-xl font-extrabold text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                </div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
+                    <div class="text-xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                </div>
+            </div>
+
+            ${appsSectionHtml}
+
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
                     <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
@@ -365,7 +478,7 @@ export async function renderAdminDashboard() {
 
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
                 <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${state.products.length})</h2>
+                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${visibleProducts.length})</h2>
                     <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
                 </div>
                 <div class="overflow-x-auto">
@@ -939,6 +1052,7 @@ export function renderProducts() {
                         <div>
                             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
                             <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
                             <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
                                 <span class="font-bold text-amber-400">${p.rating} ${renderStars(p.rating)}</span>
                                 <span class="text-slate-500 dark:text-[#A1A1B5]">(${p.reviews})</span>
@@ -990,6 +1104,7 @@ export function renderProducts() {
                     <div>
                         <div class="text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")}</div>
                         <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5">${escapeHTML(p.name)}</h3>
+                        <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
                         <div class="flex items-center gap-2 text-xs text-amber-400 font-bold mt-1 flex-wrap">
                             <span>★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></span>
                             ${getStockBadge(p.stock)}
@@ -1055,6 +1170,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                     <span class="text-xs font-semibold text-amber-500">★ ${p.rating} (${p.reviews + reviews.length} reviews)</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
+                <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
                 <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
                     <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D9B06C]">${formatINR(p.price)}</span>
                     ${p.mrp > p.price ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
