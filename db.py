@@ -734,6 +734,14 @@ def init_db(db_path=None, database_url=None):
         db.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_user_product ON reviews (user_id, product_id) WHERE user_id IS NOT NULL"
         )
+        db.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_products_fts ON products
+            USING GIN (to_tsvector('english', coalesce(name, '') || ' ' || coalesce(category, '') || ' ' || coalesce(description, '')))
+            """
+        )
+        db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
     else:
         db._conn.executescript(
             """
@@ -890,6 +898,8 @@ def init_db(db_path=None, database_url=None):
         db.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_user_product ON reviews (user_id, product_id) WHERE user_id IS NOT NULL"
         )
+        db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
 
     for p in SEED_PRODUCTS:
         existing = db.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()

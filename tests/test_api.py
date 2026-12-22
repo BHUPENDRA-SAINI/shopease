@@ -1218,6 +1218,116 @@ def test_verified_reviews_eligibility_breakdown_upsert_and_delete(app, client, m
     assert admin.delete(f"/api/reviews/{rid2}").status_code == 200
 
 
+def test_smart_search_suggestions_facets_filters_and_sorting(app, client):
+    admin = app.test_client()
+    assert admin.post("/api/auth/demo-admin").status_code == 200
+
+    # Create a dedicated seller and two custom products for deterministic ranking/filtering
+    seller = app.test_client()
+    assert seller.post(
+        "/api/auth/signup",
+        json={"name": "Aero Seller", "email": "aero@example.com", "password": "password123"},
+    ).status_code == 201
+    seller_id = seller.get("/api/auth/me").get_json()["user"]["id"]
+    app_id = seller.post(
+        "/api/seller/apply",
+        json={"store_name": "Aero Studio", "description": "Audio", "phone": "9000011111", "pickup_address": "BLR"},
+    ).get_json()["profile"]["id"]
+    assert admin.post(f"/api/admin/seller-applications/{app_id}/approve").status_code == 200
+
+    # Title match product (price 1500, in stock)
+    p_title = seller.post(
+        "/api/products",
+        json={
+            "name": "Nebula Synth Dock",
+            "category": "Electronics",
+            "price": 1500,
+            "stock": 8,
+            "description": "Compact USB hub for desks",
+        },
+    ).get_json()
+    # Description-only match product (price 900, out of stock)
+    p_desc = admin.post(
+        "/api/products",
+        json={
+            "name": "Minimal Desk Mat",
+            "category": "Home",
+            "price": 900,
+            "stock": 0,
+            "description": "Pairs nicely with any nebula keyboard setup",
+        },
+    ).get_json()
+
+    # 1. Keyword search matches title, description & partial prefix, ranking title match first
+    full = client.get("/api/products?q=nebula").get_json()
+    ids = [p["id"] for p in full]
+    assert p_title["id"] in ids and p_desc["id"] in ids
+    assert ids.index(p_title["id"]) < ids.index(p_desc["id"])
+
+    # Partial prefix match ("sho" -> "shoes")
+    prefix = client.get("/api/products?q=sho").get_json()
+    assert any("shoe" in p["name"].lower() for p in prefix)
+
+    # 2. Faceted filters individually and combined
+    in_stock_only = client.get("/api/products?q=nebula&in_stock=1").get_json()
+    assert [p["id"] for p in in_stock_only] == [p_title["id"]]
+
+    by_seller = client.get(f"/api/products?seller_id={seller_id}").get_json()
+    assert [p["id"] for p in by_seller] == [p_title["id"]]
+
+    by_cat_price = client.get("/api/products?category=Electronics,Home&min_price=800&max_price=1600").get_json()
+    assert all(p["category"] in ("Electronics", "Home") and 800 <= p["price"] <= 1600 for p in by_cat_price)
+
+    # Give p_title a Delivered 5-star review and verify min_rating=4
+    buyer = app.test_client()
+    assert buyer.post(
+        "/api/auth/signup",
+        json={"name": "Rater", "email": "rater@example.com", "password": "password123"},
+    ).status_code == 201
+    oid = buyer.post(
+        "/api/orders",
+        json={
+            "items": [{"id": p_title["id"], "qty": 1}],
+            "address": {"name": "Rater", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    ).get_json()["orderId"]
+    for _ in range(3):
+        assert admin.patch(f"/api/orders/{oid}/advance").status_code == 200
+    assert buyer.post(f"/api/products/{p_title['id']}/reviews", json={"rating": 5, "comment": "Super!"}).status_code == 201
+
+    rated = client.get("/api/products?min_rating=4").get_json()
+    assert any(p["id"] == p_title["id"] for p in rated)
+    assert all(p["avg_rating"] >= 4.0 for p in rated)
+
+    # 3. Sorting
+    asc = client.get("/api/products?sort=price_asc").get_json()
+    assert [p["price"] for p in asc] == sorted(p["price"] for p in asc)
+
+    desc = client.get("/api/products?sort=price_desc").get_json()
+    assert [p["price"] for p in desc] == sorted((p["price"] for p in desc), reverse=True)
+
+    rating_desc = client.get("/api/products?sort=rating_desc").get_json()
+    assert rating_desc[0]["id"] == p_title["id"]
+
+    # Malformed numeric filter ignored gracefully
+    assert client.get("/api/products?min_price=abc&max_price=xyz").status_code == 200
+
+    # 4. Suggestions endpoint
+    assert client.get("/api/products/suggestions?q=a").get_json() == []
+    sug = client.get("/api/products/suggestions?q=pro").get_json()
+    assert 1 <= len(sug) <= 6
+    assert {"id", "title", "category", "price", "image", "avg_rating", "seller_store_name"}.issubset(sug[0].keys())
+
+    # 5. Facets endpoint
+    facets = client.get("/api/products/facets").get_json()
+    all_products = client.get("/api/products").get_json()
+    assert sum(c["count"] for c in facets["categories"]) == len(all_products)
+    assert facets["price_range"]["min"] == min(p["price"] for p in all_products)
+    assert facets["price_range"]["max"] == max(p["price"] for p in all_products)
+    assert any(s["store_name"] == "Aero Studio" and s["count"] == 1 for s in facets["sellers"])
+
+
 
 
 

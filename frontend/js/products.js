@@ -41,6 +41,7 @@ export async function loadProducts() {
         state.products = await api("/api/products");
         clearTimeout(wakeTimer);
         syncPriceRangeBounds();
+        loadFacets();
         renderCategories();
         renderBrandFilters();
         renderHeroFeatured();
@@ -605,47 +606,97 @@ export async function handleAddProduct(e) {
     }
 }
 
+let searchDebounceTimer = null;
+let lastSuggestionQuery = "";
+
+export async function loadFacets() {
+    try {
+        const facets = await api("/api/products/facets");
+        state.facets = facets;
+        const sel = document.getElementById("header-cat-select");
+        if (sel && Array.isArray(facets.categories) && facets.categories.length) {
+            const current = state.category || "All";
+            sel.innerHTML = `<option value="All">All</option>` + facets.categories
+                .map((c) => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)} (${c.count})</option>`)
+                .join("");
+            sel.value = current;
+        }
+    } catch {
+        // Non-fatal; catalog still renders from loaded products
+    }
+}
+
 export function handleSearch(val) {
     state.searchQuery = val.trim().toLowerCase();
     const desktopInput = document.getElementById("search-input");
     if (desktopInput && desktopInput.value !== val) desktopInput.value = val;
 
     document.getElementById("clear-search-btn")?.classList.toggle("hidden", !val);
-    renderSearchDropdown();
+    clearTimeout(searchDebounceTimer);
+    if (state.searchQuery.length < 2) {
+        renderSearchDropdown([]);
+    } else {
+        searchDebounceTimer = setTimeout(() => {
+            fetchAndRenderSuggestions(state.searchQuery);
+        }, 250);
+    }
     renderProducts();
     syncSearchUrl(true);
 }
 
+async function fetchAndRenderSuggestions(query) {
+    lastSuggestionQuery = query;
+    try {
+        const matches = await api(`/api/products/suggestions?q=${encodeURIComponent(query)}`);
+        if (lastSuggestionQuery === query && state.searchQuery === query) {
+            renderSearchDropdown(matches);
+        }
+    } catch {
+        renderSearchDropdown();
+    }
+}
+
 export function clearSearch() {
+    clearTimeout(searchDebounceTimer);
+    lastSuggestionQuery = "";
     handleSearch("");
     hideSearchDropdown();
 }
 
-export function renderSearchDropdown() {
+export function renderSearchDropdown(apiMatches = null) {
     const dropdown = document.getElementById("search-dropdown");
     if (!dropdown) return;
     const q = state.searchQuery;
-    if (!q) {
+    if (!q || q.length < 2) {
         dropdown.classList.add("hidden");
         return;
     }
 
-    const matches = state.products
-        .filter((p) => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
-        .slice(0, 5);
+    const matches = Array.isArray(apiMatches)
+        ? apiMatches
+        : state.products
+            .filter((p) =>
+                p.name.toLowerCase().includes(q) ||
+                p.category.toLowerCase().includes(q) ||
+                (p.seller_store_name || "").toLowerCase().includes(q)
+            )
+            .slice(0, 6);
 
     if (matches.length === 0) {
-        dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 text-center">No matching products for "${escapeHTML(q)}"</div>`;
+        dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 dark:text-[#9E9EB3] text-center">No matching products for "${escapeHTML(q)}"</div>`;
     } else {
-        dropdown.innerHTML = matches.map((p) => `
+        dropdown.innerHTML = matches.map((p) => {
+            const title = p.title || p.name || "";
+            return `
             <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-[#E4E4EC]/50 dark:hover:bg-[#1E1E2E] text-left transition cursor-pointer border-b border-[#D6D6E2] dark:border-white/10">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#E4E4EC]">
+                <img src="${escapeHTML(p.image)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#E4E4EC]">
                 <div class="flex-1 min-w-0">
-                    <div class="text-sm font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
-                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}</div>
+                    <div class="text-sm font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(title)}</div>
+                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}${p.seller_store_name ? ` · ${escapeHTML(p.seller_store_name)}` : ""}</div>
                 </div>
                 <div class="text-sm font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
-            </button>`).join("") + `
+            </button>`;
+        }).join("") + `
             <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#D9B06C] hover:bg-[#44142C]/10 dark:hover:bg-[#44142C]/40 text-center transition cursor-pointer">
                 View all results →
             </button>`;
@@ -717,6 +768,21 @@ export function toggleDeliveryFilter(days, checked) {
 export function toggleFreeShipping(checked) {
     state.freeShippingOnly = checked;
     renderProducts();
+    syncSearchUrl(true);
+}
+
+export function toggleInStock(checked) {
+    state.inStockOnly = Boolean(checked);
+    renderProducts();
+    syncSearchUrl(true);
+}
+
+export function filterBySeller(sellerId, storeName = "") {
+    state.sellerId = sellerId ? Number(sellerId) : null;
+    state.sellerStoreName = storeName || "";
+    renderProducts();
+    syncSearchUrl(true);
+    document.getElementById("products-section")?.scrollIntoView({ behavior: "smooth" });
 }
 
 export function setMinRating(rating) {
@@ -804,12 +870,16 @@ export function resetFilters() {
     state.narrowTag = null;
     state.maxDeliveryDays = null;
     state.freeShippingOnly = false;
+    state.inStockOnly = false;
+    state.sellerId = null;
+    state.sellerStoreName = "";
     state.sort = "featured";
     const sel = document.getElementById("header-cat-select");
     const rangeEl = document.getElementById("price-range");
     const labelEl = document.getElementById("price-range-label");
     const sortEl = document.getElementById("sort-select");
     const free = document.getElementById("filter-freeship");
+    const inStockEl = document.getElementById("filter-instock");
     const minIn = document.getElementById("min-price-input");
     const maxIn = document.getElementById("max-price-input");
     if (sel) sel.value = "All";
@@ -820,6 +890,7 @@ export function resetFilters() {
     if (labelEl) labelEl.textContent = formatINR(cap);
     if (sortEl) sortEl.value = "featured";
     if (free) free.checked = false;
+    if (inStockEl) inStockEl.checked = false;
     if (minIn) minIn.value = "";
     if (maxIn) maxIn.value = "";
     document.querySelectorAll(".discount-filter-btn").forEach((b) => b.classList.remove("bg-[#642444]", "text-white", "font-bold"));
@@ -872,6 +943,14 @@ function renderActiveFilterChips() {
     if (state.minRating > 0) chips.push({ label: `${state.minRating}★ & Up`, action: "clear-rating" });
     if (state.minDiscount > 0) chips.push({ label: `${state.minDiscount}%+ Off`, action: "clear-discount", val: String(state.minDiscount) });
     if (state.freeShippingOnly) chips.push({ label: "Free Shipping", action: "clear-freeship" });
+    if (state.inStockOnly) chips.push({ label: "In Stock Only", action: "clear-instock" });
+    if (state.minPrice > 0 || (state.catalogMaxPrice && state.maxPrice < state.catalogMaxPrice)) {
+        chips.push({ label: `${formatINR(state.minPrice)}–${formatINR(state.maxPrice)}`, action: "clear-price" });
+    }
+    if (state.sellerId) {
+        const label = state.sellerStoreName || (state.products.find((p) => p.seller_id === state.sellerId)?.seller_store_name) || `Seller #${state.sellerId}`;
+        chips.push({ label: `Store: ${label}`, action: "clear-seller" });
+    }
     if (state.narrowTag) chips.push({ label: state.narrowTag, action: "clear-narrow", val: state.narrowTag });
     state.selectedBrands.forEach((b) => chips.push({ label: b, action: "clear-brand", val: b }));
 
@@ -971,36 +1050,65 @@ function renderNarrowSearchStrip(list) {
 }
 
 export function renderProducts() {
+    const qTokens = state.searchQuery ? state.searchQuery.split(/\s+/).filter(Boolean) : [];
+    const scoreMap = new Map();
     let list = state.products.filter((p) => {
         const discountPct = p.mrp ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
         const matchCat = state.category === "All" || p.category === state.category;
         const matchPrice = p.price >= state.minPrice && p.price <= state.maxPrice;
-        const matchRating = p.rating >= state.minRating;
+        const liveRating = Number(p.review_count || 0) > 0 ? Number(p.avg_rating || 0) : Number(p.rating || 0);
+        const matchRating = state.minRating <= 0 || (Number(p.review_count || 0) > 0 ? Number(p.avg_rating || 0) >= state.minRating : liveRating >= state.minRating);
         const matchDiscount = discountPct >= state.minDiscount;
         const matchBrand = state.selectedBrands.length === 0 || state.selectedBrands.includes(p.brand || "ShopEase");
         const matchDelivery = !state.maxDeliveryDays || (p.deliveryDays ?? 2) <= state.maxDeliveryDays;
         const matchFreeShip = !state.freeShippingOnly || p.price >= 499;
+        const matchInStock = !state.inStockOnly || Number(p.stock ?? 15) > 0;
+        const matchSeller = !state.sellerId || p.seller_id === state.sellerId;
         const matchNarrow = !state.narrowTag || (p.tags || "").toLowerCase().includes(state.narrowTag.toLowerCase()) || p.category.toLowerCase() === state.narrowTag.toLowerCase();
-        const matchSearch = !state.searchQuery ||
-            p.name.toLowerCase().includes(state.searchQuery) ||
-            p.category.toLowerCase().includes(state.searchQuery) ||
-            p.description.toLowerCase().includes(state.searchQuery) ||
-            (p.brand || "").toLowerCase().includes(state.searchQuery) ||
-            (p.tags || "").toLowerCase().includes(state.searchQuery);
-        return matchCat && matchPrice && matchRating && matchDiscount && matchBrand && matchDelivery && matchFreeShip && matchNarrow && matchSearch;
+        let matchSearch = true;
+        if (qTokens.length > 0) {
+            const nameL = p.name.toLowerCase();
+            const catL = p.category.toLowerCase();
+            const descL = p.description.toLowerCase();
+            const brandL = (p.brand || "").toLowerCase();
+            const storeL = (p.seller_store_name || "").toLowerCase();
+            const tagsL = (p.tags || "").toLowerCase();
+            const hay = `${nameL} ${catL} ${descL} ${brandL} ${storeL} ${tagsL}`;
+            matchSearch = qTokens.every((t) => hay.includes(t));
+            if (matchSearch) {
+                let s = nameL.startsWith(state.searchQuery) ? 20 : 0;
+                if (nameL.includes(state.searchQuery)) s += 10;
+                for (const t of qTokens) {
+                    if (nameL.includes(t)) s += 5;
+                    if (catL.includes(t)) s += 2;
+                    if (brandL.includes(t) || storeL.includes(t)) s += 2;
+                    if (descL.includes(t)) s += 1;
+                }
+                scoreMap.set(p.id, s);
+            }
+        }
+        return matchCat && matchPrice && matchRating && matchDiscount && matchBrand && matchDelivery && matchFreeShip && matchInStock && matchSeller && matchNarrow && matchSearch;
     });
 
-    if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price);
-    else if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price);
-    else if (state.sort === "rating") list.sort((a, b) => b.rating - a.rating);
-    else if (state.sort === "discount") {
+    const effectiveSort = state.sort === "featured" && qTokens.length > 0 ? "relevance" : state.sort;
+    if (effectiveSort === "relevance" && qTokens.length > 0) {
+        list.sort((a, b) => (scoreMap.get(b.id) || 0) - (scoreMap.get(a.id) || 0));
+    } else if (effectiveSort === "newest") {
+        list.sort((a, b) => b.id - a.id);
+    } else if (effectiveSort === "price_asc" || effectiveSort === "price-asc") {
+        list.sort((a, b) => a.price - b.price);
+    } else if (effectiveSort === "price_desc" || effectiveSort === "price-desc") {
+        list.sort((a, b) => b.price - a.price);
+    } else if (effectiveSort === "rating_desc" || effectiveSort === "rating") {
+        list.sort((a, b) => (Number(b.avg_rating || 0) - Number(a.avg_rating || 0)) || (Number(b.review_count || 0) - Number(a.review_count || 0)) || (b.rating - a.rating));
+    } else if (effectiveSort === "discount") {
         list.sort((a, b) => ((b.mrp - b.price) / (b.mrp || 1)) - ((a.mrp - a.price) / (a.mrp || 1)));
     }
 
     const hasActiveFilters = state.category !== "All" || state.minPrice > 0 || state.maxPrice < (state.catalogMaxPrice || 25000) ||
         state.minRating > 0 || state.minDiscount > 0 || state.selectedBrands.length > 0 ||
         state.narrowTag !== null || state.maxDeliveryDays !== null ||
-        state.freeShippingOnly || Boolean(state.searchQuery);
+        state.freeShippingOnly || state.inStockOnly || Boolean(state.sellerId) || Boolean(state.searchQuery);
 
     document.getElementById("clear-filters-wrap")?.classList.toggle("hidden", !hasActiveFilters);
     document.getElementById("hero-banner")?.classList.toggle("hidden", hasActiveFilters);
@@ -1052,7 +1160,7 @@ export function renderProducts() {
                         <div>
                             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
                             <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
-                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                             <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
                                 ${renderCardRating(p, true)}
                                 ${p.boughtLabel ? `<span class="text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
@@ -1103,7 +1211,7 @@ export function renderProducts() {
                     <div>
                         <div class="text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")}</div>
                         <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5">${escapeHTML(p.name)}</h3>
-                        <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
+                        <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                         <div class="flex items-center gap-2 text-xs font-bold mt-1 flex-wrap">
                             ${renderCardRating(p, false)}
                             ${getStockBadge(p.stock)}
@@ -1169,7 +1277,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                     <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-[#9E9EB3]">No reviews yet</span>`}</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
-                <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
+                <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                 <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
                     <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D9B06C]">${formatINR(p.price)}</span>
                     ${p.mrp > p.price ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}

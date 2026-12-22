@@ -69,6 +69,8 @@ import {
     toggleBrand,
     toggleDeliveryFilter,
     toggleFreeShipping,
+    toggleInStock,
+    filterBySeller,
     toggleMobileFilters,
     toggleNarrowTag,
     toggleShowAllBrands,
@@ -218,6 +220,8 @@ Object.assign(window, {
     toggleBrand,
     toggleDeliveryFilter,
     toggleFreeShipping,
+    toggleInStock,
+    filterBySeller,
     toggleMobileFilters,
     toggleNarrowTag,
     toggleShowAllBrands,
@@ -288,6 +292,15 @@ document.addEventListener("click", (e) => {
         else if (chipAction === "clear-rating") setMinRating(0);
         else if (chipAction === "clear-discount") setMinDiscount(Number(chipVal));
         else if (chipAction === "clear-freeship") toggleFreeShipping(false);
+        else if (chipAction === "clear-instock") {
+            const el = document.getElementById("filter-instock");
+            if (el) el.checked = false;
+            toggleInStock(false);
+        }
+        else if (chipAction === "clear-price") {
+            setPriceBracket(0, state.catalogMaxPrice || 25000);
+        }
+        else if (chipAction === "clear-seller") filterBySeller(null);
         else if (chipAction === "clear-narrow") toggleNarrowTag(chipVal);
         else if (chipAction === "clear-brand") toggleBrand(chipVal, false);
         return;

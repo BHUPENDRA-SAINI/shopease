@@ -74,12 +74,81 @@ def _upload_to_cloudinary(data_uri, cloud_name, api_key, api_secret, folder="sho
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 
 
-@products_bp.route("", methods=["GET"])
-def list_products():
-    db = get_db()
-    rows = db.execute("SELECT * FROM products ORDER BY is_custom DESC, id ASC").fetchall()
-    review_rows = db.execute("SELECT * FROM reviews ORDER BY id DESC").fetchall()
+def _score_product_match(product, tokens, raw_q_lower):
+    """Score a product dict for SQLite/Python tokenized full-text relevance."""
+    name_l = (product.get("name") or "").lower()
+    cat_l = (product.get("category") or "").lower()
+    desc_l = (product.get("description") or "").lower()
+    brand_l = (product.get("brand") or "").lower()
+    store_l = (product.get("seller_store_name") or "").lower()
+    tags_l = (product.get("tags") or "").lower()
+    combined = f"{name_l} {cat_l} {desc_l} {brand_l} {store_l} {tags_l}"
 
+    for tok in tokens:
+        if tok not in combined:
+            return None
+
+    score = 0.0
+    if name_l.startswith(raw_q_lower):
+        score += 20.0
+    if raw_q_lower in name_l:
+        score += 10.0
+    for tok in tokens:
+        if tok in name_l:
+            score += 5.0
+        if tok in cat_l:
+            score += 2.5
+        if tok in brand_l or tok in store_l:
+            score += 2.0
+        if tok in tags_l:
+            score += 1.5
+        if tok in desc_l:
+            score += 1.0
+    return score
+
+
+def _fetch_products_with_reviews(db, raw_q=""):
+    """Load products with seller store names and reviews, using Postgres FTS ranking when applicable."""
+    pg_scores = {}
+    if raw_q and db.is_postgres:
+        like_pat = f"%{raw_q}%"
+        prefix_pat = f"{raw_q}%"
+        rows = db.execute(
+            """
+            SELECT p.*,
+                   sp.store_name AS seller_store_name,
+                   (
+                       ts_rank(
+                           setweight(to_tsvector('english', coalesce(p.name, '')), 'A') ||
+                           setweight(to_tsvector('english', coalesce(p.category, '')), 'B') ||
+                           setweight(to_tsvector('english', coalesce(p.description, '')), 'C'),
+                           websearch_to_tsquery('english', ?)
+                       )
+                       + CASE WHEN lower(p.name) LIKE lower(?) THEN 1.5
+                              WHEN lower(p.name) LIKE lower(?) THEN 0.8
+                              ELSE 0.0 END
+                   ) AS fts_score
+            FROM products p
+            LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+            WHERE (
+                to_tsvector('english', coalesce(p.name, '') || ' ' || coalesce(p.category, '') || ' ' || coalesce(p.description, ''))
+                @@ websearch_to_tsquery('english', ?)
+                OR p.name ILIKE ?
+                OR p.category ILIKE ?
+                OR p.description ILIKE ?
+                OR p.brand ILIKE ?
+                OR COALESCE(sp.store_name, 'ShopEase Official') ILIKE ?
+            )
+            ORDER BY fts_score DESC, p.is_custom DESC, p.id ASC
+            """,
+            (raw_q, prefix_pat, like_pat, raw_q, like_pat, like_pat, like_pat, like_pat, like_pat),
+        ).fetchall()
+        for r in rows:
+            pg_scores[r["id"]] = float(r["fts_score"] or 0.0)
+    else:
+        rows = db.execute("SELECT * FROM products ORDER BY is_custom DESC, id ASC").fetchall()
+
+    review_rows = db.execute("SELECT * FROM reviews ORDER BY created_at DESC, id DESC").fetchall()
     current_user = get_current_user()
     reviews_by_product = {}
     for r in review_rows:
@@ -96,6 +165,86 @@ def list_products():
         )
         for p in rows
     ]
+    return items, pg_scores
+
+
+@products_bp.route("/suggestions", methods=["GET"])
+def product_suggestions():
+    raw_q = (request.args.get("q") or "").strip()
+    if len(raw_q) < 2:
+        return jsonify([])
+
+    db = get_db()
+    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q)
+    raw_q_lower = raw_q.lower()
+    tokens = [t for t in raw_q_lower.split() if t]
+
+    scored = []
+    for p in items:
+        if db.is_postgres:
+            score = pg_scores.get(p["id"], 0.0)
+        else:
+            score = _score_product_match(p, tokens, raw_q_lower)
+            if score is None:
+                continue
+        scored.append((score, p))
+
+    scored.sort(key=lambda pair: (pair[0], pair[1]["avg_rating"], pair[1]["review_count"]), reverse=True)
+    top = [
+        {
+            "id": p["id"],
+            "title": p["name"],
+            "name": p["name"],
+            "category": p["category"],
+            "price": p["price"],
+            "image": p["image"],
+            "fallback": p["fallback"],
+            "avg_rating": p["avg_rating"],
+            "seller_store_name": p["seller_store_name"],
+        }
+        for _score, p in scored[:6]
+    ]
+    return jsonify(top)
+
+
+@products_bp.route("/facets", methods=["GET"])
+def product_facets():
+    db = get_db()
+    rows = db.execute("SELECT category, price, seller_id FROM products").fetchall()
+    store_map = get_seller_store_map(db)
+
+    cat_counts = {}
+    seller_counts = {}
+    prices = []
+    for r in rows:
+        cat = r["category"] or "Uncategorized"
+        cat_counts[cat] = cat_counts.get(cat, 0) + 1
+        prices.append(int(r["price"] or 0))
+        sid = r["seller_id"] if "seller_id" in r.keys() else None
+        if sid is not None:
+            seller_counts[sid] = seller_counts.get(sid, 0) + 1
+
+    categories = [{"name": name, "count": count} for name, count in sorted(cat_counts.items())]
+    sellers = [
+        {
+            "seller_id": sid,
+            "store_name": store_map.get(sid) or "ShopEase Official",
+            "count": count,
+        }
+        for sid, count in sorted(seller_counts.items(), key=lambda x: (-x[1], store_map.get(x[0]) or ""))
+    ]
+    price_range = {
+        "min": min(prices) if prices else 0,
+        "max": max(prices) if prices else 0,
+    }
+    return jsonify({"categories": categories, "price_range": price_range, "sellers": sellers})
+
+
+@products_bp.route("", methods=["GET"])
+def list_products():
+    db = get_db()
+    raw_q = (request.args.get("q") or "").strip()
+    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q)
 
     if (request.args.get("mine") or "").strip() == "1":
         user = get_current_user()
@@ -104,42 +253,89 @@ def list_products():
         if (user["role"] or "customer") != "admin":
             items = [p for p in items if p.get("seller_id") == user["id"]]
 
-    q = (request.args.get("q") or "").strip().lower()
+    scores_by_id = {}
+    if raw_q:
+        if db.is_postgres:
+            scores_by_id = pg_scores
+        else:
+            q_lower = raw_q.lower()
+            tokens = [t for t in q_lower.split() if t]
+            matched = []
+            for p in items:
+                score = _score_product_match(p, tokens, q_lower)
+                if score is not None:
+                    scores_by_id[p["id"]] = score
+                    matched.append(p)
+            items = matched
+
     category = (request.args.get("category") or "").strip()
     brand = (request.args.get("brand") or "").strip()
-    sort = (request.args.get("sort") or "").strip()
+    sort = (request.args.get("sort") or "").strip().lower()
+    in_stock = (request.args.get("in_stock") or "").strip().lower()
 
-    if q:
-        items = [p for p in items if q in p["name"].lower() or q in p["category"].lower() or q in p["description"].lower() or q in p["brand"].lower()]
-    if category and category != "All":
-        items = [p for p in items if p["category"].lower() == category.lower()]
+    if category and category.lower() != "all":
+        wanted_cats = {c.strip().lower() for c in category.split(",") if c.strip() and c.strip().lower() != "all"}
+        if wanted_cats:
+            items = [p for p in items if p["category"].lower() in wanted_cats]
     if brand:
         brands = {b.strip().lower() for b in brand.split(",") if b.strip()}
         items = [p for p in items if p["brand"].lower() in brands]
+    if in_stock in ("1", "true", "yes", "on"):
+        items = [p for p in items if int(p.get("stock") or 0) > 0]
 
-    try:
-        if request.args.get("min_price") is not None:
-            min_p = int(request.args["min_price"])
+    raw_seller_id = (request.args.get("seller_id") or "").strip()
+    if raw_seller_id:
+        try:
+            sid = int(raw_seller_id)
+            items = [p for p in items if p.get("seller_id") == sid]
+        except ValueError:
+            pass
+
+    raw_min_p = request.args.get("min_price")
+    if raw_min_p is not None and raw_min_p.strip() != "":
+        try:
+            min_p = float(raw_min_p)
             items = [p for p in items if p["price"] >= min_p]
-        if request.args.get("max_price") is not None:
-            max_p = int(request.args["max_price"])
-            items = [p for p in items if p["price"] <= max_p]
-        if request.args.get("min_rating") is not None:
-            min_r = float(request.args["min_rating"])
-            items = [p for p in items if p["rating"] >= min_r]
-        if request.args.get("max_delivery_days") is not None:
-            max_d = int(request.args["max_delivery_days"])
-            items = [p for p in items if p["deliveryDays"] <= max_d]
-    except (TypeError, ValueError):
-        pass
+        except ValueError:
+            pass
 
-    if sort == "price-asc":
+    raw_max_p = request.args.get("max_price")
+    if raw_max_p is not None and raw_max_p.strip() != "":
+        try:
+            max_p = float(raw_max_p)
+            items = [p for p in items if p["price"] <= max_p]
+        except ValueError:
+            pass
+
+    raw_min_r = request.args.get("min_rating")
+    if raw_min_r is not None and raw_min_r.strip() != "":
+        try:
+            min_r = float(raw_min_r)
+            if min_r > 0:
+                items = [p for p in items if float(p.get("avg_rating") or 0.0) >= min_r]
+        except ValueError:
+            pass
+
+    raw_max_d = request.args.get("max_delivery_days")
+    if raw_max_d is not None and raw_max_d.strip() != "":
+        try:
+            max_d = int(raw_max_d)
+            items = [p for p in items if p["deliveryDays"] <= max_d]
+        except ValueError:
+            pass
+
+    effective_sort = sort or ("relevance" if raw_q else "")
+    if effective_sort == "relevance" and raw_q:
+        items.sort(key=lambda p: (scores_by_id.get(p["id"], 0.0), p["avg_rating"], p["review_count"]), reverse=True)
+    elif effective_sort == "newest":
+        items.sort(key=lambda p: p["id"], reverse=True)
+    elif effective_sort in ("price_asc", "price-asc"):
         items.sort(key=lambda p: p["price"])
-    elif sort == "price-desc":
+    elif effective_sort in ("price_desc", "price-desc"):
         items.sort(key=lambda p: p["price"], reverse=True)
-    elif sort == "rating":
-        items.sort(key=lambda p: p["rating"], reverse=True)
-    elif sort == "discount":
+    elif effective_sort in ("rating_desc", "rating"):
+        items.sort(key=lambda p: (float(p.get("avg_rating") or 0.0), int(p.get("review_count") or 0)), reverse=True)
+    elif effective_sort == "discount":
         items.sort(key=lambda p: ((p["mrp"] - p["price"]) / p["mrp"]) if p["mrp"] else 0, reverse=True)
 
     return jsonify(items)

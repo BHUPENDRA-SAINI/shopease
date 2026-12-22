@@ -17,6 +17,12 @@ export function buildSearchUrl() {
     const params = new URLSearchParams();
     if (state.searchQuery) params.set("q", state.searchQuery);
     if (state.category && state.category !== "All") params.set("category", state.category);
+    if (state.minPrice > 0) params.set("min_price", String(state.minPrice));
+    if (state.catalogMaxPrice && state.maxPrice < state.catalogMaxPrice) params.set("max_price", String(state.maxPrice));
+    if (state.minRating > 0) params.set("min_rating", String(state.minRating));
+    if (state.inStockOnly) params.set("in_stock", "1");
+    if (state.sellerId) params.set("seller_id", String(state.sellerId));
+    if (state.sort && state.sort !== "featured") params.set("sort", state.sort);
     const qs = params.toString();
     return qs ? `/search?${qs}` : "/";
 }
@@ -87,7 +93,17 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
                 const rawQuery = params.get("q") || "";
                 state.searchQuery = rawQuery.trim().toLowerCase();
                 state.category = params.get("category") || "All";
+                state.minPrice = params.get("min_price") ? Math.max(0, Number(params.get("min_price")) || 0) : 0;
+                state.maxPrice = params.get("max_price") ? Math.max(0, Number(params.get("max_price")) || (state.catalogMaxPrice || 25000)) : (state.catalogMaxPrice || 25000);
+                state.minRating = params.get("min_rating") ? Math.max(0, Number(params.get("min_rating")) || 0) : 0;
+                state.inStockOnly = ["1", "true", "yes"].includes((params.get("in_stock") || "").toLowerCase());
+                state.sellerId = params.get("seller_id") ? (Number(params.get("seller_id")) || null) : null;
+                state.sort = params.get("sort") || "featured";
                 syncSearchInputs(rawQuery, state.category);
+                const inStockEl = document.getElementById("filter-instock");
+                if (inStockEl) inStockEl.checked = state.inStockOnly;
+                const sortEl = document.getElementById("sort-select");
+                if (sortEl) sortEl.value = state.sort;
                 navigate("home", { skipHistory: true });
                 renderCategories();
                 renderProducts();
@@ -96,6 +112,13 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
 
             state.searchQuery = "";
             state.category = "All";
+            state.minPrice = 0;
+            state.maxPrice = state.catalogMaxPrice || 25000;
+            state.minRating = 0;
+            state.inStockOnly = false;
+            state.sellerId = null;
+            state.sellerStoreName = "";
+            state.sort = "featured";
             syncSearchInputs("", "All");
             navigate("home", { skipHistory: true });
             renderCategories();
