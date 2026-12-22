@@ -1054,8 +1054,7 @@ export function renderProducts() {
                             <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
                             <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
                             <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
-                                <span class="font-bold text-amber-400">${p.rating} ${renderStars(p.rating)}</span>
-                                <span class="text-slate-500 dark:text-[#A1A1B5]">(${p.reviews})</span>
+                                ${renderCardRating(p, true)}
                                 ${p.boughtLabel ? `<span class="text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
                                 ${getStockBadge(p.stock)}
                             </div>
@@ -1105,8 +1104,8 @@ export function renderProducts() {
                         <div class="text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")}</div>
                         <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5">${escapeHTML(p.name)}</h3>
                         <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
-                        <div class="flex items-center gap-2 text-xs text-amber-400 font-bold mt-1 flex-wrap">
-                            <span>★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></span>
+                        <div class="flex items-center gap-2 text-xs font-bold mt-1 flex-wrap">
+                            ${renderCardRating(p, false)}
                             ${getStockBadge(p.stock)}
                         </div>
                     </div>
@@ -1167,7 +1166,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
             <div>
                 <div class="flex items-center justify-between pr-8">
                     <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
-                    <span class="text-xs font-semibold text-amber-500">★ ${p.rating} (${p.reviews + reviews.length} reviews)</span>
+                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-[#9E9EB3]">No reviews yet</span>`}</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
                 <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <span class="font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.seller_store_name || "ShopEase Official")}</span></div>
@@ -1193,27 +1192,9 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
 
                 <div class="mt-5 pt-4 border-t border-[#D6D6E2] dark:border-white/10">
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mb-2">Customer Reviews</h4>
-                    <div id="modal-reviews-list" class="space-y-2 max-h-28 overflow-y-auto custom-scroll mb-3">
-                        ${reviews.length ? reviews.map((r) => `
-                            <div class="bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-2.5 rounded-xl text-xs">
-                                <div class="flex justify-between font-bold text-[#0C0C14] dark:text-white">
-                                    <span>${escapeHTML(r.author)}</span>
-                                    <span class="text-amber-500">${"★".repeat(r.rating)}</span>
-                                </div>
-                                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">${escapeHTML(r.text)}</p>
-                            </div>`).join("") : `<p class="text-xs text-[#9E9EB3]">No reviews yet. Be the first to review!</p>`}
+                    <div id="modal-reviews-section">
+                        <p class="text-xs text-[#9E9EB3]">Loading reviews...</p>
                     </div>
-                    <form onsubmit="handleAddReview(event, ${p.id})" class="flex gap-2">
-                        <select id="rev-rating" class="px-2 py-1.5 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-xs font-bold outline-none">
-                            <option value="5">5★</option>
-                            <option value="4">4★</option>
-                            <option value="3">3★</option>
-                            <option value="2">2★</option>
-                            <option value="1">1★</option>
-                        </select>
-                        <input id="rev-text" required placeholder="Write a quick review..." class="flex-1 px-3 py-1.5 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-xs outline-none focus:border-[#642444]">
-                        <button type="submit" class="px-3.5 py-1.5 rounded-lg btn-wine text-xs font-semibold cursor-pointer">Post</button>
-                    </form>
                 </div>
             </div>
 
@@ -1229,6 +1210,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
         </div>`;
 
     document.getElementById("product-modal")?.classList.remove("hidden");
+    loadProductReviews(id);
 }
 
 export function closeProductModal(skipHistory = false) {
@@ -1249,24 +1231,192 @@ export function toggleModalWishlist(id) {
     openProductModal(id, state.selectedVariant, { skipHistory: true });
 }
 
-export async function handleAddReview(e, productId) {
-    e.preventDefault();
-    const rating = Number(document.getElementById("rev-rating").value);
-    const text = document.getElementById("rev-text").value.trim();
-    if (!text) return;
+function renderCardRating(p, withStars = false) {
+    const count = Number(p.review_count || 0);
+    if (count > 0) {
+        const avg = Number(p.avg_rating || 0).toFixed(1);
+        return withStars
+            ? `<span class="font-bold text-amber-400">${avg} ${renderStars(avg)}</span><span class="text-slate-500 dark:text-[#A1A1B5]">(${count})</span>`
+            : `<span class="text-amber-400 font-bold">★ ${avg} <span class="text-slate-400 font-normal">(${count})</span></span>`;
+    }
+    return `<span class="text-slate-400 dark:text-[#9E9EB3] font-normal">No reviews yet</span>`;
+}
 
+let selectedReviewRating = 5;
+
+export function setReviewRating(val) {
+    selectedReviewRating = Math.max(1, Math.min(5, Number(val) || 5));
+    const hidden = document.getElementById("rev-rating");
+    if (hidden) hidden.value = String(selectedReviewRating);
+    document.querySelectorAll(".rev-star-btn").forEach((btn) => {
+        const starVal = Number(btn.dataset.star);
+        btn.classList.toggle("text-amber-400", starVal <= selectedReviewRating);
+        btn.classList.toggle("text-slate-300", starVal > selectedReviewRating);
+        btn.classList.toggle("dark:text-white/20", starVal > selectedReviewRating);
+    });
+}
+
+function renderModalReviewsSection(productId, data) {
+    const wrap = document.getElementById("modal-reviews-section");
+    if (!wrap) return;
+    const reviews = data.reviews || [];
+    const avg = Number(data.avg_rating || 0);
+    const count = Number(data.review_count || 0);
+    const breakdown = data.breakdown || { "5": 0, "4": 0, "3": 0, "2": 0, "1": 0 };
+
+    const headerRating = document.getElementById("modal-header-rating");
+    if (headerRating) {
+        headerRating.innerHTML = count > 0
+            ? `<span class="text-amber-400 font-semibold">★ ${avg.toFixed(1)} (${count} ${count === 1 ? "review" : "reviews"})</span>`
+            : `<span class="text-[#9E9EB3] font-normal">No reviews yet</span>`;
+    }
+
+    const existingMine = state.user
+        ? reviews.find((r) => r.user_id !== null && r.user_id === state.user.id)
+        : null;
+    selectedReviewRating = existingMine ? Number(existingMine.rating) : 5;
+
+    const breakdownBars = [5, 4, 3, 2, 1].map((star) => {
+        const n = Number(breakdown[String(star)] || 0);
+        const pct = count > 0 ? Math.round((n / count) * 100) : 0;
+        return `
+            <div class="flex items-center gap-2 text-[11px] tabular-nums">
+                <span class="w-6 text-right font-semibold text-slate-600 dark:text-[#E4E4EC]">${star}★</span>
+                <div class="flex-1 h-2 rounded-full bg-[#D6D6E2] dark:bg-white/10 overflow-hidden">
+                    <div class="h-full bg-amber-400 rounded-full" style="width:${pct}%"></div>
+                </div>
+                <span class="w-6 text-slate-500 dark:text-[#9E9EB3]">${n}</span>
+            </div>`;
+    }).join("");
+
+    const reviewsHtml = reviews.length
+        ? reviews.map((r) => {
+            const dateStr = r.created_at ? String(r.created_at).slice(0, 10) : "";
+            const author = r.author_name || r.author || "Verified Buyer";
+            const comment = r.comment || r.text || "";
+            return `
+                <div class="bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl text-xs space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(author)}</span>
+                            ${r.verified_purchase ? `<span class="px-1.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">✓ Verified Purchase</span>` : ""}
+                            ${dateStr ? `<span class="text-[10px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(dateStr)}</span>` : ""}
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-amber-400 font-bold">${renderStars(r.rating)}</span>
+                            ${r.can_delete ? `<button type="button" onclick="handleDeleteReview(${r.id}, ${productId})" class="text-[10px] font-semibold text-[#E05263] hover:underline cursor-pointer">Delete</button>` : ""}
+                        </div>
+                    </div>
+                    <p class="text-slate-700 dark:text-[#E4E4EC]/90 leading-relaxed">${escapeHTML(comment)}</p>
+                    ${r.image_url ? `<a href="${escapeHTML(r.image_url)}" target="_blank" rel="noopener" class="inline-block pt-1"><img src="${escapeHTML(r.image_url)}" alt="Review photo" class="w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:opacity-90 transition"></a>` : ""}
+                </div>`;
+        }).join("")
+        : `<p class="text-xs text-[#9E9EB3]">No reviews yet.</p>`;
+
+    const formHtml = data.can_review
+        ? `
+            <form onsubmit="handleAddReview(event, ${productId})" class="space-y-2.5 pt-3 border-t border-[#D6D6E2] dark:border-white/10">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-[#0C0C14] dark:text-white">${existingMine ? "Edit Your Review" : "Write a Verified Review"}</span>
+                    <div class="flex items-center gap-0.5" role="radiogroup" aria-label="Star rating">
+                        <input type="hidden" id="rev-rating" value="${selectedReviewRating}">
+                        ${[1, 2, 3, 4, 5].map((s) => `
+                            <button type="button" data-star="${s}" onclick="setReviewRating(${s})" class="rev-star-btn text-lg leading-none cursor-pointer ${s <= selectedReviewRating ? "text-amber-400" : "text-slate-300 dark:text-white/20"}">★</button>`).join("")}
+                    </div>
+                </div>
+                <textarea id="rev-text" required maxlength="1000" rows="2" placeholder="Share your experience with this product..." class="w-full px-3 py-2 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-xs outline-none focus:border-[#642444]">${escapeHTML(existingMine ? (existingMine.comment || existingMine.text || "") : "")}</textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <input id="rev-photo" type="file" accept="image/png,image/jpeg,image/webp" class="text-[11px] text-slate-600 dark:text-[#9E9EB3] max-w-[210px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#44142C]/20 file:text-[#642444] dark:file:text-[#D9B06C] file:cursor-pointer">
+                    <button type="submit" class="px-4 py-1.5 rounded-lg btn-wine text-xs font-semibold cursor-pointer">${existingMine ? "Update Review" : "Submit Review"}</button>
+                </div>
+            </form>`
+        : `<div class="mt-2 p-2.5 rounded-lg bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-[11px] text-slate-600 dark:text-[#9E9EB3]">${escapeHTML(data.can_review_reason || "Only verified buyers can post a review.")}</div>`;
+
+    wrap.innerHTML = `
+        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center mb-3">
+            <div class="text-center shrink-0 min-w-[72px]">
+                <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${count > 0 ? avg.toFixed(1) : "—"}</div>
+                <div class="text-xs text-amber-400">${count > 0 ? renderStars(avg) : "☆☆☆☆☆"}</div>
+                <div class="text-[10px] text-slate-500 dark:text-[#9E9EB3]">${count} ${count === 1 ? "review" : "reviews"}</div>
+            </div>
+            <div class="flex-1 w-full space-y-1">${breakdownBars}</div>
+        </div>
+        <div id="modal-reviews-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll mb-3">${reviewsHtml}</div>
+        ${formHtml}`;
+}
+
+async function loadProductReviews(productId) {
     try {
-        const newReview = await api(`/api/products/${productId}/reviews`, {
-            method: "POST",
-            body: JSON.stringify({ rating, text })
-        });
+        const data = await api(`/api/products/${productId}/reviews`);
         const p = getProduct(productId);
         if (p) {
-            p.reviewsList = p.reviewsList || [];
-            p.reviewsList.unshift(newReview);
+            p.avg_rating = data.avg_rating;
+            p.review_count = data.review_count;
+            p.reviewsList = data.reviews || [];
         }
-        openProductModal(productId, state.selectedVariant);
-        showToast("Review saved to database!");
+        renderModalReviewsSection(productId, data);
+    } catch (err) {
+        const wrap = document.getElementById("modal-reviews-section");
+        if (wrap) wrap.innerHTML = `<p class="text-xs text-[#E05263]">${escapeHTML(err.message)}</p>`;
+    }
+}
+
+export async function handleDeleteReview(reviewId, productId) {
+    if (!window.confirm("Delete this review?")) return;
+    try {
+        const data = await api(`/api/reviews/${reviewId}`, { method: "DELETE" });
+        const p = getProduct(productId);
+        if (p) {
+            p.avg_rating = data.avg_rating;
+            p.review_count = data.review_count;
+            p.reviewsList = data.reviews || [];
+        }
+        renderProducts();
+        await loadProductReviews(productId);
+        showToast("Review deleted");
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function handleAddReview(e, productId) {
+    e.preventDefault();
+    const rating = Number(document.getElementById("rev-rating")?.value || selectedReviewRating || 5);
+    const comment = (document.getElementById("rev-text")?.value || "").trim();
+    const photoInput = document.getElementById("rev-photo");
+    const photoFile = photoInput?.files?.[0] || null;
+    if (!comment) return;
+
+    try {
+        let data;
+        if (photoFile) {
+            const fd = new FormData();
+            fd.append("rating", String(rating));
+            fd.append("comment", comment);
+            fd.append("image", photoFile);
+            const res = await fetch(`/api/products/${productId}/reviews`, {
+                method: "POST",
+                credentials: "same-origin",
+                body: fd
+            });
+            data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+        } else {
+            data = await api(`/api/products/${productId}/reviews`, {
+                method: "POST",
+                body: JSON.stringify({ rating, comment })
+            });
+        }
+
+        const p = getProduct(productId);
+        if (p) {
+            p.avg_rating = data.avg_rating;
+            p.review_count = data.review_count;
+            p.reviewsList = data.reviews || [];
+        }
+        renderProducts();
+        renderModalReviewsSection(productId, data);
+        showToast("Verified review saved!");
     } catch (err) {
         showToast(err.message);
     }

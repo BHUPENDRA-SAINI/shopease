@@ -89,10 +89,24 @@ def test_products_and_reviews(app, client):
     assert created.status_code == 201
     pid = created.get_json()["id"]
 
-    # Add review
-    rev = client.post(f"/api/products/{pid}/reviews", json={"rating": 5, "text": "Awesome quality!"})
+    # Add review (requires authenticated buyer with Delivered order)
+    ord_res = customer_client.post(
+        "/api/orders",
+        json={
+            "items": [{"id": pid, "qty": 1}],
+            "address": {"name": "Aarav", "phone": "9876543210", "street": "42 MG Rd", "city": "Bengaluru", "pin": "560038"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert ord_res.status_code == 201
+    oid = ord_res.get_json()["orderId"]
+    for _ in range(3):
+        assert admin_client.patch(f"/api/orders/{oid}/advance").status_code == 200
+
+    rev = customer_client.post(f"/api/products/{pid}/reviews", json={"rating": 5, "text": "Awesome quality!"})
     assert rev.status_code == 201
     assert rev.get_json()["text"] == "Awesome quality!"
+    assert rev.get_json()["verified_purchase"] is True
 
 
 def test_orders_lifecycle_and_authorization(app, client):
@@ -1061,6 +1075,147 @@ def test_cart_persistence_guest_merge_and_checkout_clear(app, client):
     assert ord_res.status_code == 201
     after = user.get("/api/cart").get_json()
     assert after["items"] == []
+
+
+def test_verified_reviews_eligibility_breakdown_upsert_and_delete(app, client, monkeypatch):
+    import io
+    import routes.reviews as reviews_module
+
+    # Setup seller who owns a new product
+    seller = app.test_client()
+    assert seller.post(
+        "/api/auth/signup",
+        json={"name": "Maker", "email": "maker@example.com", "password": "password123"},
+    ).status_code == 201
+    app_id = seller.post(
+        "/api/seller/apply",
+        json={
+            "store_name": "Maker Lab",
+            "description": "Crafts",
+            "phone": "9876501111",
+            "pickup_address": "MG Rd",
+        },
+    ).get_json()["profile"]["id"]
+
+    admin = app.test_client()
+    assert admin.post("/api/auth/demo-admin").status_code == 200
+    assert admin.post(f"/api/admin/seller-applications/{app_id}/approve").status_code == 200
+
+    prod = seller.post(
+        "/api/products",
+        json={"name": "Maker Lamp", "category": "Home", "price": 1200, "description": "Warm lamp", "stock": 10},
+    ).get_json()
+    pid = prod["id"]
+
+    # 1. Unauthenticated POST returns 401
+    assert client.post(f"/api/products/{pid}/reviews", json={"rating": 5, "comment": "Nice"}).status_code == 401
+
+    # 2. Customer with no order or non-Delivered order gets 403 and can_review: False
+    buyer1 = app.test_client()
+    assert buyer1.post(
+        "/api/auth/signup",
+        json={"name": "Buyer One", "email": "buyer1@example.com", "password": "password123"},
+    ).status_code == 201
+
+    get_none = buyer1.get(f"/api/products/{pid}/reviews").get_json()
+    assert get_none["can_review"] is False
+    assert buyer1.post(f"/api/products/{pid}/reviews", json={"rating": 5, "comment": "No order"}).status_code == 403
+
+    ord1 = buyer1.post(
+        "/api/orders",
+        json={
+            "items": [{"id": pid, "qty": 1}],
+            "address": {"name": "Buyer One", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    ).get_json()
+    oid1 = ord1["orderId"]
+    # Confirmed -> still 403
+    assert buyer1.post(f"/api/products/{pid}/reviews", json={"rating": 5, "comment": "Too early"}).status_code == 403
+    # Packed -> Shipped -> still 403
+    assert admin.patch(f"/api/orders/{oid1}/advance").status_code == 200
+    assert admin.patch(f"/api/orders/{oid1}/advance").status_code == 200
+    assert buyer1.get(f"/api/products/{pid}/reviews").get_json()["can_review"] is False
+    assert buyer1.post(f"/api/products/{pid}/reviews", json={"rating": 5, "comment": "In transit"}).status_code == 403
+
+    # 3. Seller attempting to review their own product gets 403
+    assert seller.get(f"/api/products/{pid}/reviews").get_json()["can_review"] is False
+    assert seller.post(f"/api/products/{pid}/reviews", json={"rating": 5, "comment": "Self promo"}).status_code == 403
+
+    # 4. Transition to Delivered -> can_review True, review succeeds with optional Cloudinary photo
+    assert admin.patch(f"/api/orders/{oid1}/advance").status_code == 200
+    assert buyer1.get(f"/api/products/{pid}/reviews").get_json()["can_review"] is True
+
+    monkeypatch.setenv("CLOUDINARY_CLOUD_NAME", "demo_cloud")
+    monkeypatch.setenv("CLOUDINARY_API_KEY", "123456")
+    monkeypatch.setenv("CLOUDINARY_API_SECRET", "supersecret")
+
+    def fake_cld_upload(data_uri, cloud_name, api_key, api_secret, folder="shopease/reviews"):
+        assert folder == "shopease/reviews"
+        return "https://res.cloudinary.com/demo_cloud/image/upload/v1/shopease/reviews/pic.png"
+
+    monkeypatch.setattr(reviews_module, "_upload_to_cloudinary", fake_cld_upload)
+
+    created = buyer1.post(
+        f"/api/products/{pid}/reviews",
+        data={
+            "rating": "4",
+            "comment": "Really solid build!",
+            "image": (io.BytesIO(b"\x89PNG\r\n\x1a\nfake"), "lamp.png", "image/png"),
+        },
+        content_type="multipart/form-data",
+    )
+    assert created.status_code == 201
+    cdata = created.get_json()
+    assert cdata["verified_purchase"] is True
+    assert cdata["image_url"].startswith("https://res.cloudinary.com/")
+    assert cdata["avg_rating"] == 4.0
+    assert cdata["review_count"] == 1
+    assert cdata["breakdown"]["4"] == 1
+    review_id = cdata["id"]
+
+    # GET /api/products reflects live avg_rating and review_count
+    p_list = client.get("/api/products").get_json()
+    p_obj = next(p for p in p_list if p["id"] == pid)
+    assert p_obj["avg_rating"] == 4.0
+    assert p_obj["review_count"] == 1
+
+    # 5. Resubmitting updates existing review without creating a duplicate row
+    updated = buyer1.post(
+        f"/api/products/{pid}/reviews",
+        json={"rating": 5, "comment": "Even better after a week!"},
+    )
+    assert updated.status_code == 200
+    udata = updated.get_json()
+    assert udata["id"] == review_id
+    assert udata["review_count"] == 1
+    assert udata["avg_rating"] == 5.0
+    assert udata["breakdown"]["5"] == 1
+    assert udata["breakdown"]["4"] == 0
+    assert udata["image_url"].startswith("https://res.cloudinary.com/")
+
+    # 6. Another customer cannot delete Buyer 1's review (403); author and admin can
+    buyer2 = app.test_client()
+    assert buyer2.post(
+        "/api/auth/signup",
+        json={"name": "Buyer Two", "email": "buyer2@example.com", "password": "password123"},
+    ).status_code == 201
+    assert buyer2.delete(f"/api/reviews/{review_id}").status_code == 403
+
+    # Buyer 1 deletes own review
+    del_res = buyer1.delete(f"/api/reviews/{review_id}")
+    assert del_res.status_code == 200
+    assert del_res.get_json()["review_count"] == 0
+    assert del_res.get_json()["avg_rating"] == 0.0
+
+    # Recreate & confirm admin can delete
+    recreated = buyer1.post(
+        f"/api/products/{pid}/reviews",
+        json={"rating": 3, "comment": "Admin will remove"},
+    )
+    assert recreated.status_code == 201
+    rid2 = recreated.get_json()["id"]
+    assert admin.delete(f"/api/reviews/{rid2}").status_code == 200
 
 
 

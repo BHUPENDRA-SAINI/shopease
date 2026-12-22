@@ -10,7 +10,7 @@ import uuid
 from flask import Blueprint, current_app, jsonify, request, session
 from auth_utils import get_current_user, require_seller_or_admin
 from config import get_cloudinary_config
-from db import get_db, get_seller_store_map, serialize_product
+from db import get_db, get_seller_store_map, serialize_product, serialize_review
 
 ALLOWED_IMAGE_MIMES = {
     "image/jpeg": ".jpg",
@@ -80,10 +80,11 @@ def list_products():
     rows = db.execute("SELECT * FROM products ORDER BY is_custom DESC, id ASC").fetchall()
     review_rows = db.execute("SELECT * FROM reviews ORDER BY id DESC").fetchall()
 
+    current_user = get_current_user()
     reviews_by_product = {}
     for r in review_rows:
         reviews_by_product.setdefault(r["product_id"], []).append(
-            {"id": r["id"], "author": r["author"], "rating": r["rating"], "text": r["text"]}
+            serialize_review(r, current_user=current_user)
         )
 
     store_map = get_seller_store_map(db)
@@ -289,8 +290,8 @@ def update_product(product_id):
     db.commit()
 
     updated = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
-    review_rows = db.execute("SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC", (product_id,)).fetchall()
-    reviews_list = [{"id": r["id"], "author": r["author"], "rating": r["rating"], "text": r["text"]} for r in review_rows]
+    review_rows = db.execute("SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC, id DESC", (product_id,)).fetchall()
+    reviews_list = [serialize_review(r, current_user=user) for r in review_rows]
     store_map = get_seller_store_map(db)
     return jsonify(
         serialize_product(
@@ -358,34 +359,3 @@ def upload_product_image():
     with open(os.path.join(upload_dir, filename), "wb") as out:
         out.write(raw)
     return jsonify({"url": f"/uploads/{filename}", "provider": "local"})
-
-
-@products_bp.route("/<int:product_id>/reviews", methods=["POST"])
-def add_review(product_id):
-    db = get_db()
-    if not db.execute("SELECT id FROM products WHERE id = ?", (product_id,)).fetchone():
-        return jsonify({"error": "Product not found"}), 404
-
-    data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
-    try:
-        rating = int(data.get("rating", 5))
-    except (TypeError, ValueError):
-        rating = 5
-
-    if not text or not (1 <= rating <= 5):
-        return jsonify({"error": "Valid rating (1-5) and review text required"}), 400
-
-    author = "Verified Buyer"
-    if session.get("user_id"):
-        user = db.execute("SELECT name FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        if user:
-            author = user["name"]
-
-    cur = db.execute(
-        "INSERT INTO reviews (product_id, author, rating, text) VALUES (?, ?, ?, ?) RETURNING id",
-        (product_id, author, rating, text),
-    )
-    review_id = cur.fetchone()["id"]
-    db.commit()
-    return jsonify({"id": review_id, "author": author, "rating": rating, "text": text}), 201

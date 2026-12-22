@@ -647,9 +647,14 @@ def init_db(db_path=None, database_url=None):
             CREATE TABLE IF NOT EXISTS reviews (
                 id SERIAL PRIMARY KEY,
                 product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+                user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
                 author TEXT NOT NULL,
+                author_name TEXT NOT NULL DEFAULT '',
                 rating INTEGER NOT NULL,
                 text TEXT NOT NULL,
+                comment TEXT NOT NULL DEFAULT '',
+                image_url TEXT NOT NULL DEFAULT '',
+                verified_purchase BOOLEAN NOT NULL DEFAULT FALSE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
@@ -717,8 +722,18 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount INTEGER DEFAULT 0",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping INTEGER DEFAULT 0",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE",
+            "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS author_name TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS comment TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS verified_purchase BOOLEAN NOT NULL DEFAULT FALSE",
         ):
             db.execute(col_ddl)
+        db.execute("UPDATE reviews SET author_name = author WHERE COALESCE(author_name, '') = ''")
+        db.execute("UPDATE reviews SET comment = text WHERE COALESCE(comment, '') = ''")
+        db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_user_product ON reviews (user_id, product_id) WHERE user_id IS NOT NULL"
+        )
     else:
         db._conn.executescript(
             """
@@ -858,6 +873,23 @@ def init_db(db_path=None, database_url=None):
         for col, col_def in order_migrations.items():
             if col not in order_cols:
                 db.execute(f"ALTER TABLE orders ADD COLUMN {col} {col_def}")
+
+        review_cols = {r["name"] for r in db.execute("PRAGMA table_info(reviews)").fetchall()}
+        review_migrations = {
+            "user_id": "INTEGER",
+            "author_name": "TEXT NOT NULL DEFAULT ''",
+            "comment": "TEXT NOT NULL DEFAULT ''",
+            "image_url": "TEXT NOT NULL DEFAULT ''",
+            "verified_purchase": "BOOLEAN NOT NULL DEFAULT 0",
+        }
+        for col, col_def in review_migrations.items():
+            if col not in review_cols:
+                db.execute(f"ALTER TABLE reviews ADD COLUMN {col} {col_def}")
+        db.execute("UPDATE reviews SET author_name = author WHERE COALESCE(author_name, '') = ''")
+        db.execute("UPDATE reviews SET comment = text WHERE COALESCE(comment, '') = ''")
+        db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_user_product ON reviews (user_id, product_id) WHERE user_id IS NOT NULL"
+        )
 
     for p in SEED_PRODUCTS:
         existing = db.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()
@@ -1026,10 +1058,52 @@ def serialize_seller_profile(row):
     }
 
 
+def serialize_review(row, current_user=None):
+    keys = row.keys()
+    author_name = (row["author_name"] if "author_name" in keys and row["author_name"] else None) or row["author"]
+    comment = (row["comment"] if "comment" in keys and row["comment"] else None) or row["text"]
+    user_id = row["user_id"] if "user_id" in keys else None
+    image_url = row["image_url"] if "image_url" in keys and row["image_url"] else ""
+    verified = bool(row["verified_purchase"]) if "verified_purchase" in keys and row["verified_purchase"] is not None else False
+    created_at = str(row["created_at"]) if "created_at" in keys and row["created_at"] else ""
+    can_delete = False
+    if current_user:
+        is_admin = (current_user["role"] or "customer") == "admin"
+        can_delete = is_admin or (user_id is not None and user_id == current_user["id"])
+    return {
+        "id": row["id"],
+        "product_id": row["product_id"],
+        "user_id": user_id,
+        "author": author_name,
+        "author_name": author_name,
+        "rating": int(row["rating"]),
+        "text": comment,
+        "comment": comment,
+        "image_url": image_url,
+        "verified_purchase": verified,
+        "created_at": created_at,
+        "can_delete": can_delete,
+    }
+
+
+def compute_review_stats(reviews_list):
+    breakdown = {"5": 0, "4": 0, "3": 0, "2": 0, "1": 0}
+    total = 0
+    for r in reviews_list:
+        rating = int(r.get("rating", 0) or 0)
+        if 1 <= rating <= 5:
+            breakdown[str(rating)] += 1
+            total += rating
+    count = sum(breakdown.values())
+    avg_rating = round(total / count, 1) if count > 0 else 0.0
+    return avg_rating, count, breakdown
+
+
 def serialize_product(row, reviews_list, seller_store_name=None):
     keys = row.keys()
     seller_id = row["seller_id"] if "seller_id" in keys else None
     store_name = seller_store_name or (row["seller_store_name"] if "seller_store_name" in keys and row["seller_store_name"] else "ShopEase Official")
+    avg_rating, review_count, _breakdown = compute_review_stats(reviews_list)
     return {
         "id": row["id"],
         "name": row["name"],
@@ -1038,6 +1112,8 @@ def serialize_product(row, reviews_list, seller_store_name=None):
         "mrp": row["mrp"],
         "rating": row["rating"],
         "reviews": row["reviews_count"],
+        "avg_rating": avg_rating,
+        "review_count": review_count,
         "variants": json.loads(row["variants_json"]),
         "image": row["image"],
         "fallback": row["fallback"],
