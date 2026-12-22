@@ -114,6 +114,18 @@ body {
     scrollbar-width: none;
 }
 
+/* Desktop filter sidebar scrolls naturally with the page */
+@media (min-width: 1024px) {
+    #filter-sidebar {
+        position: static;
+        top: auto;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        align-self: flex-start;
+    }
+}
+
 /* Print-friendly order receipt */
 @media print {
     header, footer, nav, button {
