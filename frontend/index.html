@@ -686,6 +686,33 @@
         <div id="seller-apply-modal-body" class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
     </div>
 
+    <!-- Return Request Modal -->
+    <div id="return-request-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeReturnModal()">
+        <div class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
+            <button onclick="closeReturnModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Request Return</h2>
+            <p id="return-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">Eligible within 7 days of delivery.</p>
+            <form id="return-request-form" onsubmit="handleReturnSubmit(event)" class="space-y-3">
+                <input id="return-order-id" type="hidden" value="">
+                <div>
+                    <label for="return-reason" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Reason *</label>
+                    <select id="return-reason" required class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <option value="Damaged / Defective">Damaged / Defective</option>
+                        <option value="Wrong Item Received">Wrong Item Received</option>
+                        <option value="Size / Fit Issue">Size / Fit Issue</option>
+                        <option value="Not as Described">Not as Described</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="return-details" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Additional Details (optional)</label>
+                    <textarea id="return-details" maxlength="500" rows="3" placeholder="Tell us what went wrong..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]"></textarea>
+                </div>
+                <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Submit Return Request</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Seller / Add Product Modal -->
     <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminModal()">
         <div class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">

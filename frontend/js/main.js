@@ -45,6 +45,10 @@ import {
     openProductModal,
     addModalProductToCart,
     approveSellerApp,
+    approveReturnRequest,
+    filterAdminReturns,
+    issueRefundRequest,
+    rejectReturnRequest,
     toggleModalWishlist,
     rejectSellerApp,
     renderAdminDashboard,
@@ -95,7 +99,7 @@ import {
     updateQty,
     updateRazorpayBanner
 } from "./cart.js";
-import { advanceOrderStage, cancelOrder, downloadOrderInvoice, loadOrders, renderOrders } from "./orders.js";
+import { advanceOrderStage, cancelOrder, closeReturnModal, downloadOrderInvoice, handleReturnSubmit, loadOrders, openReturnModal, renderOrders } from "./orders.js";
 import { buildSearchUrl, createRouter, syncUrl } from "./router.js";
 
 const VIEW_PATHS = {
@@ -183,6 +187,10 @@ Object.assign(window, {
     approveSellerApp,
     rejectSellerApp,
     suspendSellerAccount,
+    filterAdminReturns,
+    approveReturnRequest,
+    rejectReturnRequest,
+    issueRefundRequest,
     switchAuthTab,
     loginDemoAdmin,
     loginDemoUser,
@@ -252,6 +260,9 @@ Object.assign(window, {
     handlePlaceOrder: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),
     advanceOrderStage,
     cancelOrder,
+    openReturnModal,
+    closeReturnModal,
+    handleReturnSubmit,
     downloadOrderInvoice
 });
 

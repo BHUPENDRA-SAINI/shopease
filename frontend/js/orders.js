@@ -30,6 +30,39 @@ export async function cancelOrder(orderId) {
     }
 }
 
+export function openReturnModal(orderId) {
+    const idEl = document.getElementById("return-order-id");
+    const subEl = document.getElementById("return-modal-subtitle");
+    const detailsEl = document.getElementById("return-details");
+    if (idEl) idEl.value = orderId;
+    if (subEl) subEl.textContent = `Order ${orderId} — eligible within 7 days of delivery.`;
+    if (detailsEl) detailsEl.value = "";
+    document.getElementById("return-request-modal")?.classList.remove("hidden");
+}
+
+export function closeReturnModal() {
+    document.getElementById("return-request-modal")?.classList.add("hidden");
+}
+
+export async function handleReturnSubmit(e) {
+    e.preventDefault();
+    const orderId = document.getElementById("return-order-id")?.value || "";
+    const reason = document.getElementById("return-reason")?.value || "";
+    const details = (document.getElementById("return-details")?.value || "").trim();
+    if (!orderId || !reason) return;
+    try {
+        await api(`/api/orders/${encodeURIComponent(orderId)}/return`, {
+            method: "POST",
+            body: JSON.stringify({ reason, details })
+        });
+        closeReturnModal();
+        await loadOrders();
+        showToast(`Return requested for ${orderId}`);
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
 export function downloadOrderInvoice(orderId) {
     const o = state.orders.find((ord) => ord.orderId === orderId);
     if (!o) return showToast("Order not found");
@@ -78,6 +111,7 @@ export function downloadOrderInvoice(orderId) {
     <div><div class="brand">ShopEase</div><div style="font-size:12px;color:#555;">100 Prestige Tower, UB City, Bengaluru 560001<br>support@shopease.com</div></div>
     <div style="text-align:right;"><div style="font-size:18px;font-weight:800;">TAX INVOICE</div><div style="font-size:13px;">Order ID: <strong>${escapeHTML(o.orderId)}</strong><br>Date: ${escapeHTML(o.date)}<br>Stage: ${escapeHTML(o.status)}</div></div>
   </div>
+  ${(o.refundStatus || o.refund_status) === "refunded" ? `<div style="margin-bottom:18px;padding:10px 14px;border:2px solid #E05263;background:#fff5f6;color:#9b1c2c;border-radius:8px;font-weight:700;font-size:13px;">REFUNDED — Amount: ${formatINR(o.total)}${(o.razorpayRefundId || o.razorpay_refund_id) ? ` • Refund Ref: ${escapeHTML(o.razorpayRefundId || o.razorpay_refund_id)}` : ""}</div>` : ""}
   <div style="display:flex;justify-content:space-between;font-size:13px;gap:24px;">
     <div><strong>Billed &amp; Shipped To:</strong><br>${escapeHTML(o.address.name)}<br>${escapeHTML(o.address.street)}<br>${escapeHTML(o.address.city)} - ${escapeHTML(o.address.pin)}<br>Phone: ${escapeHTML(o.address.phone)}</div>
     <div style="text-align:right;"><strong>Payment Info:</strong><br>Method: ${escapeHTML(o.paymentMethod)}<br>Status: ${escapeHTML(o.paymentStatus || "paid")}${o.paymentId ? `<br>Payment ID: ${escapeHTML(o.paymentId)}` : ""}</div>
@@ -117,6 +151,19 @@ export function renderOrders() {
         const cancelled = o.status === "Cancelled";
         const idx = o.stageIndex ?? 0;
         const delivered = o.status === "Delivered";
+        const refStatus = (o.refundStatus || o.refund_status || "").toLowerCase();
+        const rr = o.return_request || null;
+        const refId = o.razorpayRefundId || o.razorpay_refund_id || (rr ? rr.razorpay_refund_id : "") || "";
+        const canRequestReturn = delivered && !["requested", "approved", "refunded"].includes(refStatus) && state.user;
+        const returnBadge = refStatus === "requested"
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5A93B]/20 text-[#D9B06C]">Return Requested</span>`
+            : refStatus === "approved"
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#642444]/20 text-[#642444] dark:text-[#D9B06C]">Return Approved</span>`
+                : refStatus === "rejected"
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E05263]/15 text-[#E05263]">Return Rejected${rr?.admin_note ? `: ${escapeHTML(rr.admin_note)}` : ""}</span>`
+                    : refStatus === "refunded"
+                        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2ECC8B]/15 text-[#2ECC8B]">Refunded • ${formatINR(rr?.refund_amount ?? o.total)}${refId ? ` (${escapeHTML(refId)})` : ""}</span>`
+                        : "";
         return `
             <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 overflow-hidden shadow-sm">
                 <div class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] px-5 py-3.5 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -126,8 +173,10 @@ export function renderOrders() {
                         <div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Total</span><span class="font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
                         ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
-                    <div class="flex items-center gap-2.5">
+                    <div class="flex flex-wrap items-center gap-2.5">
                         <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${o.status}</span>
+                        ${returnBadge}
+                        ${canRequestReturn ? `<button onclick="openReturnModal('${o.orderId}')" class="text-xs font-bold text-[#E5A93B] hover:underline cursor-pointer">Request Return</button>` : ""}
                         <button onclick="downloadOrderInvoice('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Download Invoice</button>
                         <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] hover:underline cursor-pointer">Print</button>
                         ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}

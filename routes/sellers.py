@@ -164,8 +164,12 @@ def seller_earnings():
         for r in profile_rows
     }
 
-    orders = db.execute("SELECT order_id, status, items_json FROM orders").fetchall()
-    valid_orders = [o for o in orders if o["status"] != "Cancelled"]
+    orders = db.execute("SELECT order_id, status, refund_status, items_json FROM orders").fetchall()
+    valid_orders = [
+        o for o in orders
+        if o["status"] != "Cancelled"
+        and (o["refund_status"] if "refund_status" in o.keys() and o["refund_status"] else "").lower() != "refunded"
+    ]
 
     if role == "admin":
         gross_sales = 0.0

@@ -19,6 +19,7 @@ from routes.auth import auth_bp
 from routes.cart import cart_bp
 from routes.orders import orders_bp, webhooks_bp
 from routes.products import products_bp
+from routes.returns import returns_bp
 from routes.reviews import reviews_bp
 from routes.sellers import sellers_bp
 
@@ -47,6 +48,7 @@ def create_app(test_config=None):
     app.register_blueprint(reviews_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(webhooks_bp)
+    app.register_blueprint(returns_bp)
     app.register_blueprint(sellers_bp)
 
     @app.route("/")
@@ -87,10 +89,14 @@ def create_app(test_config=None):
     @require_admin
     def admin_stats():
         db = get_db()
-        orders = db.execute("SELECT total, status FROM orders").fetchall()
+        orders = db.execute("SELECT total, status, refund_status FROM orders").fetchall()
         products = db.execute("SELECT stock FROM products").fetchall()
 
-        total_revenue = sum(o["total"] for o in orders if o["status"] != "Cancelled")
+        total_revenue = sum(
+            o["total"] for o in orders
+            if o["status"] != "Cancelled"
+            and (o["refund_status"] if "refund_status" in o.keys() and o["refund_status"] else "").lower() != "refunded"
+        )
         total_orders = len(orders)
         pending_orders = sum(1 for o in orders if o["status"] not in ("Delivered", "Cancelled"))
         total_products = len(products)
@@ -115,7 +121,7 @@ def create_app(test_config=None):
         user = get_current_user()
         role = user["role"] or "customer"
         db = get_db()
-        orders = db.execute("SELECT total, status, items_json FROM orders").fetchall()
+        orders = db.execute("SELECT total, status, refund_status, items_json FROM orders").fetchall()
         if role == "admin":
             products = db.execute("SELECT id, name, stock FROM products").fetchall()
             allowed_product_ids = None
@@ -134,6 +140,8 @@ def create_app(test_config=None):
 
         for o in orders:
             if o["status"] == "Cancelled":
+                continue
+            if (o["refund_status"] if "refund_status" in o.keys() and o["refund_status"] else "").lower() == "refunded":
                 continue
             try:
                 items = _json.loads(o["items_json"])

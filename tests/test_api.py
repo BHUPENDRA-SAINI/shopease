@@ -1328,6 +1328,155 @@ def test_smart_search_suggestions_facets_filters_and_sorting(app, client):
     assert any(s["store_name"] == "Aero Studio" and s["count"] == 1 for s in facets["sellers"])
 
 
+def test_returns_and_razorpay_refunds_workflow(app, client, monkeypatch):
+    import hashlib
+    import hmac
+    import routes.orders as orders_module
+    import routes.returns as returns_module
+
+    admin = app.test_client()
+    assert admin.post("/api/auth/demo-admin").status_code == 200
+
+    # Approve a seller who owns a product with stock 5
+    seller = app.test_client()
+    assert seller.post(
+        "/api/auth/signup",
+        json={"name": "Ref Seller", "email": "refseller@example.com", "password": "password123"},
+    ).status_code == 201
+    app_id = seller.post(
+        "/api/seller/apply",
+        json={"store_name": "Ref Studio", "description": "Tech", "phone": "9000022222", "pickup_address": "BLR"},
+    ).get_json()["profile"]["id"]
+    assert admin.post(f"/api/admin/seller-applications/{app_id}/approve").status_code == 200
+
+    prod = seller.post(
+        "/api/products",
+        json={"name": "Ref Keyboard", "category": "Electronics", "price": 1000, "stock": 5, "description": "Clicky"},
+    ).get_json()
+    pid = prod["id"]
+
+    # Buyer 1 & Buyer 2
+    buyer1 = app.test_client()
+    assert buyer1.post(
+        "/api/auth/signup",
+        json={"name": "Ref Buyer", "email": "refbuyer@example.com", "password": "password123"},
+    ).status_code == 201
+    buyer2 = app.test_client()
+    assert buyer2.post(
+        "/api/auth/signup",
+        json={"name": "Other Buyer", "email": "otherbuyer@example.com", "password": "password123"},
+    ).status_code == 201
+
+    # Place Razorpay order (mocked) -> qty 2 = ₹2000 (stock 5 -> 3)
+    test_key = "rzp_test_ref"
+    test_secret = "ref_secret_123"
+    monkeypatch.setenv("RAZORPAY_KEY_ID", test_key)
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", test_secret)
+    monkeypatch.setattr(
+        orders_module,
+        "_create_razorpay_gateway_order",
+        lambda k, s, amt, r: {"id": "order_rzp_ref1", "amount": amt, "currency": "INR"},
+    )
+    c_res = buyer1.post("/api/orders/razorpay/create", json={"items": [{"id": pid, "qty": 2}]})
+    assert c_res.status_code == 200
+    sig = hmac.new(test_secret.encode("utf-8"), b"order_rzp_ref1|pay_rzp_ref1", hashlib.sha256).hexdigest()
+    v_res = buyer1.post(
+        "/api/orders/razorpay/verify",
+        json={
+            "items": [{"id": pid, "qty": 2}],
+            "address": {"name": "Ref Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "razorpay_order_id": "order_rzp_ref1",
+            "razorpay_payment_id": "pay_rzp_ref1",
+            "razorpay_signature": sig,
+        },
+    )
+    assert v_res.status_code == 201
+    rzp_order = v_res.get_json()
+    oid_rzp = rzp_order["orderId"]
+    assert rzp_order["razorpay_payment_id"] == "pay_rzp_ref1"
+
+    # 1. Non-Delivered order returns 400; other user gets 403
+    assert buyer1.post(f"/api/orders/{oid_rzp}/return", json={"reason": "Damaged / Defective"}).status_code == 400
+    assert buyer2.post(f"/api/orders/{oid_rzp}/return", json={"reason": "Damaged / Defective"}).status_code == 403
+    assert buyer1.post("/api/orders/SE-000000/return", json={"reason": "Damaged / Defective"}).status_code == 404
+
+    # Advance to Shipped -> still 400
+    assert admin.patch(f"/api/orders/{oid_rzp}/advance").status_code == 200
+    assert admin.patch(f"/api/orders/{oid_rzp}/advance").status_code == 200
+    assert buyer1.post(f"/api/orders/{oid_rzp}/return", json={"reason": "Damaged / Defective"}).status_code == 400
+
+    # Advance to Delivered -> return succeeds (201), duplicate gets 409
+    assert admin.patch(f"/api/orders/{oid_rzp}/advance").status_code == 200
+    ret_res = buyer1.post(
+        f"/api/orders/{oid_rzp}/return",
+        json={"reason": "Damaged / Defective", "details": "Spacebar loose"},
+    )
+    assert ret_res.status_code == 201
+    ret_id = ret_res.get_json()["return_request"]["id"]
+    assert ret_res.get_json()["return_request"]["status"] == "requested"
+    assert buyer1.post(f"/api/orders/{oid_rzp}/return", json={"reason": "Other"}).status_code == 409
+
+    # Verify earnings before refund includes ₹2000
+    assert seller.get("/api/seller/earnings").get_json()["gross_sales"] == 2000.0
+
+    # 3. Unauthorized customer gets 403 on approve/reject/refund; seller approves; non-admin gets 403 on refund
+    assert buyer2.post(f"/api/returns/{ret_id}/approve").status_code == 403
+    assert buyer2.post(f"/api/returns/{ret_id}/reject").status_code == 403
+    assert buyer2.post(f"/api/returns/{ret_id}/refund").status_code == 403
+    assert seller.post(f"/api/returns/{ret_id}/approve", json={"admin_note": "Approved"}).status_code == 200
+    assert seller.post(f"/api/returns/{ret_id}/refund").status_code == 403
+
+    # 4. Mocked Razorpay refund passes exact paise amount, saves refund id, restores stock once
+    captured = {}
+
+    def fake_refund(payment_id, amount_paise, notes=None):
+        captured["payment_id"] = payment_id
+        captured["amount_paise"] = amount_paise
+        return {"id": "rfnd_unit_001", "status": "processed"}
+
+    monkeypatch.setattr(returns_module, "issue_razorpay_refund", fake_refund)
+    ref_res = admin.post(f"/api/returns/{ret_id}/refund")
+    assert ref_res.status_code == 200
+    rdata = ref_res.get_json()
+    assert captured == {"payment_id": "pay_rzp_ref1", "amount_paise": 200000}
+    assert rdata["razorpay_refund_id"] == "rfnd_unit_001"
+    assert rdata["refund_mode"] == "razorpay"
+    assert rdata["restocked"] is True
+
+    # Stock restored from 3 -> 5
+    p_after = next(p for p in client.get("/api/products").get_json() if p["id"] == pid)
+    assert p_after["stock"] == 5
+
+    # 6. Re-calling refund returns 409 and does NOT double-restock
+    assert admin.post(f"/api/returns/{ret_id}/refund").status_code == 409
+    p_still = next(p for p in client.get("/api/products").get_json() if p["id"] == pid)
+    assert p_still["stock"] == 5
+
+    # 7. Earnings excludes refunded order
+    earn_after = seller.get("/api/seller/earnings").get_json()
+    assert earn_after["gross_sales"] == 0.0
+    assert earn_after["net_payout"] == 0.0
+
+    # 5. Manual/COD refund fallback when razorpay_payment_id is empty
+    cod_ord = buyer1.post(
+        "/api/orders",
+        json={
+            "items": [{"id": pid, "qty": 1}],
+            "address": {"name": "Ref Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    ).get_json()["orderId"]
+    for _ in range(3):
+        assert admin.patch(f"/api/orders/{cod_ord}/advance").status_code == 200
+    cod_ret_id = buyer1.post(f"/api/orders/{cod_ord}/return", json={"reason": "Wrong Item Received"}).get_json()["return_request"]["id"]
+    assert admin.post(f"/api/returns/{cod_ret_id}/approve").status_code == 200
+    cod_ref = admin.post(f"/api/returns/{cod_ret_id}/refund")
+    assert cod_ref.status_code == 200
+    assert cod_ref.get_json()["refund_mode"] == "manual"
+    assert cod_ref.get_json()["razorpay_refund_id"] == f"MAN-REF-{cod_ret_id}"
+    assert next(p for p in client.get("/api/products").get_json() if p["id"] == pid)["stock"] == 5
+
+
 
 
 

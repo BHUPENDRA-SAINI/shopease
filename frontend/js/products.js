@@ -321,6 +321,54 @@ export async function suspendSellerAccount(profileId) {
     }
 }
 
+let adminReturnsFilter = "";
+
+export function filterAdminReturns(status) {
+    adminReturnsFilter = status || "";
+    renderAdminDashboard();
+}
+
+export async function approveReturnRequest(returnId) {
+    const admin_note = window.prompt("Optional note for customer (Approve):", "") ?? "";
+    try {
+        await api(`/api/returns/${returnId}/approve`, {
+            method: "POST",
+            body: JSON.stringify({ admin_note })
+        });
+        showToast("Return request approved!");
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function rejectReturnRequest(returnId) {
+    const admin_note = window.prompt("Reason / note for rejecting return:", "") ?? "";
+    try {
+        await api(`/api/returns/${returnId}/reject`, {
+            method: "POST",
+            body: JSON.stringify({ admin_note })
+        });
+        showToast("Return request rejected");
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
+export async function issueRefundRequest(returnId) {
+    if (!window.confirm("Issue refund and restock returned items?")) return;
+    try {
+        const res = await api(`/api/returns/${returnId}/refund`, { method: "POST" });
+        const refId = res.razorpay_refund_id || "";
+        showToast(`Refund processed (${refId}) — stock restored!`);
+        await loadProducts();
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
 export async function renderAdminDashboard() {
     const el = document.getElementById("admin-dashboard-content");
     if (!el) return;
@@ -346,12 +394,14 @@ export async function renderAdminDashboard() {
     el.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6">Loading store analytics...</div>`;
 
     try {
+        const returnsUrl = adminReturnsFilter ? `/api/returns?status=${encodeURIComponent(adminReturnsFilter)}` : "/api/returns";
         const requests = [
             api("/api/admin/analytics"),
-            api("/api/seller/earnings")
+            api("/api/seller/earnings"),
+            api(returnsUrl)
         ];
         if (isAdminUser) requests.push(api("/api/admin/seller-applications"));
-        const [analytics, earnings, applications = []] = await Promise.all(requests);
+        const [analytics, earnings, returnItems = [], applications = []] = await Promise.all(requests);
 
         const visibleProducts = isAdminUser
             ? state.products
@@ -465,6 +515,55 @@ export async function renderAdminDashboard() {
             </div>
 
             ${appsSectionHtml}
+
+            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
+                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Returns &amp; Refunds (${returnItems.length})</h2>
+                    <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                        ${[["", "All"], ["requested", "Requested"], ["approved", "Approved"], ["refunded", "Refunded"], ["rejected", "Rejected"]].map(([val, label]) => `
+                            <button onclick="filterAdminReturns('${val}')" class="px-2.5 py-1 rounded-full cursor-pointer ${adminReturnsFilter === val ? "bg-[#642444] text-white" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#E4E4EC]"}">${label}</button>`).join("")}
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                            <tr>
+                                <th class="px-4 py-3">Order</th>
+                                <th class="px-4 py-3">Customer</th>
+                                <th class="px-4 py-3">Reason</th>
+                                <th class="px-4 py-3">Amount</th>
+                                <th class="px-4 py-3">Status / Ref</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${returnItems.length === 0
+                                ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-[#9E9EB3]">No return requests found.</td></tr>`
+                                : returnItems.map((rr) => {
+                                    const badge = rr.status === "refunded"
+                                        ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[11px] font-bold">Refunded</span>`
+                                        : rr.status === "approved"
+                                            ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/20 text-[#642444] dark:text-[#D9B06C] text-[11px] font-bold">Approved</span>`
+                                            : rr.status === "rejected"
+                                                ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Rejected</span>`
+                                                : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[11px] font-bold">Requested</span>`;
+                                    return `
+                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10">
+                                        <td class="px-4 py-3 font-bold whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold">${escapeHTML(rr.customer_name || "")}</div><div class="text-[#9E9EB3]">${escapeHTML(rr.customer_email || "")}</div></td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-[#9E9EB3] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
+                                        <td class="px-4 py-3 font-bold tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
+                                        <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-[#9E9EB3] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
+                                            ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
+                                            ${rr.status === "approved" && isAdminUser ? `<button onclick="issueRefundRequest(${rr.id})" class="px-2.5 py-1 rounded-lg btn-wine text-xs font-bold cursor-pointer">Issue Refund</button>` : ""}
+                                        </td>
+                                    </tr>`;
+                                }).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">

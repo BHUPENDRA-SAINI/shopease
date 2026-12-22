@@ -678,7 +678,30 @@ def init_db(db_path=None, database_url=None):
                 discount INTEGER DEFAULT 0,
                 shipping INTEGER DEFAULT 0,
                 coupon_code TEXT DEFAULT '',
+                razorpay_payment_id TEXT NOT NULL DEFAULT '',
+                refund_status TEXT NOT NULL DEFAULT '',
+                razorpay_refund_id TEXT NOT NULL DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS return_requests (
+                id SERIAL PRIMARY KEY,
+                order_id TEXT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                reason TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'requested',
+                refund_amount DOUBLE PRECISION NOT NULL,
+                razorpay_payment_id TEXT NOT NULL DEFAULT '',
+                razorpay_refund_id TEXT NOT NULL DEFAULT '',
+                refund_mode TEXT NOT NULL DEFAULT '',
+                admin_note TEXT NOT NULL DEFAULT '',
+                restocked BOOLEAN NOT NULL DEFAULT FALSE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """
         )
@@ -722,6 +745,9 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount INTEGER DEFAULT 0",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping INTEGER DEFAULT 0",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_payment_id TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS refund_status TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_refund_id TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE CASCADE",
             "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS author_name TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE reviews ADD COLUMN IF NOT EXISTS comment TEXT NOT NULL DEFAULT ''",
@@ -823,8 +849,30 @@ def init_db(db_path=None, database_url=None):
                 discount INTEGER DEFAULT 0,
                 shipping INTEGER DEFAULT 0,
                 coupon_code TEXT DEFAULT '',
+                razorpay_payment_id TEXT NOT NULL DEFAULT '',
+                refund_status TEXT NOT NULL DEFAULT '',
+                razorpay_refund_id TEXT NOT NULL DEFAULT '',
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS return_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                order_id TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                details TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'requested',
+                refund_amount REAL NOT NULL,
+                razorpay_payment_id TEXT NOT NULL DEFAULT '',
+                razorpay_refund_id TEXT NOT NULL DEFAULT '',
+                refund_mode TEXT NOT NULL DEFAULT '',
+                admin_note TEXT NOT NULL DEFAULT '',
+                restocked BOOLEAN NOT NULL DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
             CREATE TABLE IF NOT EXISTS password_reset_tokens (
@@ -877,6 +925,9 @@ def init_db(db_path=None, database_url=None):
             "discount": "INTEGER DEFAULT 0",
             "shipping": "INTEGER DEFAULT 0",
             "coupon_code": "TEXT DEFAULT ''",
+            "razorpay_payment_id": "TEXT NOT NULL DEFAULT ''",
+            "refund_status": "TEXT NOT NULL DEFAULT ''",
+            "razorpay_refund_id": "TEXT NOT NULL DEFAULT ''",
         }
         for col, col_def in order_migrations.items():
             if col not in order_cols:
@@ -1024,6 +1075,16 @@ def init_db(db_path=None, database_url=None):
             )
         db.execute("UPDATE products SET seller_id = ? WHERE seller_id IS NULL", (admin_id,))
 
+    db.execute(
+        """
+        UPDATE orders
+        SET razorpay_payment_id = COALESCE(payment_id, '')
+        WHERE COALESCE(razorpay_payment_id, '') = ''
+          AND COALESCE(payment_id, '') != ''
+          AND LOWER(COALESCE(payment_method, '')) LIKE '%razorpay%'
+        """
+    )
+
     db.commit()
     db.close()
 
@@ -1142,8 +1203,33 @@ def serialize_product(row, reviews_list, seller_store_name=None):
     }
 
 
-def serialize_order(row):
+def serialize_return_request(row):
+    if not row:
+        return None
     keys = row.keys()
+    return {
+        "id": row["id"],
+        "order_id": row["order_id"],
+        "user_id": row["user_id"],
+        "reason": row["reason"],
+        "details": row["details"] or "",
+        "status": row["status"] or "requested",
+        "refund_amount": float(row["refund_amount"] or 0),
+        "razorpay_payment_id": row["razorpay_payment_id"] or "",
+        "razorpay_refund_id": row["razorpay_refund_id"] or "",
+        "refund_mode": row["refund_mode"] or "",
+        "admin_note": row["admin_note"] or "",
+        "restocked": bool(row["restocked"]),
+        "created_at": str(row["created_at"]) if "created_at" in keys and row["created_at"] else "",
+        "updated_at": str(row["updated_at"]) if "updated_at" in keys and row["updated_at"] else "",
+    }
+
+
+def serialize_order(row, return_request=None):
+    keys = row.keys()
+    refund_status = row["refund_status"] if "refund_status" in keys and row["refund_status"] else ""
+    rzp_payment_id = row["razorpay_payment_id"] if "razorpay_payment_id" in keys and row["razorpay_payment_id"] else ""
+    rzp_refund_id = row["razorpay_refund_id"] if "razorpay_refund_id" in keys and row["razorpay_refund_id"] else ""
     return {
         "orderId": row["order_id"],
         "paymentId": row["payment_id"],
@@ -1155,7 +1241,14 @@ def serialize_order(row):
         "status": row["status"],
         "address": json.loads(row["address_json"]),
         "razorpayOrderId": row["razorpay_order_id"] if "razorpay_order_id" in keys and row["razorpay_order_id"] else "",
+        "razorpayPaymentId": rzp_payment_id,
+        "razorpay_payment_id": rzp_payment_id,
         "paymentStatus": row["payment_status"] if "payment_status" in keys and row["payment_status"] else "paid",
+        "refundStatus": refund_status,
+        "refund_status": refund_status,
+        "razorpayRefundId": rzp_refund_id,
+        "razorpay_refund_id": rzp_refund_id,
+        "return_request": return_request,
         "subtotal": row["subtotal"] if "subtotal" in keys and row["subtotal"] else 0,
         "discount": row["discount"] if "discount" in keys and row["discount"] else 0,
         "shipping": row["shipping"] if "shipping" in keys and row["shipping"] is not None else 0,

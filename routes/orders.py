@@ -10,7 +10,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify, request, session
 from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_razorpay_config
-from db import DB_INTEGRITY_ERRORS, get_db, serialize_order
+from db import DB_INTEGRITY_ERRORS, get_db, serialize_order, serialize_return_request
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
@@ -111,6 +111,12 @@ def _save_order(
     date_str = datetime.now().strftime("%d %b %Y")
     user_id = session.get("user_id")
 
+    rzp_payment_id = (
+        (payment_id or "").strip()
+        if (razorpay_order_id or "razorpay" in (payment_method or "").lower())
+        else ""
+    )
+
     order_id = None
     for _ in range(5):
         candidate = f"SE-{secrets.randbelow(900000) + 100000}"
@@ -118,8 +124,8 @@ def _save_order(
             db.execute(
                 """
                 INSERT INTO orders
-                    (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json, razorpay_order_id, payment_status, subtotal, discount, shipping, coupon_code)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?, ?, ?, ?, ?, ?, ?)
+                    (order_id, user_id, payment_id, date, items_json, total, payment_method, stage_index, status, address_json, razorpay_order_id, razorpay_payment_id, payment_status, subtotal, discount, shipping, coupon_code)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'Confirmed', ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     candidate,
@@ -131,6 +137,7 @@ def _save_order(
                     payment_method,
                     json.dumps(address),
                     razorpay_order_id or "",
+                    rzp_payment_id,
                     payment_status or "paid",
                     subtotal,
                     discount,
@@ -214,6 +221,22 @@ def _create_razorpay_gateway_order(key_id, key_secret, amount_paise, receipt):
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _serialize_orders_with_returns(db, rows):
+    if not rows:
+        return []
+    order_ids = [r["order_id"] for r in rows]
+    placeholders = ",".join("?" * len(order_ids))
+    ret_rows = db.execute(
+        f"SELECT * FROM return_requests WHERE order_id IN ({placeholders}) ORDER BY id DESC",
+        order_ids,
+    ).fetchall()
+    latest_by_order = {}
+    for rr in ret_rows:
+        if rr["order_id"] not in latest_by_order:
+            latest_by_order[rr["order_id"]] = serialize_return_request(rr)
+    return [serialize_order(r, return_request=latest_by_order.get(r["order_id"])) for r in rows]
+
+
 @orders_bp.route("", methods=["GET"])
 def list_orders():
     db = get_db()
@@ -224,7 +247,7 @@ def list_orders():
 
     if user and (user["role"] or "customer") == "admin":
         rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
-        return jsonify([serialize_order(r) for r in rows])
+        return jsonify(_serialize_orders_with_returns(db, rows))
 
     if scope == "seller" and user and (user["role"] or "customer") == "seller":
         seller_product_ids = {
@@ -232,8 +255,7 @@ def list_orders():
         }
         rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
         scoped = []
-        for r in rows:
-            data = serialize_order(r)
+        for data in _serialize_orders_with_returns(db, rows):
             seller_items = [it for it in data["items"] if it.get("id") in seller_product_ids]
             if seller_items:
                 data["items"] = seller_items
@@ -260,7 +282,7 @@ def list_orders():
     else:
         rows = []
 
-    return jsonify([serialize_order(r) for r in rows])
+    return jsonify(_serialize_orders_with_returns(db, rows))
 
 
 @orders_bp.route("", methods=["POST"])
@@ -417,8 +439,8 @@ def verify_razorpay_order():
         ).fetchone()
         if existing_order:
             db.execute(
-                "UPDATE orders SET payment_id = ?, payment_status = 'paid', status = 'Confirmed' WHERE order_id = ?",
-                (razorpay_payment_id, existing_order["order_id"]),
+                "UPDATE orders SET payment_id = ?, razorpay_payment_id = ?, payment_status = 'paid', status = 'Confirmed' WHERE order_id = ?",
+                (razorpay_payment_id, razorpay_payment_id, existing_order["order_id"]),
             )
             db.commit()
             updated = db.execute(
@@ -454,8 +476,8 @@ def verify_razorpay_order():
         ).fetchone()
         if existing_order:
             db.execute(
-                "UPDATE orders SET payment_id = ?, payment_status = 'simulated', status = 'Confirmed' WHERE order_id = ?",
-                (payment_id, existing_order["order_id"]),
+                "UPDATE orders SET payment_id = ?, razorpay_payment_id = ?, payment_status = 'simulated', status = 'Confirmed' WHERE order_id = ?",
+                (payment_id, payment_id, existing_order["order_id"]),
             )
             db.commit()
             updated = db.execute(
@@ -590,5 +612,33 @@ def razorpay_webhook():
                         (existing["order_id"],),
                     )
                     db.commit()
+
+    if event_name == "refund.processed":
+        refund_entity = (payload.get("refund") or {}).get("entity") or {}
+        refund_id = (refund_entity.get("id") or "").strip()
+        ref_payment_id = (refund_entity.get("payment_id") or payment_id or "").strip()
+        if refund_id or ref_payment_id:
+            db = get_db()
+            rr = None
+            if refund_id:
+                rr = db.execute(
+                    "SELECT * FROM return_requests WHERE razorpay_refund_id = ?", (refund_id,)
+                ).fetchone()
+            if not rr and ref_payment_id:
+                rr = db.execute(
+                    "SELECT * FROM return_requests WHERE razorpay_payment_id = ? ORDER BY id DESC LIMIT 1",
+                    (ref_payment_id,),
+                ).fetchone()
+            if rr:
+                final_refund_id = refund_id or rr["razorpay_refund_id"] or ""
+                db.execute(
+                    "UPDATE return_requests SET status = 'refunded', razorpay_refund_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (final_refund_id, rr["id"]),
+                )
+                db.execute(
+                    "UPDATE orders SET refund_status = 'refunded', razorpay_refund_id = ? WHERE order_id = ?",
+                    (final_refund_id, rr["order_id"]),
+                )
+                db.commit()
 
     return jsonify({"ok": True, "event": event_name})
