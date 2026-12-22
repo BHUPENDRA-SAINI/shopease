@@ -16,6 +16,7 @@ from config import (
 )
 from db import DEFAULT_DB_PATH, close_db, get_db, init_db
 from routes.auth import auth_bp
+from routes.cart import cart_bp
 from routes.orders import orders_bp, webhooks_bp
 from routes.products import products_bp
 from routes.sellers import sellers_bp
@@ -40,6 +41,7 @@ def create_app(test_config=None):
     app.teardown_appcontext(close_db)
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(cart_bp)
     app.register_blueprint(products_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(webhooks_bp)

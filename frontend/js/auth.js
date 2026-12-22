@@ -2,7 +2,7 @@ import { api } from "./api.js";
 import { config, state } from "./state.js";
 import { escapeHTML, showToast } from "./ui.js";
 import { loadOrders } from "./orders.js";
-import { prefillCheckoutAddress } from "./cart.js";
+import { clearCartState, mergeGuestCartAfterAuth, prefillCheckoutAddress, syncCartFromServer } from "./cart.js";
 
 export function isAdmin() {
     return Boolean(state.user && state.user.role === "admin");
@@ -60,6 +60,9 @@ export async function loadSessionUser() {
     const data = await api("/api/auth/me");
     state.user = data.user;
     updateAuthUI();
+    if (state.user) {
+        await syncCartFromServer();
+    }
 }
 
 export function openAuthModal() {
@@ -147,7 +150,7 @@ export async function loginDemoUser() {
         const data = await api("/api/auth/demo", { method: "POST" });
         state.user = data.user;
         updateAuthUI();
-        await loadOrders();
+        await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
         closeAuthModal();
         prefillCheckoutAddress(true);
         showToast(`Logged in as ${state.user.name}`);
@@ -161,7 +164,7 @@ export async function loginDemoAdmin() {
         const data = await api("/api/auth/demo-admin", { method: "POST" });
         state.user = data.user;
         updateAuthUI();
-        await loadOrders();
+        await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
         closeAuthModal();
         prefillCheckoutAddress(true);
         showToast(`Logged in as ${state.user.name} (Admin)`);
@@ -187,7 +190,7 @@ export async function handleAuthSubmit(e) {
         const data = await api(endpoint, { method: "POST", body: JSON.stringify(payload) });
         state.user = data.user;
         updateAuthUI();
-        await loadOrders();
+        await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
         closeAuthModal();
         prefillCheckoutAddress(true);
         showToast(`Welcome, ${state.user.name}!`);
@@ -223,6 +226,7 @@ export async function logoutUser() {
     try {
         await api("/api/auth/logout", { method: "POST" });
         state.user = null;
+        clearCartState();
         updateAuthUI();
         await loadOrders();
         closeAuthModal();

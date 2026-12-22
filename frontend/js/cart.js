@@ -1,7 +1,79 @@
 import { api } from "./api.js";
 import { renderProducts } from "./products.js";
-import { config, getProduct, getTotals, saveLocalState, state, updateBadges } from "./state.js";
+import { config, getProduct, getTotals, hydrateServerCart, saveLocalState, state, updateBadges } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
+
+function refreshCartViews() {
+    try {
+        renderCartDrawer();
+        if (state.currentView === "home") renderProducts();
+        if (state.currentView === "cart") renderCartPage();
+        if (state.currentView === "checkout") renderCheckoutSummary();
+    } catch (err) {
+        console.error("Cart UI refresh error:", err);
+    }
+}
+
+export function clearCartState() {
+    state.cart = [];
+    state.coupon = null;
+    localStorage.removeItem("shopease_cart");
+    updateBadges();
+    refreshCartViews();
+}
+
+export async function syncCartFromServer() {
+    if (!state.user) return;
+    try {
+        const data = await api("/api/cart");
+        hydrateServerCart(data.items || []);
+        refreshCartViews();
+        if (data.adjusted) {
+            showToast("Some cart items were adjusted to match live stock");
+        }
+    } catch (err) {
+        console.error("Failed to sync cart:", err);
+    }
+}
+
+export async function mergeGuestCartAfterAuth() {
+    let guestItems = [];
+    try {
+        guestItems = JSON.parse(localStorage.getItem("shopease_cart") || "[]");
+    } catch {
+        guestItems = [];
+    }
+    if (!Array.isArray(guestItems) || guestItems.length === 0) {
+        await syncCartFromServer();
+        return;
+    }
+
+    const payload = {
+        items: guestItems.map((item) => ({
+            product_id: item.product_id ?? item.id,
+            variant_key: item.variant_key ?? item.variant ?? "",
+            quantity: item.quantity ?? item.qty ?? 1
+        }))
+    };
+
+    try {
+        const data = await api("/api/cart/merge", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+        localStorage.removeItem("shopease_cart");
+        hydrateServerCart(data.items || []);
+        refreshCartViews();
+        if (data.adjusted) {
+            showToast("Cart synced — some quantities were adjusted to live stock");
+        } else if (data.merged_count > 0) {
+            showToast(`Merged ${data.merged_count} guest cart item(s) into your account`);
+        }
+    } catch (err) {
+        console.error("Failed to merge guest cart:", err);
+        await syncCartFromServer();
+    }
+}
 
 export function prefillCheckoutAddress(force = false) {
     if (!state.user) return;
@@ -40,22 +112,33 @@ export function addToCart(id, variant = null, silent = false) {
         return;
     }
     const chosenVariant = variant || p.variants?.[0] || "Standard";
+    const variantKey = chosenVariant;
     const key = `${id}__${chosenVariant}`;
     const existing = state.cart.find((c) => c.key === key);
 
     if (existing) existing.qty += 1;
-    else state.cart.push({ key, id, variant: chosenVariant, qty: 1 });
+    else state.cart.push({ key, id, product_id: id, variant: chosenVariant, variant_key: variantKey, qty: 1 });
 
     saveLocalState();
     pulseCartBadge();
-    try {
-        renderCartDrawer();
-        if (state.currentView === "home") renderProducts();
-        if (state.currentView === "cart") renderCartPage();
-    } catch (err) {
-        console.error("Cart UI refresh error:", err);
-    }
+    refreshCartViews();
     if (!silent) showToast(`Added "${p.name}" (${chosenVariant}) to cart`);
+
+    if (state.user) {
+        api("/api/cart/items", {
+            method: "POST",
+            body: JSON.stringify({ product_id: id, variant_key: variantKey, quantity: 1 })
+        })
+            .then((data) => {
+                hydrateServerCart(data.items || []);
+                refreshCartViews();
+                if (data.adjusted) showToast(`Quantity adjusted to available stock (${stock})`);
+            })
+            .catch((err) => {
+                showToast(err.message);
+                syncCartFromServer();
+            });
+    }
 }
 
 export function updateQty(key, delta) {
@@ -72,29 +155,51 @@ export function updateQty(key, delta) {
             return;
         }
     }
-    item.qty += delta;
+    const nextQty = item.qty + delta;
+    const itemId = item.id;
+    const variantKey = item.variant_key ?? item.variant ?? "";
+
+    item.qty = nextQty;
     if (item.qty <= 0) state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
-    try {
-        renderCartDrawer();
-        if (state.currentView === "home") renderProducts();
-        if (state.currentView === "cart") renderCartPage();
-    } catch (err) {
-        console.error("Cart UI refresh error:", err);
+    refreshCartViews();
+
+    if (state.user) {
+        api("/api/cart/items", {
+            method: "PUT",
+            body: JSON.stringify({ product_id: itemId, variant_key: variantKey, quantity: Math.max(0, nextQty) })
+        })
+            .then((data) => {
+                hydrateServerCart(data.items || []);
+                refreshCartViews();
+            })
+            .catch((err) => {
+                showToast(err.message);
+                syncCartFromServer();
+            });
     }
 }
 
 export function removeFromCart(key) {
+    const item = state.cart.find((c) => c.key === key);
     state.cart = state.cart.filter((c) => c.key !== key);
     saveLocalState();
-    try {
-        renderCartDrawer();
-        if (state.currentView === "home") renderProducts();
-        if (state.currentView === "cart") renderCartPage();
-    } catch (err) {
-        console.error("Cart UI refresh error:", err);
-    }
+    refreshCartViews();
     showToast("Removed from cart");
+
+    if (state.user && item) {
+        const variantKey = item.variant_key ?? item.variant ?? "";
+        const qs = `?variant_key=${encodeURIComponent(variantKey)}`;
+        api(`/api/cart/items/${item.id}${qs}`, { method: "DELETE" })
+            .then((data) => {
+                hydrateServerCart(data.items || []);
+                refreshCartViews();
+            })
+            .catch((err) => {
+                console.error("Failed to remove cart item:", err);
+                syncCartFromServer();
+            });
+    }
 }
 
 export function openCartDrawer() {

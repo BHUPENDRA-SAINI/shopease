@@ -168,6 +168,7 @@ def _save_order(
                 user_id,
             ),
         )
+        db.execute("DELETE FROM cart_items WHERE user_id = ?", (user_id,))
     else:
         guest_ids = session.get("guest_order_ids", [])
         guest_ids.append(order_id)

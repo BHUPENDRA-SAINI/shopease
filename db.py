@@ -689,6 +689,19 @@ def init_db(db_path=None, database_url=None):
             )
             """
         )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS cart_items (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+                variant_key TEXT NOT NULL DEFAULT '',
+                quantity INTEGER NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (user_id, product_id, variant_key)
+            )
+            """
+        )
         for col_ddl in (
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer'",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'ShopEase'",
@@ -799,6 +812,18 @@ def init_db(db_path=None, database_url=None):
                 used INTEGER DEFAULT 0,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS cart_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                product_id INTEGER NOT NULL,
+                variant_key TEXT NOT NULL DEFAULT '',
+                quantity INTEGER NOT NULL,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (user_id, product_id, variant_key),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
             );
             """
         )

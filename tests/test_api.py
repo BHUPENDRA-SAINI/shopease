@@ -983,6 +983,86 @@ def test_multivendor_marketplace_onboarding_isolation_and_earnings(app):
     assert seller_a.post("/api/products", json={"name": "Blocked", "price": 500, "description": "Nope"}).status_code == 403
 
 
+def test_cart_persistence_guest_merge_and_checkout_clear(app, client):
+    # 1. Unauthenticated requests return 401
+    assert client.get("/api/cart").status_code == 401
+    assert client.post("/api/cart/items", json={"product_id": 1, "quantity": 1}).status_code == 401
+    assert client.put("/api/cart/items", json={"product_id": 1, "quantity": 1}).status_code == 401
+    assert client.delete("/api/cart/items/1").status_code == 401
+    assert client.delete("/api/cart").status_code == 401
+    assert client.post("/api/cart/merge", json={"items": []}).status_code == 401
+
+    # Admin sets product 1 stock to 5 and product 2 stock to 4
+    admin = app.test_client()
+    assert admin.post("/api/auth/demo-admin").status_code == 200
+    assert admin.put("/api/products/1", json={"stock": 5}).status_code == 200
+    assert admin.put("/api/products/2", json={"stock": 4}).status_code == 200
+
+    # Sign up user
+    user = app.test_client()
+    assert user.post(
+        "/api/auth/signup",
+        json={"name": "Cart User", "email": "cartuser@example.com", "password": "password123"},
+    ).status_code == 201
+
+    # 2. Authenticated CRUD
+    add1 = user.post("/api/cart/items", json={"product_id": 1, "variant_key": "Midnight Black", "quantity": 2})
+    assert add1.status_code == 200
+    items = add1.get_json()["items"]
+    assert len(items) == 1
+    assert items[0]["quantity"] == 2
+    assert items[0]["title"]
+    assert items[0]["seller_store_name"] == "ShopEase Official"
+
+    # Update quantity
+    upd = user.put("/api/cart/items", json={"product_id": 1, "variant_key": "Midnight Black", "quantity": 3})
+    assert upd.status_code == 200
+    assert upd.get_json()["items"][0]["quantity"] == 3
+
+    # Delete when set to 0
+    zero = user.put("/api/cart/items", json={"product_id": 1, "variant_key": "Midnight Black", "quantity": 0})
+    assert zero.status_code == 200
+    assert zero.get_json()["items"] == []
+
+    # Re-add and clear
+    assert user.post("/api/cart/items", json={"product_id": 1, "variant_key": "Midnight Black", "quantity": 2}).status_code == 200
+    assert user.delete("/api/cart").get_json()["items"] == []
+
+    # 3. Merge overlapping + non-overlapping + stock cap + deleted product ID
+    assert user.post("/api/cart/items", json={"product_id": 1, "variant_key": "Midnight Black", "quantity": 3}).status_code == 200
+    merge_res = user.post(
+        "/api/cart/merge",
+        json={
+            "items": [
+                {"product_id": 1, "variant_key": "Midnight Black", "quantity": 4},  # 3+4=7 -> capped to stock 5
+                {"product_id": 2, "variant_key": "Graphite Strap", "quantity": 2},  # non-overlapping add
+                {"product_id": 999999, "variant_key": "", "quantity": 1},           # deleted/invalid ignored
+            ]
+        },
+    )
+    assert merge_res.status_code == 200
+    merged = merge_res.get_json()
+    assert merged["adjusted"] is True
+    assert merged["merged_count"] == 2
+    by_pid = {it["product_id"]: it for it in merged["items"]}
+    assert set(by_pid.keys()) == {1, 2}
+    assert by_pid[1]["quantity"] == 5
+    assert by_pid[2]["quantity"] == 2
+
+    # 4. Completing an order clears persisted cart_items
+    ord_res = user.post(
+        "/api/orders",
+        json={
+            "items": [{"id": 1, "variant": "Midnight Black", "qty": 1}],
+            "address": {"name": "Cart User", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
+            "paymentMethod": "COD",
+        },
+    )
+    assert ord_res.status_code == 201
+    after = user.get("/api/cart").get_json()
+    assert after["items"] == []
+
+
 
 
 

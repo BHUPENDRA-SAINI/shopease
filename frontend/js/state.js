@@ -71,8 +71,28 @@ export function updateBadges() {
     }
 }
 
+export function hydrateServerCart(serverItems = []) {
+    state.cart = (Array.isArray(serverItems) ? serverItems : []).map((item) => {
+        const id = Number(item.product_id ?? item.id);
+        const variant = item.variant || item.variant_key || "Standard";
+        const variant_key = item.variant_key ?? variant;
+        const qty = Number(item.quantity ?? item.qty ?? 1);
+        return {
+            key: item.key || `${id}__${variant}`,
+            id,
+            product_id: id,
+            variant,
+            variant_key,
+            qty
+        };
+    });
+    updateBadges();
+}
+
 export function saveLocalState() {
-    localStorage.setItem("shopease_cart", JSON.stringify(state.cart));
+    if (!state.user) {
+        localStorage.setItem("shopease_cart", JSON.stringify(state.cart));
+    }
     localStorage.setItem("shopease_wishlist", JSON.stringify(state.wishlist));
     updateBadges();
 }
