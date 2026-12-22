@@ -730,6 +730,15 @@ def init_db(db_path=None, database_url=None):
             )
             """
         )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS site_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
         for col_ddl in (
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer'",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'ShopEase'",
@@ -895,6 +904,12 @@ def init_db(db_path=None, database_url=None):
                 UNIQUE (user_id, product_id, variant_key),
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
                 FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+            );
+
+            CREATE TABLE IF NOT EXISTS site_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
             """
         )
@@ -1085,8 +1100,61 @@ def init_db(db_path=None, database_url=None):
         """
     )
 
+    for default_key, default_val in (
+        ("flash_sale_enabled", "false"),
+        ("flash_sale_ends_at", ""),
+    ):
+        if not db.execute("SELECT key FROM site_settings WHERE key = ?", (default_key,)).fetchone():
+            db.execute(
+                "INSERT INTO site_settings (key, value) VALUES (?, ?)",
+                (default_key, default_val),
+            )
+
     db.commit()
     db.close()
+
+
+def get_setting(db, key, default=""):
+    row = db.execute("SELECT value FROM site_settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(db, key, value):
+    existing = db.execute("SELECT key FROM site_settings WHERE key = ?", (key,)).fetchone()
+    if existing:
+        db.execute(
+            "UPDATE site_settings SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?",
+            (str(value), key),
+        )
+    else:
+        db.execute(
+            "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)",
+            (key, str(value)),
+        )
+
+
+def get_flash_sale_state(db):
+    """Return {flash_sale_enabled: bool, flash_sale_ends_at: str}, auto-disabling if expired."""
+    from datetime import datetime, timezone
+
+    raw_enabled = (get_setting(db, "flash_sale_enabled", "false") or "false").strip().lower()
+    ends_at = (get_setting(db, "flash_sale_ends_at", "") or "").strip()
+    enabled = raw_enabled in ("1", "true", "yes", "on")
+
+    if enabled and ends_at:
+        try:
+            iso = ends_at[:-1] + "+00:00" if ends_at.endswith("Z") else ends_at
+            end_dt = datetime.fromisoformat(iso)
+            if end_dt.tzinfo is None:
+                end_dt = end_dt.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) >= end_dt:
+                return {"flash_sale_enabled": False, "flash_sale_ends_at": ""}
+        except ValueError:
+            return {"flash_sale_enabled": False, "flash_sale_ends_at": ""}
+    elif enabled and not ends_at:
+        return {"flash_sale_enabled": False, "flash_sale_ends_at": ""}
+
+    return {"flash_sale_enabled": enabled, "flash_sale_ends_at": ends_at if enabled else ""}
 
 
 def serialize_user(row):

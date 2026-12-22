@@ -772,26 +772,39 @@ def test_forgot_and_reset_password_flow(app, client, monkeypatch):
 
 
 def test_order_pricing_snapshot_variant_and_payment_gating(client, monkeypatch):
-    # Without Razorpay keys, direct UPI is recorded as 'simulated', not 'paid'
+    # Without Razorpay keys, direct simulated Razorpay is recorded as 'simulated', not 'paid'
     monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
     monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
-    sim_upi = client.post(
+    sim_rzp = client.post(
         "/api/orders",
         json={
             "items": [{"id": 1, "qty": 1, "variant": "Midnight Black"}],
             "address": {"name": "Buyer", "phone": "9999999999", "street": "1 St", "city": "Delhi", "pin": "110001"},
-            "paymentMethod": "UPI",
+            "paymentMethod": "Razorpay",
             "coupon": "SAVE10",
         },
     )
-    assert sim_upi.status_code == 201
-    order = sim_upi.get_json()
+    assert sim_rzp.status_code == 201
+    order = sim_rzp.get_json()
     assert order["paymentStatus"] == "simulated"
     assert order["subtotal"] == 2499
     assert order["discount"] == 250
     assert order["shipping"] == 0
     assert order["couponCode"] == "SAVE10"
     assert order["total"] == 2249
+
+    # Unsupported payment methods rejected in all modes
+    for unsupported in ("UPI", "Card", "Netbanking"):
+        rej = client.post(
+            "/api/orders",
+            json={
+                "items": [{"id": 1, "qty": 1, "variant": "Midnight Black"}],
+                "address": {"name": "Buyer"},
+                "paymentMethod": unsupported,
+            },
+        )
+        assert rej.status_code == 400
+        assert "unsupported payment method" in rej.get_json()["error"].lower()
 
     # Invalid variant rejected
     bad_variant = client.post(
@@ -1475,6 +1488,62 @@ def test_returns_and_razorpay_refunds_workflow(app, client, monkeypatch):
     assert cod_ref.get_json()["refund_mode"] == "manual"
     assert cod_ref.get_json()["razorpay_refund_id"] == f"MAN-REF-{cod_ret_id}"
     assert next(p for p in client.get("/api/products").get_json() if p["id"] == pid)["stock"] == 5
+
+
+def test_flash_sale_setting_and_restricted_payment_methods(app, client, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    # 1. Defaults to flash_sale_enabled: False
+    cfg = client.get("/api/config").get_json()
+    assert cfg["flash_sale_enabled"] is False
+    assert cfg["flash_sale_ends_at"] == ""
+
+    # 2. Auth guards: guest -> 401, customer -> 403
+    assert client.put("/api/admin/flash-sale", json={"enabled": True, "duration_hours": 5}).status_code == 401
+    cust = app.test_client()
+    assert cust.post("/api/auth/demo").status_code == 200
+    assert cust.put("/api/admin/flash-sale", json={"enabled": True, "duration_hours": 5}).status_code == 403
+
+    # Admin enables -> true with future timestamp
+    admin = app.test_client()
+    assert admin.post("/api/auth/demo-admin").status_code == 200
+    on_res = admin.put("/api/admin/flash-sale", json={"enabled": True, "duration_hours": 3})
+    assert on_res.status_code == 200
+    on_data = on_res.get_json()
+    assert on_data["flash_sale_enabled"] is True
+    ends_dt = datetime.fromisoformat(on_data["flash_sale_ends_at"].replace("Z", "+00:00"))
+    assert ends_dt > datetime.now(timezone.utc)
+    assert client.get("/api/config").get_json()["flash_sale_enabled"] is True
+
+    # Past timestamp automatically reports flash_sale_enabled: False
+    past_iso = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    assert admin.put("/api/admin/flash-sale", json={"enabled": True, "ends_at": past_iso}).get_json()["flash_sale_enabled"] is False
+
+    # Admin disables -> false and cleared
+    off_res = admin.put("/api/admin/flash-sale", json={"enabled": False})
+    assert off_res.status_code == 200
+    assert off_res.get_json() == {"flash_sale_enabled": False, "flash_sale_ends_at": ""}
+    assert client.get("/api/settings/flash-sale").get_json()["flash_sale_enabled"] is False
+
+    # 3. Payment methods restricted to COD and Razorpay
+    monkeypatch.delenv("RAZORPAY_KEY_ID", raising=False)
+    monkeypatch.delenv("RAZORPAY_KEY_SECRET", raising=False)
+    assert client.post(
+        "/api/orders",
+        json={"items": [{"id": 1, "qty": 1}], "address": {"name": "Buyer"}, "paymentMethod": "upi"},
+    ).status_code == 400
+    assert client.post(
+        "/api/orders",
+        json={"items": [{"id": 1, "qty": 1}], "address": {"name": "Buyer"}, "paymentMethod": "card"},
+    ).status_code == 400
+    assert client.post(
+        "/api/orders",
+        json={"items": [{"id": 1, "qty": 1}], "address": {"name": "Buyer"}, "paymentMethod": "cod"},
+    ).status_code == 201
+    assert client.post(
+        "/api/orders",
+        json={"items": [{"id": 1, "qty": 1}], "address": {"name": "Buyer"}, "paymentMethod": "razorpay"},
+    ).status_code == 201
 
 
 

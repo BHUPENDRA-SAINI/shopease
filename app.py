@@ -14,7 +14,7 @@ from config import (
     get_secret_key,
     is_demo_admin_enabled,
 )
-from db import DEFAULT_DB_PATH, close_db, get_db, init_db
+from db import DEFAULT_DB_PATH, close_db, get_db, get_flash_sale_state, init_db, set_setting
 from routes.auth import auth_bp
 from routes.cart import cart_bp
 from routes.orders import orders_bp, webhooks_bp
@@ -71,6 +71,7 @@ def create_app(test_config=None):
     @app.route("/api/config", methods=["GET"])
     def get_config():
         rzp = get_razorpay_config()
+        flash = get_flash_sale_state(get_db())
         return jsonify(
             {
                 "coupons": COUPONS,
@@ -82,8 +83,55 @@ def create_app(test_config=None):
                 "razorpayLiveMode": rzp["key_id"].startswith("rzp_live_"),
                 "cloudinaryEnabled": get_cloudinary_config()["enabled"],
                 "demoAdminEnabled": is_demo_admin_enabled(),
+                "flash_sale_enabled": flash["flash_sale_enabled"],
+                "flash_sale_ends_at": flash["flash_sale_ends_at"],
             }
         )
+
+    @app.route("/api/settings/flash-sale", methods=["GET"])
+    def get_flash_sale_setting():
+        return jsonify(get_flash_sale_state(get_db()))
+
+    @app.route("/api/admin/flash-sale", methods=["PUT"])
+    @require_admin
+    def update_flash_sale_setting():
+        from datetime import datetime, timedelta, timezone
+        from flask import request
+
+        data = request.get_json(silent=True) or {}
+        enabled = bool(data.get("enabled", False))
+        db = get_db()
+
+        if not enabled:
+            set_setting(db, "flash_sale_enabled", "false")
+            set_setting(db, "flash_sale_ends_at", "")
+            db.commit()
+            return jsonify({"flash_sale_enabled": False, "flash_sale_ends_at": ""})
+
+        raw_ends_at = (data.get("ends_at") or "").strip()
+        if raw_ends_at:
+            try:
+                iso = raw_ends_at[:-1] + "+00:00" if raw_ends_at.endswith("Z") else raw_ends_at
+                end_dt = datetime.fromisoformat(iso)
+                if end_dt.tzinfo is None:
+                    end_dt = end_dt.replace(tzinfo=timezone.utc)
+                ends_at = end_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+            except ValueError:
+                return jsonify({"error": "Invalid ends_at timestamp"}), 400
+        else:
+            try:
+                hours = float(data.get("duration_hours", 5))
+                if hours <= 0 or hours > 720:
+                    return jsonify({"error": "duration_hours must be between 0 and 720"}), 400
+            except (TypeError, ValueError):
+                return jsonify({"error": "Invalid duration_hours"}), 400
+            end_dt = datetime.now(timezone.utc) + timedelta(hours=hours)
+            ends_at = end_dt.isoformat().replace("+00:00", "Z")
+
+        set_setting(db, "flash_sale_enabled", "true")
+        set_setting(db, "flash_sale_ends_at", ends_at)
+        db.commit()
+        return jsonify(get_flash_sale_state(db))
 
     @app.route("/api/admin/stats", methods=["GET"])
     @require_admin

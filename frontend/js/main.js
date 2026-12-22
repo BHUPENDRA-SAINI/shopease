@@ -6,7 +6,7 @@ import {
     renderPolicyPage,
     scrollToProducts as scrollToProductsHelper,
     showToast,
-    startFlashTimer,
+    syncFlashTimer,
     syncThemeIcons,
     toggleTheme
 } from "./ui.js";
@@ -72,6 +72,7 @@ import {
     setViewMode,
     toggleBrand,
     toggleDeliveryFilter,
+    toggleFlashSaleSetting,
     toggleFreeShipping,
     toggleInStock,
     filterBySeller,
@@ -85,9 +86,6 @@ import {
     applyCoupon,
     applyCouponCode,
     closeCartDrawer,
-    fillUpiSuffix,
-    formatCardNumber,
-    formatExpiry,
     handleCheckoutSubmit,
     openCartDrawer,
     prefillCheckoutAddress,
@@ -157,13 +155,15 @@ async function loadConfig() {
     config.razorpayLiveMode = Boolean(data.razorpayLiveMode);
     config.cloudinaryEnabled = Boolean(data.cloudinaryEnabled);
     config.demoAdminEnabled = data.demoAdminEnabled !== false;
+    config.flashSaleEnabled = Boolean(data.flash_sale_enabled);
+    config.flashSaleEndsAt = data.flash_sale_ends_at || "";
+    syncFlashTimer(config.flashSaleEnabled, config.flashSaleEndsAt);
     updateRazorpayBanner();
 }
 
 async function initApp() {
     syncThemeIcons();
     updateBadges();
-    startFlashTimer();
     try {
         await Promise.all([loadConfig(), loadProducts(), loadSessionUser(), loadOrders()]);
         syncUrl(window.location.pathname + window.location.search, true);
@@ -227,6 +227,7 @@ Object.assign(window, {
     setViewMode,
     toggleBrand,
     toggleDeliveryFilter,
+    toggleFlashSaleSetting,
     toggleFreeShipping,
     toggleInStock,
     filterBySeller,
@@ -251,9 +252,6 @@ Object.assign(window, {
     applyCoupon,
     applyCouponCode,
     removeCoupon,
-    fillUpiSuffix,
-    formatCardNumber,
-    formatExpiry,
     togglePaymentFields,
     updateRazorpayBanner,
     handleCheckoutSubmit: (e) => handleCheckoutSubmit(e, navigate, updateAuthUI),

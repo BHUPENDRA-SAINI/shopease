@@ -458,7 +458,7 @@ export function updateRazorpayBanner() {
 }
 
 export function togglePaymentFields(method) {
-    ["Razorpay", "UPI", "Card", "COD"].forEach((m) => {
+    ["Razorpay", "COD"].forEach((m) => {
         document.getElementById(`pay-fields-${m}`)?.classList.toggle("hidden", m !== method);
     });
     document.querySelectorAll(".payment-option").forEach((label) => {
@@ -473,24 +473,6 @@ export function togglePaymentFields(method) {
     if (method === "Razorpay") {
         updateRazorpayBanner();
     }
-}
-
-export function fillUpiSuffix(suffix) {
-    const input = document.getElementById("upi-id");
-    if (!input) return;
-    const base = input.value.split("@")[0].trim() || "yourname";
-    input.value = base + suffix;
-    input.focus();
-}
-
-export function formatCardNumber(input) {
-    const digits = input.value.replace(/\D/g, "").slice(0, 16);
-    input.value = digits.replace(/(.{4})/g, "$1 ").trim();
-}
-
-export function formatExpiry(input) {
-    const digits = input.value.replace(/\D/g, "").slice(0, 4);
-    input.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
 }
 
 export function renderCheckoutSummary() {
@@ -574,10 +556,7 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
     e.preventDefault();
     if (state.cart.length === 0) return showToast("Your cart is empty!");
 
-    const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || "COD";
-    if (method === "UPI" && !(document.getElementById("upi-id")?.value || "").trim().includes("@")) {
-        return showToast("Please enter a valid UPI ID (e.g. name@okaxis)");
-    }
+    const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Razorpay";
 
     if (method === "Razorpay") {
         const address = getCheckoutAddress();

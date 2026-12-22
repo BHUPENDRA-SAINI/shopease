@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { addToCart } from "./cart.js";
 import { config, getProduct, saveLocalState, state } from "./state.js";
-import { escapeHTML, formatINR, showToast } from "./ui.js";
+import { escapeHTML, formatINR, showToast, syncFlashTimer } from "./ui.js";
 import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 
 let stageChartInstance = null;
@@ -356,6 +356,24 @@ export async function rejectReturnRequest(returnId) {
     }
 }
 
+export async function toggleFlashSaleSetting(enable) {
+    const durationEl = document.getElementById("admin-flash-duration");
+    const duration_hours = durationEl ? Number(durationEl.value || 5) : 5;
+    try {
+        const res = await api("/api/admin/flash-sale", {
+            method: "PUT",
+            body: JSON.stringify({ enabled: Boolean(enable), duration_hours })
+        });
+        config.flashSaleEnabled = Boolean(res.flash_sale_enabled);
+        config.flashSaleEndsAt = res.flash_sale_ends_at || "";
+        syncFlashTimer(config.flashSaleEnabled, config.flashSaleEndsAt);
+        showToast(config.flashSaleEnabled ? `Flash Sale timer is now Live (${duration_hours}h)` : "Flash Sale timer hidden from customers");
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message);
+    }
+}
+
 export async function issueRefundRequest(returnId) {
     if (!window.confirm("Issue refund and restock returned items?")) return;
     try {
@@ -437,6 +455,29 @@ export async function renderAdminDashboard() {
                 </tr>`;
         }).join("");
 
+        const flashCardHtml = isAdminUser ? `
+            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Flash Sale Timer</h3>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${config.flashSaleEnabled ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-500 dark:text-[#9E9EB3]"}">${config.flashSaleEnabled ? "Live" : "Hidden"}</span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">${config.flashSaleEnabled && config.flashSaleEndsAt ? `Countdown active until ${escapeHTML(config.flashSaleEndsAt.slice(0, 16).replace("T", " "))} UTC` : "Hidden from storefront visitors by default."}</p>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <select id="admin-flash-duration" aria-label="Flash sale duration" class="px-2.5 py-2 rounded-lg bg-[#E4E4EC] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold outline-none">
+                        <option value="1">1h</option>
+                        <option value="3">3h</option>
+                        <option value="5" selected>5h</option>
+                        <option value="12">12h</option>
+                        <option value="24">24h</option>
+                    </select>
+                    <button type="button" onclick="toggleFlashSaleSetting(${config.flashSaleEnabled ? "false" : "true"})" class="${config.flashSaleEnabled ? "px-4 py-2 rounded-full border border-[#E05263]/50 text-[#E05263] hover:bg-[#E05263]/10 text-xs font-bold cursor-pointer" : "btn-wine px-4 py-2 rounded-full text-xs font-bold cursor-pointer"}">
+                        ${config.flashSaleEnabled ? "Hide from Customers" : "Show to Customers"}
+                    </button>
+                </div>
+            </div>` : "";
+
         const appsSectionHtml = isAdminUser ? `
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
                 <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex items-center justify-between">
@@ -514,6 +555,7 @@ export async function renderAdminDashboard() {
                 </div>
             </div>
 
+            ${flashCardHtml}
             ${appsSectionHtml}
 
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">

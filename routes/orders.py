@@ -293,8 +293,12 @@ def create_order():
     payment_method = (data.get("paymentMethod") or "COD").strip()
     payment_id = data.get("paymentId")
     coupon_code = (data.get("coupon") or "").strip().upper()
+    pm_lower = payment_method.lower()
 
-    if get_razorpay_config()["enabled"] and payment_method.upper() != "COD":
+    if pm_lower not in ("razorpay", "cod"):
+        return jsonify({"error": "Unsupported payment method. Use Razorpay or Cash on Delivery."}), 400
+
+    if get_razorpay_config()["enabled"] and pm_lower != "cod":
         return jsonify({"error": "Online payments must be verified via Razorpay"}), 400
 
     if not cart_items:
@@ -310,7 +314,7 @@ def create_order():
     if not verified_items:
         return jsonify({"error": "No valid products in cart"}), 400
 
-    initial_status = "cod_pending" if payment_method.upper() == "COD" else "simulated"
+    initial_status = "cod_pending" if pm_lower == "cod" else "simulated"
     try:
         order = _save_order(
             db,

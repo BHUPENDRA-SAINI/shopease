@@ -25,20 +25,67 @@ export function copyCoupon(code) {
     showToast(`Copied coupon code: ${code}`);
 }
 
-export function startFlashTimer() {
-    let seconds = 4 * 3600 + 59 * 60 + 59;
+let flashIntervalId = null;
+
+function hideFlashBadges() {
+    const pill = document.getElementById("flash-timer-pill");
+    const heroWrap = document.getElementById("hero-flash-timer-wrap");
+    const heroDot = document.getElementById("hero-flash-dot");
+    if (pill) {
+        pill.classList.add("hidden");
+        pill.classList.remove("sm:flex");
+    }
+    if (heroWrap) heroWrap.classList.add("hidden");
+    if (heroDot) heroDot.classList.add("hidden");
+}
+
+export function syncFlashTimer(enabled, endsAt) {
+    if (flashIntervalId) {
+        clearInterval(flashIntervalId);
+        flashIntervalId = null;
+    }
+
+    const endMs = endsAt ? Date.parse(endsAt) : 0;
+    if (!enabled || !endMs || endMs <= Date.now()) {
+        hideFlashBadges();
+        return;
+    }
+
+    const pill = document.getElementById("flash-timer-pill");
+    const heroWrap = document.getElementById("hero-flash-timer-wrap");
+    const heroDot = document.getElementById("hero-flash-dot");
     const el = document.getElementById("flash-timer");
     const heroEl = document.getElementById("hero-flash-timer");
-    setInterval(() => {
-        if (seconds <= 0) seconds = 5 * 3600;
-        seconds--;
-        const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
-        const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
-        const s = String(seconds % 60).padStart(2, "0");
+
+    const tick = () => {
+        const remaining = Math.floor((endMs - Date.now()) / 1000);
+        if (remaining <= 0) {
+            clearInterval(flashIntervalId);
+            flashIntervalId = null;
+            hideFlashBadges();
+            return;
+        }
+        const h = String(Math.floor(remaining / 3600)).padStart(2, "0");
+        const m = String(Math.floor((remaining % 3600) / 60)).padStart(2, "0");
+        const s = String(remaining % 60).padStart(2, "0");
         const text = `${h}:${m}:${s}`;
         if (el) el.textContent = text;
         if (heroEl) heroEl.textContent = text;
-    }, 1000);
+    };
+
+    if (pill) {
+        pill.classList.remove("hidden");
+        pill.classList.add("sm:flex");
+    }
+    if (heroWrap) heroWrap.classList.remove("hidden");
+    if (heroDot) heroDot.classList.remove("hidden");
+
+    tick();
+    flashIntervalId = setInterval(tick, 1000);
+}
+
+export function startFlashTimer() {
+    hideFlashBadges();
 }
 
 export function syncThemeIcons() {
