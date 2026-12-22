@@ -1,9 +1,12 @@
 venv/
+.venv/
 __pycache__/
 *.pyc
 *.pyo
 *.db
+*.sqlite3
 .env
 .DS_Store
 node_modules/
 .pytest_cache/
+frontend/uploads/
