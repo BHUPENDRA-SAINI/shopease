@@ -28,7 +28,10 @@ class DatabaseConnection:
         if self.is_postgres:
             pg_sql = sql.replace("?", "%s")
             cur = self._conn.cursor()
-            cur.execute(pg_sql, params or ())
+            if params:
+                cur.execute(pg_sql, params)
+            else:
+                cur.execute(pg_sql)
             return cur
         return self._conn.execute(sql, params or ())
 
@@ -1096,8 +1099,9 @@ def init_db(db_path=None, database_url=None):
         SET razorpay_payment_id = COALESCE(payment_id, '')
         WHERE COALESCE(razorpay_payment_id, '') = ''
           AND COALESCE(payment_id, '') != ''
-          AND LOWER(COALESCE(payment_method, '')) LIKE '%razorpay%'
-        """
+          AND LOWER(COALESCE(payment_method, '')) LIKE ?
+        """,
+        ("%razorpay%",),
     )
 
     for default_key, default_val in (

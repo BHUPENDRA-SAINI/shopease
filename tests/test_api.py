@@ -1546,6 +1546,49 @@ def test_flash_sale_setting_and_restricted_payment_methods(app, client, monkeypa
     ).status_code == 201
 
 
+def test_postgres_init_db_queries_parse_cleanly(monkeypatch):
+    import psycopg
+    from psycopg._queries import PostgresQuery
+    import db as db_mod
+
+    executed = []
+
+    class FakeCursor:
+        rowcount = 1
+
+        def execute(self, sql, params=None):
+            q = PostgresQuery(psycopg.adapt.Transformer())
+            q.convert(sql, params)
+            executed.append((sql, params))
+
+        def fetchone(self):
+            return None
+
+        def fetchall(self):
+            return []
+
+    class FakeConn:
+        def cursor(self):
+            return FakeCursor()
+
+        def commit(self):
+            pass
+
+        def rollback(self):
+            pass
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(db_mod.psycopg, "connect", lambda *a, **kw: FakeConn())
+    db_mod.init_db(database_url="postgresql://fake/db")
+    assert len(executed) > 20
+    # Ensure parameterless queries containing '%' don't trigger psycopg placeholder errors
+    db_conn = db_mod.DatabaseConnection(FakeConn(), is_postgres=True)
+    db_conn.execute("SELECT 1 WHERE 'razorpay' LIKE '%razorpay%'")
+
+
+
 
 
 
