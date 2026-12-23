@@ -76,6 +76,7 @@ import {
     toggleFreeShipping,
     toggleInStock,
     filterBySeller,
+    closeMobileFilters,
     toggleMobileFilters,
     toggleNarrowTag,
     toggleShowAllBrands,
@@ -231,6 +232,7 @@ Object.assign(window, {
     toggleFreeShipping,
     toggleInStock,
     filterBySeller,
+    closeMobileFilters,
     toggleMobileFilters,
     toggleNarrowTag,
     toggleShowAllBrands,
@@ -346,11 +348,18 @@ document.addEventListener("keydown", (e) => {
         document.getElementById("search-input")?.focus();
     } else if (e.key === "Escape") {
         hideSearchDropdown();
+        closeMobileFilters();
         closeAuthModal();
         closeProductModal();
         closeAdminModal();
         closeCartDrawer();
+        if (typeof closeReturnModal === "function") closeReturnModal();
+        if (typeof closeSellerApplyModal === "function") closeSellerApplyModal();
     }
+});
+
+window.addEventListener("resize", () => {
+    if (window.innerWidth >= 1024) closeMobileFilters();
 });
 
 initApp();

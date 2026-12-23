@@ -75,13 +75,13 @@ function renderSkeletons(showWakeMessage = false) {
            </div>`
         : "";
     grid.innerHTML = notice + [1, 2, 3].map(() => `
-        <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex gap-4">
-            <div class="w-44 h-36 rounded-xl skeleton-shimmer shrink-0"></div>
+        <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex flex-col sm:flex-row gap-4">
+            <div class="w-full sm:w-44 h-40 sm:h-36 rounded-xl skeleton-shimmer shrink-0"></div>
             <div class="flex-1 space-y-3 py-1">
                 <div class="h-3 w-24 rounded skeleton-shimmer"></div>
                 <div class="h-5 w-3/4 rounded skeleton-shimmer"></div>
                 <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
-                <div class="h-8 w-32 rounded-full skeleton-shimmer mt-4"></div>
+                <div class="h-10 w-full sm:w-32 rounded-full skeleton-shimmer mt-4"></div>
             </div>
         </div>`).join("");
 }
@@ -127,9 +127,9 @@ export function renderRecentlyViewed() {
     el.classList.remove("hidden");
     el.innerHTML = `
         <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-3">Recently Viewed</h2>
-        <div class="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+        <div class="touch-carousel flex gap-3 overflow-x-auto no-scrollbar pb-2">
             ${items.map((p) => `
-                <div onclick="openProductModal(${p.id})" class="min-w-[180px] max-w-[180px] bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
+                <div onclick="openProductModal(${p.id})" class="snap-start min-w-[160px] max-w-[160px] sm:min-w-[180px] sm:max-w-[180px] bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
                     <div class="bg-[#E4E4EC] rounded-lg h-28 overflow-hidden mb-2">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
                     </div>
@@ -484,8 +484,8 @@ export async function renderAdminDashboard() {
                     <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Seller Applications (${applications.length})</h2>
                     <span class="text-xs text-slate-500 dark:text-[#9E9EB3]">Founder Moderation</span>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
+                <div class="table-scroll-wrap">
+                    <table class="w-full min-w-[560px] text-sm text-left">
                         <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
                             <tr>
                                 <th class="px-4 py-3">Store</th>
@@ -540,18 +540,18 @@ export async function renderAdminDashboard() {
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
-                    <div class="text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Commission" : `Platform Fee (${earnings.commission_rate}%)`}</div>
-                    <div class="text-xl font-extrabold text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
-                    <div class="text-xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
                 </div>
             </div>
 
@@ -566,8 +566,8 @@ export async function renderAdminDashboard() {
                             <button onclick="filterAdminReturns('${val}')" class="px-2.5 py-1 rounded-full cursor-pointer ${adminReturnsFilter === val ? "bg-[#642444] text-white" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#E4E4EC]"}">${label}</button>`).join("")}
                     </div>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
+                <div class="table-scroll-wrap">
+                    <table class="w-full min-w-[680px] text-sm text-left">
                         <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
                             <tr>
                                 <th class="px-4 py-3">Order</th>
@@ -623,8 +623,8 @@ export async function renderAdminDashboard() {
                     <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${visibleProducts.length})</h2>
                     <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
                 </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
+                <div class="table-scroll-wrap">
+                    <table class="w-full min-w-[560px] text-sm text-left">
                         <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
                             <tr>
                                 <th class="px-4 py-3">Product</th>
@@ -895,8 +895,24 @@ export function setViewMode(mode) {
     renderProducts();
 }
 
+export function closeMobileFilters() {
+    document.getElementById("filter-sidebar")?.classList.remove("is-open");
+    document.getElementById("filter-backdrop")?.classList.remove("is-open");
+    document.getElementById("filter-drawer-footer")?.classList.remove("is-open");
+    document.body.style.overflow = "";
+}
+
 export function toggleMobileFilters() {
-    document.getElementById("filter-sidebar")?.classList.toggle("hidden");
+    const sidebar = document.getElementById("filter-sidebar");
+    if (!sidebar) return;
+    if (sidebar.classList.contains("is-open")) {
+        closeMobileFilters();
+    } else {
+        sidebar.classList.add("is-open");
+        document.getElementById("filter-backdrop")?.classList.add("is-open");
+        document.getElementById("filter-drawer-footer")?.classList.add("is-open");
+        document.body.style.overflow = "hidden";
+    }
 }
 
 export function toggleDeliveryFilter(days, checked) {
@@ -1099,6 +1115,12 @@ function renderActiveFilterChips() {
         <button data-chip-action="${c.action}" data-chip-val="${escapeHTML(c.val || "")}" class="filter-chip-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#44142C] text-white text-[11px] font-semibold cursor-pointer">
             <span>${escapeHTML(c.label)}</span><span>×</span>
         </button>`).join("");
+
+    const mobCount = document.getElementById("mobile-filters-count");
+    if (mobCount) {
+        mobCount.textContent = String(chips.length);
+        mobCount.classList.toggle("hidden", chips.length === 0);
+    }
 }
 
 function renderSpotlight(list) {
@@ -1128,9 +1150,9 @@ function renderSpotlight(list) {
                     <button onclick="scrollSpotlight(1)" aria-label="Next" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
                 </div>
             </div>
-            <div id="spotlight-track" class="flex gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory">
+            <div id="spotlight-track" class="touch-carousel flex gap-3 overflow-x-auto no-scrollbar scroll-smooth">
                 ${top.map((p) => `
-                    <div onclick="openProductModal(${p.id})" class="w-full md:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/10 hover:border-[#642444] cursor-pointer transition">
+                    <div onclick="openProductModal(${p.id})" class="w-[86%] sm:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/10 hover:border-[#642444] cursor-pointer transition">
                         <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] shrink-0 overflow-hidden">
                             <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
                         </div>
@@ -1174,11 +1196,11 @@ function renderNarrowSearchStrip(list) {
             <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Narrow your search</h3>
             <button onclick="scrollNarrowStrip(1)" aria-label="Scroll right" class="w-6 h-6 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-xs hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
         </div>
-        <div id="narrow-track" class="flex gap-2.5 overflow-x-auto no-scrollbar scroll-smooth pb-1">
+        <div id="narrow-track" class="touch-carousel flex gap-2.5 overflow-x-auto no-scrollbar scroll-smooth pb-1">
             ${pills.map((pill) => {
                 const active = state.narrowTag === pill.label;
                 return `
-                    <button data-narrow-tag="${escapeHTML(pill.label)}" class="narrow-tag-btn shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
+                    <button data-narrow-tag="${escapeHTML(pill.label)}" class="narrow-tag-btn snap-start shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
                         active
                             ? "bg-[#642444] border-[#642444] text-white"
                             : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"
@@ -1280,7 +1302,7 @@ export function renderProducts() {
 
     empty.classList.add("hidden");
     const isList = state.viewMode === "list";
-    grid.className = isList ? "space-y-4" : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5";
+    grid.className = isList ? "space-y-4" : "grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5";
 
     grid.innerHTML = list.map((p) => {
         const discountPct = Math.round(((p.mrp - p.price) / p.mrp) * 100);
@@ -1289,18 +1311,18 @@ export function renderProducts() {
 
         if (isList) {
             return `
-                <article class="bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] transition flex flex-col sm:flex-row">
+                <article class="product-card bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col sm:flex-row">
                     <div class="relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] p-3 flex items-center justify-center">
-                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 sm:h-48 object-cover rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-48 sm:h-48 object-cover rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300">
                         ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">${escapeHTML(badgeText)}</span>` : ""}
-                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
+                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="press-scale absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
                             <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                         </button>
                     </div>
                     <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
                         <div>
                             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
-                            <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5">${escapeHTML(p.name)}</h3>
+                            <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
                             <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                             <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
                                 ${renderCardRating(p, true)}
@@ -1309,7 +1331,7 @@ export function renderProducts() {
                             </div>
                             ${discountPct >= 20 ? `<span class="inline-block mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
                         </div>
-                        <div class="flex flex-wrap items-end justify-between gap-3 pt-1">
+                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
                             <div>
                                 <div class="flex items-baseline gap-2 tabular-nums">
                                     <span class="text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
@@ -1317,22 +1339,22 @@ export function renderProducts() {
                                 </div>
                                 <div class="text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="product-card-actions grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
                                 ${(() => {
                                     if ((p.stock ?? 15) <= 0) {
-                                        return `<button disabled class="px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
+                                        return `<button disabled class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
                                     }
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
-                                        return `<div class="inline-flex items-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
-                                            <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold min-h-[44px] sm:min-h-0">
+                                            <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
-                                            <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                            <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
                                         </div>`;
                                     }
-                                    return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
+                                    return `<button onclick="addToCart(${p.id})" class="w-full sm:w-auto btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
                                 })()}
-                                <button onclick="openProductModal(${p.id})" class="px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
+                                <button onclick="openProductModal(${p.id})" class="press-scale w-full sm:w-auto px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
                             </div>
                         </div>
                     </div>
@@ -1340,33 +1362,33 @@ export function renderProducts() {
         }
 
         return `
-            <article class="group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] transition flex flex-col">
-                <div class="relative overflow-hidden bg-[#E4E4EC] p-3">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 object-cover rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300">
-                    ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">${escapeHTML(badgeText)}</span>` : ""}
-                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
+            <article class="product-card group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col">
+                <div class="relative overflow-hidden bg-[#E4E4EC] p-2 sm:p-3">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full aspect-square sm:aspect-auto sm:h-44 object-cover rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300">
+                    ${badgeText ? `<span class="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full">${escapeHTML(badgeText)}</span>` : ""}
+                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="press-scale absolute top-2.5 right-2.5 sm:top-3 sm:right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
                         <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                     </button>
                 </div>
-                <div class="p-4 flex flex-col flex-grow justify-between gap-2.5">
+                <div class="p-3 sm:p-4 flex flex-col flex-grow justify-between gap-2">
                     <div>
-                        <div class="text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")}</div>
-                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5">${escapeHTML(p.name)}</h3>
-                        <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
-                        <div class="flex items-center gap-2 text-xs font-bold mt-1 flex-wrap">
+                        <div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")}</div>
+                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-xs sm:text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5 min-h-[2rem] sm:min-h-0">${escapeHTML(p.name)}</h3>
+                        <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                        <div class="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold mt-1 flex-wrap">
                             ${renderCardRating(p, false)}
                             ${getStockBadge(p.stock)}
                         </div>
                     </div>
                     <div>
-                        <div class="flex items-baseline gap-1.5 mb-1 tabular-nums">
-                            <span class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                            ${p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
+                        <div class="flex items-baseline gap-1.5 mb-1 tabular-nums flex-wrap">
+                            <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                            ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
                         </div>
-                        <div class="text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2.5">${getDeliveryLabel(p)}</div>
+                        <div class="text-[10px] sm:text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2 line-clamp-1">${getDeliveryLabel(p)}</div>
                         ${(p.stock ?? 15) <= 0
-                            ? `<button disabled class="w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
-                            : `<button onclick="addToCart(${p.id})" class="w-full btn-wine text-xs font-bold py-2.5 rounded-full cursor-pointer">Add to Cart</button>`}
+                            ? `<button disabled class="product-card-cta w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
+                            : `<button onclick="addToCart(${p.id})" class="product-card-cta w-full btn-wine text-xs font-bold py-2.5 rounded-full cursor-pointer">Add to Cart</button>`}
                     </div>
                 </div>
             </article>`;
@@ -1407,11 +1429,13 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
     if (!modalBody) return;
 
     modalBody.innerHTML = `
+        <button type="button" onclick="closeProductModal()" aria-label="Close product view" class="press-scale sticky md:absolute top-3 right-3 float-right md:float-none z-20 mr-3 mt-3 md:mr-0 md:mt-0 w-9 h-9 rounded-full bg-white/95 dark:bg-[#1E1E2E]/95 border border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-white shadow flex items-center justify-center font-bold text-sm cursor-pointer">✕</button>
+        <div class="md:grid md:grid-cols-2 -mt-12 md:mt-0">
         <div class="relative bg-[#E4E4EC] dark:bg-[#1E1E2E] flex items-center justify-center">
-            <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" class="w-full h-72 md:h-full max-h-[520px] object-cover">
+            <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" class="w-full h-64 sm:h-72 md:h-full max-h-[520px] object-cover">
             ${discountPct > 0 ? `<span class="absolute top-4 left-4 bg-[#642444] text-white text-xs font-bold px-3 py-1 rounded-full shadow">${discountPct}% OFF</span>` : ""}
         </div>
-        <div class="p-6 sm:p-7 flex flex-col justify-between gap-4">
+        <div class="p-5 sm:p-7 flex flex-col justify-between gap-4">
             <div>
                 <div class="flex items-center justify-between pr-8">
                     <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
@@ -1456,6 +1480,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                     : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
                 <button onclick="toggleModalWishlist(${p.id})" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
             </div>
+        </div>
         </div>`;
 
     document.getElementById("product-modal")?.classList.remove("hidden");

@@ -16,10 +16,17 @@
     --border-dark: rgba(228, 228, 236, 0.09);
     --border-light: #D6D6E2;
     --signature-gradient: linear-gradient(135deg, #0C0C14 0%, #44142C 52%, #642444 100%);
+    --sticky-sidebar-top: 116px;
+}
+
+html,
+body {
+    overflow-x: clip;
 }
 
 body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .font-editorial {
@@ -34,27 +41,57 @@ body {
 .btn-wine {
     background-color: var(--wine);
     color: var(--white);
-    transition: background-color 0.2s ease, transform 0.15s ease;
+    transition: background-color 0.2s ease, transform 0.14s ease, box-shadow 0.2s ease;
 }
 
 .btn-wine:hover {
     background-color: var(--wine-hover);
 }
 
+/* Tactile press feedback on interactive controls */
+.btn-wine:active,
+.filter-chip-btn:active,
+.narrow-tag-btn:active,
+.popular-idea-btn:active,
+.press-scale:active {
+    transform: scale(0.97);
+}
+
 .tabular-nums {
     font-variant-numeric: tabular-nums;
 }
 
-/* Skeleton shimmer */
+/* Desktop hover elevation for product cards */
+.product-card {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .product-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 12px 28px -10px rgba(68, 20, 44, 0.22);
+    }
+
+    html.dark .product-card:hover {
+        box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.55);
+    }
+}
+
+/* Skeleton shimmer (light & dark mode aware) */
 @keyframes shimmer {
     0% { background-position: -200% 0; }
     100% { background-position: 200% 0; }
 }
 
 .skeleton-shimmer {
-    background: linear-gradient(90deg, rgba(228, 228, 236, 0.06) 25%, rgba(228, 228, 236, 0.14) 50%, rgba(228, 228, 236, 0.06) 75%);
+    background: linear-gradient(90deg, rgba(12, 12, 20, 0.06) 25%, rgba(12, 12, 20, 0.13) 50%, rgba(12, 12, 20, 0.06) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.4s infinite linear;
+}
+
+html.dark .skeleton-shimmer {
+    background: linear-gradient(90deg, rgba(228, 228, 236, 0.06) 25%, rgba(228, 228, 236, 0.14) 50%, rgba(228, 228, 236, 0.06) 75%);
+    background-size: 200% 100%;
 }
 
 /* Smooth page transitions */
@@ -83,8 +120,39 @@ body {
     }
 }
 
+/* Mobile bottom-sheet modal animation */
+@keyframes slideInUpSheet {
+    from {
+        transform: translateY(28px);
+        opacity: 0.7;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
 .drawer-panel {
     animation: slideInRight 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Responsive table scroll wrapper */
+.table-scroll-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Ensure Chart.js canvases stay inside mobile cards */
+canvas {
+    max-width: 100% !important;
+}
+
+/* Smooth touch scroll carousels */
+.touch-carousel {
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
 }
 
 /* Custom sleek scrollbars */
@@ -114,15 +182,258 @@ body {
     scrollbar-width: none;
 }
 
-/* Desktop filter sidebar scrolls naturally with the page */
+/* Sub-nav swipeable strip */
+.subnav-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.subnav-scroll::-webkit-scrollbar {
+    display: none;
+}
+
+/* Mobile Bottom Navigation Bar (frosted glass, safe-area aware) */
+.mobile-bottom-nav {
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.dark .mobile-bottom-nav {
+    background: rgba(12, 12, 20, 0.88);
+}
+
+.mobile-bottom-nav .mob-nav-btn.is-active {
+    color: var(--wine);
+    font-weight: 700;
+}
+
+html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
+    color: var(--gold);
+}
+
+/* Desktop filter sidebar: sticky below navbar with independent vertical scroll */
 @media (min-width: 1024px) {
-    #filter-sidebar {
-        position: static;
-        top: auto;
-        height: auto;
-        max-height: none;
+    #products-section {
         overflow: visible;
+    }
+
+    #filter-sidebar {
+        position: sticky;
+        top: var(--sticky-sidebar-top);
+        max-height: calc(100vh - var(--sticky-sidebar-top) - 20px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
         align-self: flex-start;
+        padding-bottom: 20px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(100, 36, 68, 0.3) transparent;
+    }
+
+    html.dark #filter-sidebar {
+        scrollbar-color: rgba(228, 228, 236, 0.22) transparent;
+    }
+
+    #filter-sidebar::-webkit-scrollbar {
+        width: 5px;
+    }
+
+    #filter-sidebar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    #filter-sidebar::-webkit-scrollbar-thumb {
+        background-color: rgba(100, 36, 68, 0.28);
+        border-radius: 9999px;
+    }
+
+    #filter-sidebar::-webkit-scrollbar-thumb:hover {
+        background-color: rgba(100, 36, 68, 0.55);
+    }
+
+    html.dark #filter-sidebar::-webkit-scrollbar-thumb {
+        background-color: rgba(228, 228, 236, 0.2);
+    }
+
+    html.dark #filter-sidebar::-webkit-scrollbar-thumb:hover {
+        background-color: rgba(217, 176, 108, 0.45);
+    }
+
+    #filter-backdrop,
+    .filter-drawer-chrome {
+        display: none !important;
+    }
+}
+
+/* Slide-over mobile/tablet filter drawer (<= 1023px, matches Tailwind lg breakpoint) */
+@media (max-width: 1023px) {
+    #filter-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 49;
+        background: rgba(12, 12, 20, 0.62);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+    }
+
+    #filter-backdrop.is-open {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    #filter-sidebar {
+        display: block !important;
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 50;
+        width: min(86vw, 340px);
+        max-width: 340px;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0 18px 18px 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        transform: translateX(-100%);
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+        padding-top: 0;
+        padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #filter-sidebar.is-open {
+        transform: translateX(0);
+    }
+
+    .filter-drawer-header {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        margin: 0 -1rem 0.25rem;
+        padding: 0.9rem 1rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #FFFFFF;
+        border-bottom: 1px solid var(--border-light);
+    }
+
+    html.dark .filter-drawer-header {
+        background: #141420;
+        border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .filter-drawer-footer {
+        position: fixed;
+        left: 0;
+        bottom: 0;
+        width: min(86vw, 340px);
+        max-width: 340px;
+        padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+        background: #FFFFFF;
+        border-top: 1px solid var(--border-light);
+        z-index: 51;
+        transform: translateX(-100%);
+        transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark .filter-drawer-footer {
+        background: #141420;
+        border-top-color: rgba(255, 255, 255, 0.1);
+    }
+
+    #filter-sidebar.is-open + .filter-drawer-footer,
+    .filter-drawer-footer.is-open {
+        transform: translateX(0);
+    }
+}
+
+/* Native app-like mobile shell (<= 768px) */
+@media (max-width: 768px) {
+    /* Prevent iOS Safari auto-zoom on form field focus */
+    input[type="text"],
+    input[type="search"],
+    input[type="email"],
+    input[type="password"],
+    input[type="tel"],
+    input[type="number"],
+    input[type="url"],
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+
+    /* Keep footer & CTAs clear of fixed bottom nav + home indicator */
+    body {
+        padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    }
+
+    #toast {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+        left: 1rem;
+        right: 1rem;
+        text-align: center;
+    }
+
+    /* Autocomplete dropdown bounded cleanly inside mobile viewport */
+    #search-dropdown {
+        left: 0;
+        right: 0;
+        max-height: 60dvh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Bottom-sheet presentation for modals */
+    .modal-sheet-backdrop {
+        align-items: flex-end !important;
+        padding: 0 !important;
+    }
+
+    .modal-sheet {
+        width: 100% !important;
+        max-width: 100vw !important;
+        max-height: 92dvh !important;
+        border-radius: 18px 18px 0 0 !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+        animation: slideInUpSheet 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Cart drawer full-bleed on narrow phones */
+    #cart-drawer {
+        max-width: 100vw;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    /* Tap-friendly product card actions */
+    .product-card-actions button,
+    .product-card-cta {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 480px) {
+    #header-cat-select {
+        display: none;
+    }
+}
+
+/* Single-column checkout inputs on very narrow phones */
+@media (max-width: 540px) {
+    #checkout-address-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    #checkout-address-grid > div {
+        grid-column: span 1 / span 1 !important;
     }
 }
 
@@ -134,5 +445,6 @@ body {
     body {
         background: #fff !important;
         color: #000 !important;
+        padding-bottom: 0 !important;
     }
 }

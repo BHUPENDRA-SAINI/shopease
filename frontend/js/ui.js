@@ -93,6 +93,8 @@ export function syncThemeIcons() {
     const icon = isDark ? "☀️" : "🌙";
     const desktop = document.getElementById("theme-icon-desktop");
     if (desktop) desktop.textContent = icon;
+    const mobile = document.getElementById("theme-icon-mobile");
+    if (mobile) mobile.textContent = icon;
 }
 
 export function toggleTheme() {
@@ -119,6 +121,13 @@ export function createNavigator(renderers, onNavigate) {
             btn.classList.toggle("border-[#642444]", active);
             btn.classList.toggle("bg-[#44142C]/40", active);
             btn.classList.toggle("font-bold", active);
+        });
+
+        document.querySelectorAll("[data-mob-nav]").forEach((btn) => {
+            const navKey = btn.dataset.mobNav;
+            if (navKey === "home" || navKey === "orders") {
+                btn.classList.toggle("is-active", navKey === view);
+            }
         });
 
         if (!options.skipHistory && onNavigate) {

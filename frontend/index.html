@@ -2,7 +2,8 @@
 <html lang="en" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0C0C14">
     <title>ShopEase — Luxury Modern Shopping</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,27 +67,31 @@
                 </div>
 
                 <div class="order-2 md:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
-                    <button onclick="navigate('wishlist')" data-nav="wishlist" title="Wishlist" class="px-2 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5 text-xs font-bold">
+                    <button onclick="navigate('wishlist')" data-nav="wishlist" title="Wishlist" class="px-2 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5 text-xs font-bold relative">
                         <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                         <span id="wishlist-badge" class="hidden bg-[#642444] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">0</span>
                     </button>
 
-                    <button onclick="openAuthModal()" id="auth-btn-desktop" class="px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer leading-tight">
+                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme" class="md:hidden w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm transition cursor-pointer">
+                        <span id="theme-icon-mobile">☀️</span>
+                    </button>
+
+                    <button onclick="openAuthModal()" id="auth-btn-desktop" class="hidden md:block px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer leading-tight">
                         <div class="text-[11px] text-[#9E9EB3]">Hello, Guest</div>
                         <div class="text-xs font-bold text-white">Account</div>
                     </button>
 
-                    <button onclick="navigate('orders')" data-nav="orders" class="hidden sm:flex flex-col px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer leading-tight">
+                    <button onclick="navigate('orders')" data-nav="orders" class="hidden md:flex flex-col px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] text-left transition cursor-pointer leading-tight">
                         <span class="text-[11px] text-[#9E9EB3]">Track</span>
                         <span class="text-xs font-bold text-white flex items-center gap-1">Orders <span id="orders-badge" class="hidden bg-[#642444] text-white text-[10px] font-bold px-1.5 rounded-full">0</span></span>
                     </button>
 
-                    <button onclick="openCartDrawer()" class="px-2.5 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5">
+                    <button onclick="openCartDrawer()" class="px-2 sm:px-2.5 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5">
                         <div class="relative">
                             <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13 5.4 5M7 13l-2.3 2.3c-.6.6-.2 1.7.7 1.7H17m0 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-8 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>
                             <span id="cart-count" class="absolute -top-1.5 -right-2 bg-[#642444] text-white text-[11px] font-black px-1.5 rounded-full leading-tight">0</span>
                         </div>
-                        <span class="hidden sm:inline text-xs font-bold">Cart</span>
+                        <span class="hidden md:inline text-xs font-bold">Cart</span>
                     </button>
                 </div>
             </div>
@@ -95,7 +100,7 @@
         <!-- Secondary Sub-Nav Bar (Signature Gradient) -->
         <div class="bg-signature text-white text-xs border-b border-white/10">
             <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+                <div class="subnav-scroll flex items-center gap-1 sm:gap-2 min-w-0">
                     <button onclick="resetFilters(); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 font-bold whitespace-nowrap cursor-pointer">☰ All</button>
                     <button onclick="setSort('discount'); navigate('home');" class="px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">Today's Deals</button>
                     <button onclick="copyCoupon('FLASH15')" class="px-2.5 py-1 rounded-md border border-white/15 bg-white/10 hover:bg-white/20 text-[#E4E4EC] font-semibold whitespace-nowrap cursor-pointer">Coupons: FLASH15 / SAVE10</button>
@@ -114,7 +119,7 @@
                         <span class="text-[#E4E4EC] font-bold">FLASH</span>
                         <span id="flash-timer">00:00:00</span>
                     </div>
-                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" class="w-7 h-7 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm transition cursor-pointer">
+                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" class="hidden md:flex w-7 h-7 rounded-md bg-white/10 hover:bg-white/20 items-center justify-center text-sm transition cursor-pointer">
                         <span id="theme-icon-desktop">☀️</span>
                     </button>
                 </div>
@@ -182,8 +187,9 @@
             <!-- Top Summary & Sort Bar -->
             <div class="bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl px-4 py-2.5 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="toggleMobileFilters()" class="lg:hidden px-2.5 py-1 rounded-lg border border-[#D5D5E0] dark:border-white/15 font-semibold text-xs cursor-pointer">
-                        ☰ Filters
+                    <button id="mobile-filters-btn" onclick="toggleMobileFilters()" class="lg:hidden press-scale px-3 py-1.5 rounded-lg border border-[#642444]/50 bg-[#44142C]/10 dark:bg-[#44142C]/40 text-[#642444] dark:text-[#D9B06C] font-bold text-xs cursor-pointer flex items-center gap-1.5">
+                        <span>☰ Filters</span>
+                        <span id="mobile-filters-count" class="hidden bg-[#642444] text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
                     </button>
                     <span id="results-count" class="text-[#0C0C14] dark:text-[#E4E4EC] font-medium">Showing products</span>
                     <div id="active-filter-chips" class="flex flex-wrap items-center gap-1.5"></div>
@@ -214,8 +220,14 @@
 
             <!-- Two-Column Marketplace Layout -->
             <div id="products-section" class="flex flex-col lg:flex-row gap-6 items-start pb-10">
-                <!-- Left Filter Sidebar -->
-                <aside id="filter-sidebar" class="hidden lg:block w-full lg:w-[256px] shrink-0 bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl p-4 space-y-5 text-sm lg:static self-start h-auto">
+                <!-- Slide-over Filter Backdrop (mobile/tablet only) -->
+                <div id="filter-backdrop" onclick="closeMobileFilters()"></div>
+                <!-- Left Filter Sidebar (desktop sticky / mobile slide-over drawer) -->
+                <aside id="filter-sidebar" class="w-full lg:w-[256px] shrink-0 bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl p-4 space-y-5 text-sm self-start">
+                    <div class="filter-drawer-chrome filter-drawer-header">
+                        <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Filters</h2>
+                        <button type="button" onclick="closeMobileFilters()" aria-label="Close filters" class="w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+                    </div>
                     <div id="clear-filters-wrap" class="hidden pb-3 border-b border-[#D5D5E0] dark:border-white/10">
                         <button onclick="resetFilters()" class="text-xs font-bold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">✕ Clear all filters</button>
                     </div>
@@ -289,6 +301,9 @@
                         <input id="price-range" type="range" min="500" max="25000" step="100" value="25000" oninput="setMaxPrice(this.value)" class="w-full accent-[#642444] cursor-pointer">
                     </div>
                 </aside>
+                <div id="filter-drawer-footer" class="filter-drawer-chrome filter-drawer-footer">
+                    <button type="button" onclick="closeMobileFilters()" class="w-full btn-wine font-bold py-3 rounded-full text-sm shadow cursor-pointer">Show Results</button>
+                </div>
 
                 <!-- Right Main Column — 3 Stacked Discovery Zones -->
                 <div class="flex-1 min-w-0 space-y-5">
@@ -404,7 +419,7 @@
                                 Login to auto-fill
                             </button>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div id="checkout-address-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 dark:text-[#9E9EB3] mb-1">Full Name *</label>
                                 <input id="addr-name" required type="text" placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
@@ -478,7 +493,7 @@
 
                 <!-- Right: Checkout Summary -->
                 <div class="lg:col-span-1">
-                    <div id="checkout-summary" class="bg-white dark:bg-[#151522] p-6 rounded-2xl border border-[#D6D6E2] dark:border-white/10 shadow-sm sticky top-24"></div>
+                    <div id="checkout-summary" class="bg-white dark:bg-[#151522] p-5 sm:p-6 rounded-2xl border border-[#D6D6E2] dark:border-white/10 shadow-sm lg:sticky lg:top-24"></div>
                 </div>
             </div>
         </div>
@@ -601,18 +616,21 @@
     </footer>
 
     <!-- Mobile Bottom Navigation Bar -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#0C0C14] border-t border-[#D6D6E2] dark:border-white/10 grid grid-cols-4 py-2 text-xs font-medium text-slate-600 dark:text-[#E4E4EC]">
-        <button onclick="navigate('home')" class="flex flex-col items-center gap-0.5 cursor-pointer">
-            <span class="text-lg">🏠</span><span>Home</span>
+    <nav aria-label="Mobile navigation" class="mobile-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[#D6D6E2] dark:border-white/10 grid grid-cols-5 pt-2 pb-1.5 text-[11px] font-medium text-slate-600 dark:text-[#E4E4EC]">
+        <button type="button" data-mob-nav="home" onclick="navigate('home')" class="mob-nav-btn press-scale flex flex-col items-center gap-0.5 cursor-pointer py-0.5">
+            <span class="text-lg leading-none">🏠</span><span>Home</span>
         </button>
-        <button onclick="navigate('wishlist')" class="flex flex-col items-center gap-0.5 cursor-pointer">
-            <span class="text-lg">❤️</span><span>Saved (<span id="mob-wish-count">0</span>)</span>
+        <button type="button" data-mob-nav="filters" onclick="if(state.currentView!=='home') navigate('home'); toggleMobileFilters();" class="mob-nav-btn press-scale flex flex-col items-center gap-0.5 cursor-pointer py-0.5">
+            <span class="text-lg leading-none">⚡</span><span>Filters</span>
         </button>
-        <button onclick="openCartDrawer()" class="flex flex-col items-center gap-0.5 cursor-pointer text-[#642444] dark:text-[#D9B06C] font-bold">
-            <span class="text-lg">🛒</span><span>Cart (<span id="mob-cart-count">0</span>)</span>
+        <button type="button" data-mob-nav="orders" onclick="navigate('orders')" class="mob-nav-btn press-scale flex flex-col items-center gap-0.5 cursor-pointer py-0.5 relative">
+            <span class="relative text-lg leading-none">📦<span id="mob-orders-badge" class="hidden absolute -top-1 -right-2.5 bg-[#642444] text-white text-[9px] font-black px-1 rounded-full leading-tight">0</span></span><span>Orders</span>
         </button>
-        <button onclick="navigate('orders')" class="flex flex-col items-center gap-0.5 cursor-pointer">
-            <span class="text-lg">📦</span><span>Orders</span>
+        <button type="button" data-mob-nav="cart" onclick="openCartDrawer()" class="mob-nav-btn press-scale flex flex-col items-center gap-0.5 cursor-pointer py-0.5 text-[#642444] dark:text-[#D9B06C] font-bold">
+            <span class="relative text-lg leading-none">🛒<span id="mob-cart-count" class="absolute -top-1 -right-2.5 bg-[#642444] text-white text-[9px] font-black px-1 rounded-full leading-tight">0</span></span><span>Cart</span>
+        </button>
+        <button type="button" data-mob-nav="account" onclick="openAuthModal()" class="mob-nav-btn press-scale flex flex-col items-center gap-0.5 cursor-pointer py-0.5">
+            <span class="text-lg leading-none">👤</span><span>Account</span>
         </button>
     </nav>
 
@@ -629,23 +647,23 @@
     </div>
 
     <!-- Product Quick-View + Reviews Modal -->
-    <div id="product-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeProductModal()">
-        <div id="product-modal-body" class="bg-white dark:bg-[#151522] rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl relative max-h-[90vh] overflow-y-auto border border-[#D6D6E2] dark:border-white/10 custom-scroll"></div>
+    <div id="product-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeProductModal()">
+        <div id="product-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl relative max-h-[90vh] overflow-y-auto border border-[#D6D6E2] dark:border-white/10 custom-scroll"></div>
     </div>
 
     <!-- User Login / Profile Modal -->
-    <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAuthModal()">
-        <div id="auth-modal-body" class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
+    <div id="auth-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAuthModal()">
+        <div id="auth-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
     </div>
 
     <!-- Become a Seller Modal -->
-    <div id="seller-apply-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSellerApplyModal()">
-        <div id="seller-apply-modal-body" class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
+    <div id="seller-apply-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSellerApplyModal()">
+        <div id="seller-apply-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
     </div>
 
     <!-- Return Request Modal -->
-    <div id="return-request-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeReturnModal()">
-        <div class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
+    <div id="return-request-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeReturnModal()">
+        <div class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
             <button onclick="closeReturnModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
             <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Request Return</h2>
             <p id="return-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">Eligible within 7 days of delivery.</p>
@@ -671,8 +689,8 @@
     </div>
 
     <!-- Seller / Add Product Modal -->
-    <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminModal()">
-        <div class="bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
+    <div id="admin-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminModal()">
+        <div class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
             <button onclick="closeAdminModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
             <h2 id="adm-modal-title" class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Add New Product</h2>
             <p id="adm-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
@@ -717,7 +735,7 @@
     </div>
 
     <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-[60] bg-[#44142C] border border-[#642444] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2"></div>
+    <div id="toast" class="fixed bottom-24 md:bottom-6 right-4 sm:right-6 z-[60] bg-[#44142C] border border-[#642444] text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2"></div>
 
     <script type="module" src="/js/main.js"></script>
 </body>

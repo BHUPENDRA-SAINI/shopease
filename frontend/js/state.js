@@ -75,6 +75,12 @@ export function updateBadges() {
         ordersBadge.textContent = state.orders.length;
         ordersBadge.classList.toggle("hidden", state.orders.length === 0);
     }
+
+    const mobOrdersBadge = document.getElementById("mob-orders-badge");
+    if (mobOrdersBadge) {
+        mobOrdersBadge.textContent = state.orders.length;
+        mobOrdersBadge.classList.toggle("hidden", state.orders.length === 0);
+    }
 }
 
 export function hydrateServerCart(serverItems = []) {
