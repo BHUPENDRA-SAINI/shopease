@@ -1302,7 +1302,9 @@ export function renderProducts() {
 
     empty.classList.add("hidden");
     const isList = state.viewMode === "list";
-    grid.className = isList ? "space-y-4" : "grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5";
+    grid.className = isList
+        ? "w-full max-w-full min-w-0 space-y-3 sm:space-y-4"
+        : "product-grid-view w-full max-w-full min-w-0 grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5";
 
     grid.innerHTML = list.map((p) => {
         const discountPct = Math.round(((p.mrp - p.price) / p.mrp) * 100);
@@ -1311,84 +1313,101 @@ export function renderProducts() {
 
         if (isList) {
             return `
-                <article class="product-card bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col sm:flex-row">
-                    <div class="relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] p-3 flex items-center justify-center">
-                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-48 sm:h-48 object-cover rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300">
-                        ${badgeText ? `<span class="absolute top-3 left-3 bg-[#44142C] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow">${escapeHTML(badgeText)}</span>` : ""}
-                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="press-scale absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
+                <article class="product-card product-list-card bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col sm:flex-row">
+                    <div class="product-list-media relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] sm:p-3 flex items-center justify-center">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-48 sm:h-48 object-cover object-center sm:rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300 block">
+                        ${badgeText ? `<span class="product-card-badge absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[10px] font-bold px-2 py-0.5 sm:px-2.5 rounded-full shadow truncate">${escapeHTML(badgeText)}</span>` : ""}
+                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-wish-btn press-scale absolute top-2 right-2 sm:top-3 sm:right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
                             <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                         </button>
                     </div>
-                    <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
-                        <div>
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5]">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
-                            <h3 onclick="openProductModal(${p.id})" class="text-base sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
-                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
-                            <div class="flex items-center gap-2 text-xs mt-1 flex-wrap">
+                    <div class="product-list-body sm:p-5 flex-1 min-w-0 flex flex-col justify-between gap-2 sm:gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
+                            <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5 truncate">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                            <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs mt-1 flex-wrap">
                                 ${renderCardRating(p, true)}
-                                ${p.boughtLabel ? `<span class="text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
+                                ${p.boughtLabel ? `<span class="hidden sm:inline text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
                                 ${getStockBadge(p.stock)}
                             </div>
-                            ${discountPct >= 20 ? `<span class="inline-block mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
+                            ${discountPct >= 20 ? `<span class="inline-block mt-1.5 sm:mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
                         </div>
-                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-1">
-                            <div>
-                                <div class="flex items-baseline gap-2 tabular-nums">
-                                    <span class="text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                                    ${p.mrp > p.price ? `<span class="text-xs text-slate-500 dark:text-[#A1A1B5] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-xs font-bold text-[#642444] dark:text-[#E4E4EC]">(${discountPct}% off)</span>` : ""}
+                        <div class="product-list-price-row flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-3 pt-0.5 sm:pt-1">
+                            <div class="min-w-0">
+                                <div class="flex items-baseline gap-1.5 sm:gap-2 flex-wrap tabular-nums">
+                                    <span class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                                    ${p.mrp > p.price ? `<span class="text-[11px] sm:text-xs text-slate-500 dark:text-[#A1A1B5] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-[11px] sm:text-xs font-bold text-[#642444] dark:text-[#E4E4EC]">(${discountPct}% off)</span>` : ""}
                                 </div>
-                                <div class="text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
+                                <div class="text-[11px] sm:text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
                             </div>
-                            <div class="product-card-actions grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+                            <div class="product-list-actions-desktop hidden sm:flex items-center gap-2 shrink-0">
                                 ${(() => {
                                     if ((p.stock ?? 15) <= 0) {
-                                        return `<button disabled class="w-full sm:w-auto px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
+                                        return `<button disabled class="px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
                                     }
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
-                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold min-h-[44px] sm:min-h-0">
+                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
                                             <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
                                             <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
                                         </div>`;
                                     }
-                                    return `<button onclick="addToCart(${p.id})" class="w-full sm:w-auto btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
+                                    return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
                                 })()}
-                                <button onclick="openProductModal(${p.id})" class="press-scale w-full sm:w-auto px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
+                                <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
                             </div>
                         </div>
+                    </div>
+                    <div class="product-list-actions-mobile product-card-actions sm:hidden">
+                        ${(() => {
+                            if ((p.stock ?? 15) <= 0) {
+                                return `<button disabled class="w-full px-4 py-2 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
+                            }
+                            const cartItem = state.cart.find((c) => c.id === p.id);
+                            if (cartItem) {
+                                return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold min-h-[40px]">
+                                    <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                    <span class="px-2 tabular-nums">${cartItem.qty}</span>
+                                    <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                </div>`;
+                            }
+                            return `<button onclick="addToCart(${p.id})" class="w-full btn-wine text-xs font-bold px-4 py-2 rounded-full shadow cursor-pointer">Add to Cart</button>`;
+                        })()}
+                        <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-2 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer whitespace-nowrap">Quick View</button>
                     </div>
                 </article>`;
         }
 
         return `
             <article class="product-card group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col">
-                <div class="relative overflow-hidden bg-[#E4E4EC] p-2 sm:p-3">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full aspect-square sm:aspect-auto sm:h-44 object-cover rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300">
-                    ${badgeText ? `<span class="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full">${escapeHTML(badgeText)}</span>` : ""}
-                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" class="press-scale absolute top-2.5 right-2.5 sm:top-3 sm:right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
-                        <svg class="w-4 h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
+                <div class="product-grid-media relative overflow-hidden bg-[#E4E4EC] p-2 sm:p-3">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-full sm:h-44 object-cover object-center rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300 block">
+                    ${badgeText ? `<span class="product-card-badge absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full truncate">${escapeHTML(badgeText)}</span>` : ""}
+                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="press-scale absolute top-2.5 right-2.5 sm:top-3 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
+                        <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWished ? "text-[#642444] fill-[#642444]" : "text-[#44142C]"}" fill="${isWished ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                     </button>
                 </div>
-                <div class="p-3 sm:p-4 flex flex-col flex-grow justify-between gap-2">
-                    <div>
+                <div class="p-2.5 sm:p-4 flex flex-col flex-grow justify-between gap-2 min-w-0">
+                    <div class="min-w-0">
                         <div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")}</div>
                         <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-xs sm:text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5 min-h-[2rem] sm:min-h-0">${escapeHTML(p.name)}</h3>
                         <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
-                        <div class="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold mt-1 flex-wrap">
+                        <div class="flex items-center gap-1 text-[10px] sm:text-xs font-bold mt-1 flex-wrap">
                             ${renderCardRating(p, false)}
                             ${getStockBadge(p.stock)}
                         </div>
                     </div>
-                    <div>
-                        <div class="flex items-baseline gap-1.5 mb-1 tabular-nums flex-wrap">
+                    <div class="min-w-0">
+                        <div class="flex items-baseline gap-1 sm:gap-1.5 mb-0.5 sm:mb-1 tabular-nums flex-wrap">
                             <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
                             ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
                         </div>
                         <div class="text-[10px] sm:text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2 line-clamp-1">${getDeliveryLabel(p)}</div>
                         ${(p.stock ?? 15) <= 0
-                            ? `<button disabled class="product-card-cta w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
-                            : `<button onclick="addToCart(${p.id})" class="product-card-cta w-full btn-wine text-xs font-bold py-2.5 rounded-full cursor-pointer">Add to Cart</button>`}
+                            ? `<button disabled class="product-card-cta w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-[11px] sm:text-xs font-bold py-2 sm:py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
+                            : `<button onclick="addToCart(${p.id})" class="product-card-cta w-full btn-wine text-[11px] sm:text-xs font-bold py-2 sm:py-2.5 rounded-full cursor-pointer">Add to Cart</button>`}
                     </div>
                 </div>
             </article>`;
