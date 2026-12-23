@@ -18,7 +18,7 @@ from db import DEFAULT_DB_PATH, close_db, get_db, get_flash_sale_state, init_db,
 from routes.auth import auth_bp
 from routes.cart import cart_bp
 from routes.orders import orders_bp, webhooks_bp
-from routes.products import products_bp
+from routes.products import products_bp, upload_product_images
 from routes.returns import returns_bp
 from routes.reviews import reviews_bp
 from routes.sellers import sellers_bp
@@ -45,6 +45,7 @@ def create_app(test_config=None):
     app.register_blueprint(auth_bp)
     app.register_blueprint(cart_bp)
     app.register_blueprint(products_bp)
+    app.add_url_rule("/api/upload/images", endpoint="upload_images_alias", view_func=upload_product_images, methods=["POST"])
     app.register_blueprint(reviews_bp)
     app.register_blueprint(orders_bp)
     app.register_blueprint(webhooks_bp)

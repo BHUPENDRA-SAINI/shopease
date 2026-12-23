@@ -10,7 +10,8 @@ import uuid
 from flask import Blueprint, current_app, jsonify, request, session
 from auth_utils import get_current_user, require_seller_or_admin
 from config import get_cloudinary_config
-from db import get_db, get_seller_store_map, serialize_product, serialize_review
+from db import get_db, get_seller_store_map, normalize_product_images, serialize_product, serialize_review
+from search import execute_product_search, parse_search_params
 
 ALLOWED_IMAGE_MIMES = {
     "image/jpeg": ".jpg",
@@ -240,6 +241,18 @@ def product_facets():
     return jsonify({"categories": categories, "price_range": price_range, "sellers": sellers})
 
 
+@products_bp.route("/search", methods=["GET"])
+def search_products():
+    """Full-text search with disjunctive faceted filtering and pagination."""
+    filters, err = parse_search_params(request.args)
+    if err:
+        return jsonify({"error": err}), 400
+    db = get_db()
+    current_user = get_current_user()
+    payload = execute_product_search(db, filters, current_user=current_user)
+    return jsonify(payload)
+
+
 @products_bp.route("", methods=["GET"])
 def list_products():
     db = get_db()
@@ -372,9 +385,20 @@ def create_product():
         return jsonify({"error": "Name, description, and a valid price are required"}), 400
 
     fallback = f"https://placehold.co/600x450/e0e7ff/4f46e5?text={name.replace(' ', '+')}"
-    image = (data.get("image") or "").strip() or fallback
-    if not _is_safe_image_url(image):
-        return jsonify({"error": "Image URL must be http(s) or a local /uploads/ path"}), 400
+    has_images_field = "images" in data
+    raw_images_list = normalize_product_images(None, data.get("images")) if has_images_field else []
+    raw_primary = (data.get("image") or "").strip()
+
+    if has_images_field and raw_images_list:
+        images = raw_images_list
+        image = images[0]
+    else:
+        image = raw_primary or fallback
+        images = normalize_product_images(image, None)
+
+    for u in images:
+        if not _is_safe_image_url(u):
+            return jsonify({"error": "Image URL must be http(s) or a local /uploads/ path"}), 400
     raw_variants = data.get("variants")
     if isinstance(raw_variants, str) and raw_variants.strip():
         variants = [v.strip() for v in raw_variants.split(",") if v.strip()] or ["Standard"]
@@ -387,8 +411,8 @@ def create_product():
     cur = db.execute(
         """
         INSERT INTO products
-            (name, category, price, mrp, rating, reviews_count, variants_json, image, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock, seller_id)
-        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?, ?)
+            (name, category, price, mrp, rating, reviews_count, variants_json, image, images, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock, seller_id)
+        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?, ?)
         RETURNING id
         """,
         (
@@ -398,6 +422,7 @@ def create_product():
             mrp,
             json.dumps(variants),
             image,
+            json.dumps(images),
             fallback,
             description,
             json.dumps(["Seller Verified Item", "7-Day Replacement", "Fast Shipping"]),
@@ -415,7 +440,7 @@ def create_product():
     return jsonify(serialize_product(new_row, [], seller_store_name=store_map.get(user["id"]))), 201
 
 
-@products_bp.route("/<int:product_id>", methods=["PUT"])
+@products_bp.route("/<int:product_id>", methods=["PUT", "PATCH"])
 @require_seller_or_admin
 def update_product(product_id):
     user = get_current_user()
@@ -460,9 +485,29 @@ def update_product(product_id):
         return jsonify({"error": "Name, description, and a valid price are required"}), 400
 
     fallback = existing["fallback"]
-    image = ((data.get("image") if "image" in data else existing["image"]) or "").strip() or fallback
-    if not _is_safe_image_url(image):
-        return jsonify({"error": "Image URL must be http(s) or a local /uploads/ path"}), 400
+    existing_images_raw = existing["images"] if "images" in existing.keys() else None
+    has_images_field = "images" in data
+    has_image_field = "image" in data
+
+    if has_images_field:
+        parsed_images = normalize_product_images(None, data.get("images"))
+        if parsed_images:
+            images = parsed_images
+            image = images[0]
+        else:
+            raw_single = (data.get("image") or "").strip() if has_image_field else ""
+            image = raw_single or fallback
+            images = normalize_product_images(image, None)
+    elif has_image_field:
+        image = (data.get("image") or "").strip() or fallback
+        images = normalize_product_images(image, None)
+    else:
+        image = existing["image"]
+        images = normalize_product_images(image, existing_images_raw)
+
+    for u in images:
+        if not _is_safe_image_url(u):
+            return jsonify({"error": "Image URL must be http(s) or a local /uploads/ path"}), 400
     if "variants" in data:
         raw_variants = data.get("variants")
         if isinstance(raw_variants, str) and raw_variants.strip():
@@ -478,10 +523,10 @@ def update_product(product_id):
         """
         UPDATE products
         SET name = ?, category = ?, brand = ?, price = ?, mrp = ?, stock = ?,
-            delivery_days = ?, tags = ?, image = ?, description = ?, variants_json = ?
+            delivery_days = ?, tags = ?, image = ?, images = ?, description = ?, variants_json = ?
         WHERE id = ?
         """,
-        (name, category, brand, price, mrp, stock, delivery_days, tags, image, description, variants_json, product_id),
+        (name, category, brand, price, mrp, stock, delivery_days, tags, image, json.dumps(images), description, variants_json, product_id),
     )
     db.commit()
 
@@ -515,25 +560,23 @@ def delete_product(product_id):
     return jsonify({"ok": True, "id": product_id})
 
 
-@products_bp.route("/upload-image", methods=["POST"])
-@require_seller_or_admin
-def upload_product_image():
-    file_obj = request.files.get("image")
+def _save_uploaded_image_file(file_obj):
+    """Validate and upload a single Werkzeug FileStorage image. Returns (url, provider, error_tuple)."""
     if not file_obj or not file_obj.filename:
-        return jsonify({"error": "No image file provided"}), 400
+        return None, None, (jsonify({"error": "No image file provided"}), 400)
 
     mimetype = (file_obj.mimetype or "").strip().lower()
     if mimetype not in ALLOWED_IMAGE_MIMES:
-        return jsonify({"error": "Only JPEG, PNG, WebP, or GIF images are allowed"}), 400
+        return None, None, (jsonify({"error": "Only JPEG, PNG, WebP, or GIF images are allowed"}), 400)
 
     raw = file_obj.read()
     if not raw:
-        return jsonify({"error": "Uploaded file is empty"}), 400
+        return None, None, (jsonify({"error": "Uploaded file is empty"}), 400)
     if len(raw) > MAX_IMAGE_BYTES:
-        return jsonify({"error": "Image must be 5MB or smaller"}), 400
+        return None, None, (jsonify({"error": "Image must be 5MB or smaller"}), 400)
     detected_mime = _detect_image_mime(raw)
     if not detected_mime or detected_mime not in ALLOWED_IMAGE_MIMES:
-        return jsonify({"error": "File contents are not a valid JPEG, PNG, WebP, or GIF image"}), 400
+        return None, None, (jsonify({"error": "File contents are not a valid JPEG, PNG, WebP, or GIF image"}), 400)
     mimetype = detected_mime
 
     cld = get_cloudinary_config()
@@ -545,8 +588,8 @@ def upload_product_image():
                 data_uri, cld["cloud_name"], cld["api_key"], cld["api_secret"]
             )
         except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, OSError):
-            return jsonify({"error": "Image upload to Cloudinary failed"}), 502
-        return jsonify({"url": secure_url, "provider": "cloudinary"})
+            return None, None, (jsonify({"error": "Image upload to Cloudinary failed"}), 502)
+        return secure_url, "cloudinary", None
 
     ext = ALLOWED_IMAGE_MIMES[mimetype]
     filename = f"{uuid.uuid4().hex}{ext}"
@@ -554,4 +597,38 @@ def upload_product_image():
     os.makedirs(upload_dir, exist_ok=True)
     with open(os.path.join(upload_dir, filename), "wb") as out:
         out.write(raw)
-    return jsonify({"url": f"/uploads/{filename}", "provider": "local"})
+    return f"/uploads/{filename}", "local", None
+
+
+@products_bp.route("/upload-image", methods=["POST"])
+@require_seller_or_admin
+def upload_product_image():
+    url, provider, err = _save_uploaded_image_file(request.files.get("image"))
+    if err:
+        return err
+    return jsonify({"url": url, "provider": provider})
+
+
+@products_bp.route("/upload-images", methods=["POST"])
+@require_seller_or_admin
+def upload_product_images():
+    files = (
+        request.files.getlist("images")
+        or request.files.getlist("files")
+        or request.files.getlist("image")
+    )
+    files = [f for f in files if f and f.filename]
+    if not files:
+        return jsonify({"error": "No image files provided"}), 400
+    if len(files) > 6:
+        return jsonify({"error": "Maximum 6 images can be uploaded at once"}), 400
+
+    urls = []
+    provider = "local"
+    for file_obj in files:
+        url, prov, err = _save_uploaded_image_file(file_obj)
+        if err:
+            return err
+        urls.append(url)
+        provider = prov
+    return jsonify({"urls": urls, "provider": provider})

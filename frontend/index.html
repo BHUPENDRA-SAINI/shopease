@@ -54,10 +54,15 @@
                             <option value="Accessories">Accessories</option>
                             <option value="Home">Home</option>
                         </select>
-                        <div class="relative flex-1">
-                            <input id="search-input" type="text" autocomplete="off" placeholder="Search ShopEase (headphones, watches, shoes...)" oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); navigate('home'); scrollToProducts(); }" class="w-full pl-3 pr-16 py-2.5 text-sm text-[#0C0C14] placeholder:text-slate-500 outline-none bg-white">
-                            <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-[#E4E4EC] rounded border border-[#D6D6E2] absolute right-7 top-1/2 -translate-y-1/2 pointer-events-none">⌘K</kbd>
-                            <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0C0C14] cursor-pointer text-sm font-bold">✕</button>
+                        <div class="relative flex-1 min-w-0">
+                            <input id="search-input" type="text" autocomplete="off" placeholder="Search ShopEase (headphones, watches, shoes...)" oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); navigate('home'); scrollToProducts(); }" class="w-full pl-3 pr-20 sm:pr-28 py-2.5 text-sm text-[#0C0C14] placeholder:text-slate-500 outline-none bg-white">
+                            <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-[#E4E4EC] rounded border border-[#D6D6E2] absolute right-[72px] top-1/2 -translate-y-1/2 pointer-events-none">⌘K</kbd>
+                            <button id="clear-search-btn" type="button" onclick="clearSearch()" aria-label="Clear search" class="hidden absolute right-10 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0C0C14] cursor-pointer text-sm font-bold w-7 h-7 flex items-center justify-center">✕</button>
+                            <button id="voice-search-btn" type="button" aria-label="Voice search" aria-pressed="false" title="Voice search" class="voice-search-btn absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg text-[#642444] hover:bg-[#44142C]/10 flex items-center justify-center transition cursor-pointer">
+                                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z"/>
+                                </svg>
+                            </button>
                         </div>
                         <button onclick="hideSearchDropdown(); navigate('home'); scrollToProducts();" aria-label="Search" class="bg-[#642444] hover:bg-[#7B2E55] text-white px-4 flex items-center justify-center transition cursor-pointer shrink-0">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
@@ -185,92 +190,122 @@
             </section>
 
             <!-- Top Summary & Sort Bar -->
-            <div class="bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl px-4 py-2.5 mb-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
-                <div class="flex flex-wrap items-center gap-2">
-                    <button id="mobile-filters-btn" onclick="toggleMobileFilters()" class="lg:hidden press-scale px-3 py-1.5 rounded-lg border border-[#642444]/50 bg-[#44142C]/10 dark:bg-[#44142C]/40 text-[#642444] dark:text-[#D9B06C] font-bold text-xs cursor-pointer flex items-center gap-1.5">
-                        <span>☰ Filters</span>
-                        <span id="mobile-filters-count" class="hidden bg-[#642444] text-white text-[10px] font-extrabold px-1.5 py-0.2 rounded-full">0</span>
-                    </button>
-                    <span id="results-count" class="text-[#0C0C14] dark:text-[#E4E4EC] font-medium">Showing products</span>
-                    <div id="active-filter-chips" class="flex flex-wrap items-center gap-1.5"></div>
+            <div class="search-toolbar bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl px-3 sm:px-4 py-2.5 mb-4 flex flex-col gap-2 text-xs sm:text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button id="mobile-filters-btn" onclick="toggleMobileFilters()" class="md:hidden press-scale min-h-[40px] px-3 py-1.5 rounded-lg border border-[#642444]/50 bg-[#44142C]/10 dark:bg-[#44142C]/40 text-[#642444] dark:text-[#D9B06C] font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0">
+                            <span>☰ Filters</span>
+                            <span id="mobile-filters-count" class="hidden bg-[#642444] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none">0</span>
+                        </button>
+                        <span id="results-count" class="text-[#0C0C14] dark:text-[#E4E4EC] font-medium text-xs sm:text-sm truncate">Showing products</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 sm:gap-3 shrink-0 ml-auto">
+                        <!-- List / Grid Toggle -->
+                        <div class="inline-flex rounded-lg border border-[#D5D5E0] dark:border-white/15 overflow-hidden text-xs font-semibold">
+                            <button id="view-btn-list" onclick="setViewMode('list')" aria-label="List view" class="px-2.5 py-1.5 min-h-[36px] bg-[#642444] text-white cursor-pointer">☰ <span class="hidden sm:inline">List</span></button>
+                            <button id="view-btn-grid" onclick="setViewMode('grid')" aria-label="Grid view" class="px-2.5 py-1.5 min-h-[36px] bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">⊞ <span class="hidden sm:inline">Grid</span></button>
+                        </div>
+
+                        <!-- Sort -->
+                        <div class="flex items-center gap-1.5">
+                            <label for="sort-select" class="text-xs text-slate-500 dark:text-[#A1A1B5] hidden sm:inline">Sort by:</label>
+                            <select id="sort-select" onchange="setSort(this.value)" class="bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 rounded-lg px-2.5 py-1.5 min-h-[36px] text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] cursor-pointer">
+                                <option value="newest">Newest</option>
+                                <option value="relevance">Relevance</option>
+                                <option value="price_asc">Price: Low to High</option>
+                                <option value="price_desc">Price: High to Low</option>
+                                <option value="rating_desc">Top Rated</option>
+                                <option value="discount">Biggest Discount</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
-
-                <div class="flex items-center gap-3">
-                    <!-- List / Grid Toggle -->
-                    <div class="inline-flex rounded-lg border border-[#D5D5E0] dark:border-white/15 overflow-hidden text-xs font-semibold">
-                        <button id="view-btn-list" onclick="setViewMode('list')" class="px-2.5 py-1 bg-[#642444] text-white cursor-pointer">☰ List</button>
-                        <button id="view-btn-grid" onclick="setViewMode('grid')" class="px-2.5 py-1 bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">⊞ Grid</button>
-                    </div>
-
-                    <!-- Sort -->
-                    <div class="flex items-center gap-1.5">
-                        <label for="sort-select" class="text-xs text-slate-500 dark:text-[#A1A1B5] hidden sm:inline">Sort by:</label>
-                        <select id="sort-select" onchange="setSort(this.value)" class="bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 rounded-lg px-2.5 py-1 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] cursor-pointer">
-                            <option value="featured">Featured</option>
-                            <option value="relevance">Relevance</option>
-                            <option value="newest">Newest</option>
-                            <option value="price_asc">Price: Low to High</option>
-                            <option value="price_desc">Price: High to Low</option>
-                            <option value="rating_desc">Top Rated</option>
-                            <option value="discount">Biggest Discount</option>
-                        </select>
-                    </div>
+                <!-- Active Filter Chips Row (scrollable single row on mobile) -->
+                <div id="active-filter-bar" class="hidden items-center gap-2 min-w-0">
+                    <div id="active-filter-chips" class="active-chips-row flex items-center gap-1.5 min-w-0 flex-1"></div>
+                    <button type="button" onclick="resetFilters()" class="shrink-0 text-[11px] font-bold text-[#642444] dark:text-[#D9B06C] hover:underline whitespace-nowrap cursor-pointer px-1 py-1">Clear all</button>
                 </div>
             </div>
 
             <!-- Two-Column Marketplace Layout -->
-            <div id="products-section" class="flex flex-col lg:flex-row gap-6 items-start pb-10">
-                <!-- Slide-over Filter Backdrop (mobile/tablet only) -->
+            <div id="products-section" class="flex flex-col md:flex-row gap-6 items-start pb-10">
+                <!-- Slide-over Filter Backdrop (mobile only) -->
                 <div id="filter-backdrop" onclick="closeMobileFilters()"></div>
                 <!-- Left Filter Sidebar (desktop sticky / mobile slide-over drawer) -->
-                <aside id="filter-sidebar" class="w-full lg:w-[256px] shrink-0 bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl p-4 space-y-5 text-sm self-start">
+                <aside id="filter-sidebar" class="w-full md:w-[248px] shrink-0 bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-xl p-4 space-y-5 text-sm self-start">
                     <div class="filter-drawer-chrome filter-drawer-header">
                         <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Filters</h2>
-                        <button type="button" onclick="closeMobileFilters()" aria-label="Close filters" class="w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+                        <button type="button" onclick="closeMobileFilters()" aria-label="Close filters" class="w-10 h-10 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
                     </div>
                     <div id="clear-filters-wrap" class="hidden pb-3 border-b border-[#D5D5E0] dark:border-white/10">
-                        <button onclick="resetFilters()" class="text-xs font-bold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">✕ Clear all filters</button>
+                        <button onclick="resetFilters()" class="text-xs font-bold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">✕ Clear all filters</button>
                     </div>
 
-                    <!-- 1. Popular Shopping Ideas -->
+                    <!-- 1. Categories (Disjunctive Faceted Checkboxes) -->
                     <div>
-                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Popular Shopping Ideas</h3>
-                        <div id="popular-ideas" class="flex flex-wrap gap-1.5"></div>
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Categories</h3>
+                        <div id="category-facet-filters" class="space-y-1 text-xs"></div>
                     </div>
 
-                    <!-- 2. Eligible for Free Delivery -->
+                    <!-- 2. Price Range -->
                     <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
-                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Eligible for Free Delivery</h3>
-                        <label class="flex items-start gap-2 text-xs text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
-                            <input id="filter-freeship" type="checkbox" onchange="toggleFreeShipping(this.checked)" class="accent-[#642444] mt-0.5 rounded">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Price Range</h3>
+                        <div class="space-y-1 text-xs text-[#0C0C14] dark:text-[#E4E4EC] mb-3">
+                            <button onclick="setPriceBracket(0, 999)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">Under ₹999</button>
+                            <button onclick="setPriceBracket(1000, 2999)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹1,000 – ₹2,999</button>
+                            <button onclick="setPriceBracket(3000, state.catalogMaxPrice)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹3,000+</button>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs mb-2">
+                            <input id="min-price-input" type="number" min="0" inputmode="numeric" placeholder="Min ₹" oninput="schedulePriceInputApply()" class="w-full min-w-0 px-2 py-1.5 rounded-lg bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                            <input id="max-price-input" type="number" min="0" inputmode="numeric" placeholder="Max ₹" oninput="schedulePriceInputApply()" class="w-full min-w-0 px-2 py-1.5 rounded-lg bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                            <button type="button" onclick="applyMinMaxInputs()" class="px-2.5 py-1.5 rounded-lg bg-[#642444] hover:bg-[#822F59] text-white font-bold cursor-pointer shrink-0">Go</button>
+                        </div>
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="text-slate-500 dark:text-[#A1A1B5]">Max:</span>
+                            <span id="price-range-label" class="font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">₹25,000</span>
+                        </div>
+                        <input id="price-range" type="range" min="500" max="25000" step="100" value="25000" oninput="setMaxPrice(this.value)" class="w-full accent-[#642444] cursor-pointer">
+                    </div>
+
+                    <!-- 3. Customer Rating (Radio/Pill Facets) -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Customer Rating</h3>
+                        <div id="rating-facet-filters" class="space-y-1 text-xs">
+                            <button type="button" onclick="setMinRating(4)" class="rating-filter-btn flex items-center justify-between w-full px-2 py-1.5 rounded-lg hover:bg-[#44142C]/20 cursor-pointer" data-rating="4"><span><span class="text-amber-400">★★★★☆</span> &amp; up</span><span class="rating-count text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums"></span></button>
+                            <button type="button" onclick="setMinRating(3)" class="rating-filter-btn flex items-center justify-between w-full px-2 py-1.5 rounded-lg hover:bg-[#44142C]/20 cursor-pointer" data-rating="3"><span><span class="text-amber-400">★★★☆☆</span> &amp; up</span><span class="rating-count text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums"></span></button>
+                            <button type="button" onclick="setMinRating(2)" class="rating-filter-btn flex items-center justify-between w-full px-2 py-1.5 rounded-lg hover:bg-[#44142C]/20 cursor-pointer" data-rating="2"><span><span class="text-amber-400">★★☆☆☆</span> &amp; up</span><span class="rating-count text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums"></span></button>
+                            <button type="button" onclick="setMinRating(1)" class="rating-filter-btn flex items-center justify-between w-full px-2 py-1.5 rounded-lg hover:bg-[#44142C]/20 cursor-pointer" data-rating="1"><span><span class="text-amber-400">★☆☆☆☆</span> &amp; up</span><span class="rating-count text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums"></span></button>
+                            <button type="button" onclick="setMinRating(0)" class="rating-filter-btn flex items-center justify-between w-full px-2 py-1.5 rounded-lg hover:bg-[#44142C]/20 text-slate-500 dark:text-[#9E9EB3] cursor-pointer" data-rating="0"><span>Any rating</span></button>
+                        </div>
+                    </div>
+
+                    <!-- 4. Availability & Shipping -->
+                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Availability</h3>
+                        <label class="filter-tap-row flex items-center justify-between gap-2 text-xs text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+                            <span class="flex items-center gap-2">
+                                <input id="filter-instock" type="checkbox" onchange="toggleInStock(this.checked)" class="accent-[#642444] rounded w-4 h-4">
+                                <span class="font-semibold">In stock only</span>
+                            </span>
+                            <span id="instock-facet-count" class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums"></span>
+                        </label>
+                        <label class="filter-tap-row flex items-start gap-2 text-xs text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer mt-2.5">
+                            <input id="filter-freeship" type="checkbox" onchange="toggleFreeShipping(this.checked)" class="accent-[#642444] mt-0.5 rounded w-4 h-4">
                             <div>
                                 <div class="font-semibold">Free Shipping</div>
                                 <div class="text-[11px] text-slate-500 dark:text-[#A1A1B5]">Free shipping on orders ₹499+</div>
                             </div>
                         </label>
-                        <label class="flex items-center gap-2 text-xs text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer mt-2.5">
-                            <input id="filter-instock" type="checkbox" onchange="toggleInStock(this.checked)" class="accent-[#642444] rounded">
-                            <span class="font-semibold">In Stock Only</span>
-                        </label>
                     </div>
 
-                    <!-- 3. Customer Reviews -->
-                    <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
-                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Customer Reviews</h3>
-                        <div class="space-y-1 text-xs">
-                            <button onclick="setMinRating(4)" class="rating-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-rating="4"><span class="text-amber-400">★★★★☆</span> & Up</button>
-                            <button onclick="setMinRating(3)" class="rating-filter-btn block text-left w-full px-2 py-1 rounded hover:bg-[#44142C]/20 cursor-pointer" data-rating="3"><span class="text-amber-400">★★★☆☆</span> & Up</button>
-                            <button onclick="setMinRating(0)" class="block text-left w-full px-2 py-0.5 text-[#A1A1B5] hover:text-white cursor-pointer">Clear</button>
-                        </div>
-                    </div>
-
-                    <!-- 4. Brands -->
+                    <!-- 5. Brands -->
                     <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
                         <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Brands</h3>
                         <div id="brand-filters" class="space-y-1.5 text-xs"></div>
                     </div>
 
-                    <!-- 5. Discount -->
+                    <!-- 6. Discount -->
                     <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
                         <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Discount</h3>
                         <div class="space-y-1 text-xs">
@@ -281,28 +316,17 @@
                         </div>
                     </div>
 
-                    <!-- 6. Price Range -->
+                    <!-- 7. Popular Shopping Ideas -->
                     <div class="pt-3 border-t border-[#D5D5E0] dark:border-white/10">
-                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Price Range</h3>
-                        <div class="space-y-1 text-xs text-[#0C0C14] dark:text-[#E4E4EC] mb-3">
-                            <button onclick="setPriceBracket(0, 999)" class="block text-left hover:text-[#642444] dark:hover:text-white cursor-pointer">Under ₹999</button>
-                            <button onclick="setPriceBracket(1000, 2999)" class="block text-left hover:text-[#642444] dark:hover:text-white cursor-pointer">₹1,000 – ₹2,999</button>
-                            <button onclick="setPriceBracket(3000, state.catalogMaxPrice)" class="block text-left hover:text-[#642444] dark:hover:text-white cursor-pointer">₹3,000+</button>
-                        </div>
-                        <div class="flex items-center gap-1.5 text-xs mb-2">
-                            <input id="min-price-input" type="number" min="0" placeholder="Min ₹" class="w-full px-2 py-1 rounded bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 text-xs outline-none">
-                            <input id="max-price-input" type="number" min="0" placeholder="Max ₹" class="w-full px-2 py-1 rounded bg-[#E4E4EC] dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/15 text-xs outline-none">
-                            <button onclick="applyMinMaxInputs()" class="px-2 py-1 rounded bg-[#642444] text-white font-bold cursor-pointer">Go</button>
-                        </div>
-                        <div class="flex items-center justify-between text-xs mb-1">
-                            <span class="text-slate-500 dark:text-[#A1A1B5]">Max:</span>
-                            <span id="price-range-label" class="font-bold text-[#642444] dark:text-white tabular-nums">₹25,000</span>
-                        </div>
-                        <input id="price-range" type="range" min="500" max="25000" step="100" value="25000" oninput="setMaxPrice(this.value)" class="w-full accent-[#642444] cursor-pointer">
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white text-xs uppercase tracking-wider mb-2">Popular Shopping Ideas</h3>
+                        <div id="popular-ideas" class="flex flex-wrap gap-1.5"></div>
                     </div>
                 </aside>
                 <div id="filter-drawer-footer" class="filter-drawer-chrome filter-drawer-footer">
-                    <button type="button" onclick="closeMobileFilters()" class="w-full btn-wine font-bold py-3 rounded-full text-sm shadow cursor-pointer">Show Results</button>
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" onclick="resetFilters()" class="flex-1 min-h-[44px] px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-[#0C0C14] dark:text-white font-bold text-xs cursor-pointer">Clear All</button>
+                        <button type="button" onclick="closeMobileFilters()" class="flex-1 min-h-[44px] btn-wine font-bold py-2.5 px-4 rounded-full text-xs shadow cursor-pointer">Apply</button>
+                    </div>
                 </div>
 
                 <!-- Right Main Column — 3 Stacked Discovery Zones -->
@@ -321,10 +345,13 @@
 
                     <div id="product-grid" class="w-full max-w-full min-w-0 space-y-4"></div>
 
+                    <!-- Pagination Controls -->
+                    <nav id="pagination-controls" aria-label="Search results pagination" class="hidden flex items-center justify-center gap-1.5 pt-2 flex-wrap"></nav>
+
                     <!-- Empty State -->
                     <div id="empty-products" class="hidden bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-10 text-center">
                         <div class="text-4xl mb-2">🔍</div>
-                        <h3 class="text-lg font-bold text-[#0C0C14] dark:text-white">No matching products found</h3>
+                        <h3 class="text-lg font-bold text-[#0C0C14] dark:text-white">No products match your filters</h3>
                         <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Try one of these popular searches or clear your filters:</p>
                         <div class="flex flex-wrap justify-center gap-2 mt-4">
                             <button onclick="resetFilters(); handleSearch('Headphones');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Headphones</button>
@@ -715,16 +742,18 @@
                     <input id="adm-tags" placeholder="Tags (e.g. Wireless, Minimalist)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <input id="adm-variants" placeholder="Variants (comma-separated, e.g. Black, Silver, Gold)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                <div class="space-y-2 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
+                <div class="space-y-2.5 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
                     <div class="flex items-center justify-between gap-2">
-                        <label for="adm-image-file" class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Product Image Upload</label>
-                        <span id="adm-upload-status" class="text-[11px] text-[#9E9EB3]">Max 5MB (JPG, PNG, WebP, GIF)</span>
+                        <label for="adm-image-file" class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC]">Product Photos <span id="adm-images-count" class="text-[11px] font-normal text-[#9E9EB3]">(0/6)</span></label>
+                        <span id="adm-upload-status" class="text-[11px] text-[#9E9EB3]">Max 6 · 5MB each</span>
                     </div>
-                    <div class="flex items-center gap-3">
-                        <img id="adm-image-preview" src="https://placehold.co/120x120/e4e4ec/44142c?text=Preview" alt="Preview" class="w-14 h-14 rounded-lg object-cover bg-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 shrink-0">
-                        <input id="adm-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onchange="handleImageFileUpload(this)" class="w-full text-xs text-slate-600 dark:text-[#E4E4EC] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#642444] file:text-white hover:file:bg-[#822F59] file:cursor-pointer">
+                    <input id="adm-image-file" type="file" accept="image/*" multiple onchange="handleImageFileUpload(this)" class="w-full text-xs text-slate-600 dark:text-[#E4E4EC] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#642444] file:text-white hover:file:bg-[#822F59] file:cursor-pointer">
+                    <div class="flex gap-1.5">
+                        <input id="adm-image" type="text" placeholder="Add image URL (https://... or /uploads/...)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addAdminImageUrl(); }" class="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 rounded-lg text-xs outline-none focus:border-[#642444]">
+                        <button type="button" onclick="addAdminImageUrl()" class="px-3 py-2 rounded-lg bg-[#44142C] hover:bg-[#642444] text-white text-xs font-bold cursor-pointer shrink-0">Add</button>
                     </div>
-                    <input id="adm-image" type="text" placeholder="Or paste Image URL (optional — auto placeholder if blank)" oninput="const p=document.getElementById('adm-image-preview'); if(p && this.value.trim()) p.src=this.value.trim();" class="w-full px-3 py-2 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 rounded-lg text-xs outline-none focus:border-[#642444]">
+                    <div id="adm-images-grid" class="grid grid-cols-3 gap-2"></div>
+                    <img id="adm-image-preview" src="https://placehold.co/120x120/e4e4ec/44142c?text=Preview" alt="Preview" class="hidden">
                 </div>
                 <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]"></textarea>
                 <button id="adm-submit-btn" type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer transition">

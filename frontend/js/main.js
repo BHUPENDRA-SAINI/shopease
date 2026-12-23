@@ -29,10 +29,13 @@ import {
     updateAuthUI
 } from "./auth.js";
 import {
+    addAdminImageUrl,
     clearSearch,
     closeAdminModal,
     closeProductModal,
     deleteProduct,
+    fetchSearchResults,
+    goToCarouselSlide,
     handleAddProduct,
     handleAddReview,
     handleDeleteReview,
@@ -43,6 +46,7 @@ import {
     openAdminModal,
     openEditProductModal,
     openProductModal,
+    removeAdminImage,
     addModalProductToCart,
     approveSellerApp,
     approveReturnRequest,
@@ -59,8 +63,13 @@ import {
     renderWishlist,
     resetFilters,
     selectVariant,
+    setAdminCoverImage,
     setReviewRating,
+    stepCarousel,
     applyMinMaxInputs,
+    schedulePriceInputApply,
+    setPage,
+    toggleCategoryFacet,
     scrollNarrowStrip,
     scrollSpotlight,
     setCategory,
@@ -99,7 +108,8 @@ import {
     updateRazorpayBanner
 } from "./cart.js";
 import { advanceOrderStage, cancelOrder, closeReturnModal, downloadOrderInvoice, handleReturnSubmit, loadOrders, openReturnModal, renderOrders } from "./orders.js";
-import { buildSearchUrl, createRouter, syncUrl } from "./router.js";
+import { buildSearchUrl, createRouter, hydrateFiltersFromSearch, syncUrl } from "./router.js";
+import { initVoiceSearch } from "./voiceSearch.js";
 
 const VIEW_PATHS = {
     home: () => buildSearchUrl(),
@@ -139,7 +149,7 @@ const { handleRoute } = createRouter({
     closeAuthModal,
     closeAdminModal,
     closeCartDrawer,
-    renderProducts,
+    fetchSearchResults,
     renderCategories
 });
 
@@ -165,6 +175,16 @@ async function loadConfig() {
 async function initApp() {
     syncThemeIcons();
     updateBadges();
+    initVoiceSearch({
+        inputId: "search-input",
+        buttonId: "voice-search-btn",
+        onTranscript: (text) => {
+            hideSearchDropdown();
+            if (state.currentView !== "home") navigate("home");
+            handleSearch(text);
+        }
+    });
+    hydrateFiltersFromSearch(window.location.search);
     try {
         await Promise.all([loadConfig(), loadProducts(), loadSessionUser(), loadOrders()]);
         syncUrl(window.location.pathname + window.location.search, true);
@@ -212,11 +232,19 @@ Object.assign(window, {
     },
     handleAddProduct,
     handleImageFileUpload,
+    addAdminImageUrl,
+    removeAdminImage,
+    setAdminCoverImage,
+    goToCarouselSlide,
+    stepCarousel,
     handleSearch,
     clearSearch,
     renderSearchDropdown,
     hideSearchDropdown,
     applyMinMaxInputs,
+    schedulePriceInputApply,
+    setPage,
+    toggleCategoryFacet,
     scrollNarrowStrip,
     scrollSpotlight,
     setCategory,
@@ -270,6 +298,11 @@ document.addEventListener("change", (e) => {
     const brandCb = e.target.closest(".brand-filter-checkbox");
     if (brandCb) {
         toggleBrand(brandCb.dataset.brand, brandCb.checked);
+        return;
+    }
+    const catFacetCb = e.target.closest(".category-facet-checkbox");
+    if (catFacetCb) {
+        toggleCategoryFacet(catFacetCb.dataset.catFacet, catFacetCb.checked);
     }
 });
 
@@ -299,10 +332,16 @@ document.addEventListener("click", (e) => {
     const chipBtn = e.target.closest(".filter-chip-btn");
     if (chipBtn) {
         const { chipAction, chipVal } = chipBtn.dataset;
-        if (chipAction === "clear-category") setCategory("All");
+        if (chipAction === "clear-query") clearSearch();
+        else if (chipAction === "clear-category") setCategory("All");
+        else if (chipAction === "clear-category-item") toggleCategoryFacet(chipVal, false);
         else if (chipAction === "clear-rating") setMinRating(0);
         else if (chipAction === "clear-discount") setMinDiscount(Number(chipVal));
-        else if (chipAction === "clear-freeship") toggleFreeShipping(false);
+        else if (chipAction === "clear-freeship") {
+            const el = document.getElementById("filter-freeship");
+            if (el) el.checked = false;
+            toggleFreeShipping(false);
+        }
         else if (chipAction === "clear-instock") {
             const el = document.getElementById("filter-instock");
             if (el) el.checked = false;
@@ -346,6 +385,12 @@ document.addEventListener("keydown", (e) => {
     } else if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) {
         e.preventDefault();
         document.getElementById("search-input")?.focus();
+    } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        const modal = document.getElementById("product-modal");
+        const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
+        if (modal && !modal.classList.contains("hidden") && !inField) {
+            stepCarousel(e.key === "ArrowRight" ? 1 : -1);
+        }
     } else if (e.key === "Escape") {
         hideSearchDropdown();
         closeMobileFilters();
@@ -359,7 +404,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("resize", () => {
-    if (window.innerWidth >= 1024) closeMobileFilters();
+    if (window.innerWidth >= 768) closeMobileFilters();
 });
 
 initApp();

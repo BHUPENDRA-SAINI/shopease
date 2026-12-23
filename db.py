@@ -615,6 +615,7 @@ def init_db(db_path=None, database_url=None):
                 reviews_count INTEGER DEFAULT 0,
                 variants_json TEXT NOT NULL,
                 image TEXT NOT NULL,
+                images TEXT,
                 fallback TEXT NOT NULL,
                 description TEXT NOT NULL,
                 specs_json TEXT NOT NULL,
@@ -751,6 +752,7 @@ def init_db(db_path=None, database_url=None):
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS stock INTEGER DEFAULT 15",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS seller_id INTEGER REFERENCES users(id) ON DELETE SET NULL",
+            "ALTER TABLE products ADD COLUMN IF NOT EXISTS images TEXT",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS razorpay_order_id TEXT DEFAULT ''",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'paid'",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal INTEGER DEFAULT 0",
@@ -775,7 +777,13 @@ def init_db(db_path=None, database_url=None):
         db.execute(
             """
             CREATE INDEX IF NOT EXISTS idx_products_fts ON products
-            USING GIN (to_tsvector('english', coalesce(name, '') || ' ' || coalesce(category, '') || ' ' || coalesce(description, '')))
+            USING GIN (
+                (
+                    setweight(to_tsvector('english', coalesce(name, '')), 'A') ||
+                    setweight(to_tsvector('english', coalesce(category, '') || ' ' || coalesce(brand, '') || ' ' || coalesce(tags, '')), 'B') ||
+                    setweight(to_tsvector('english', coalesce(description, '')), 'C')
+                )
+            )
             """
         )
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
@@ -806,6 +814,7 @@ def init_db(db_path=None, database_url=None):
                 reviews_count INTEGER DEFAULT 0,
                 variants_json TEXT NOT NULL,
                 image TEXT NOT NULL,
+                images TEXT,
                 fallback TEXT NOT NULL,
                 description TEXT NOT NULL,
                 specs_json TEXT NOT NULL,
@@ -930,6 +939,7 @@ def init_db(db_path=None, database_url=None):
             "tags": "TEXT DEFAULT ''",
             "stock": "INTEGER DEFAULT 15",
             "seller_id": "INTEGER",
+            "images": "TEXT",
         }
         for col, col_def in migrations.items():
             if col not in existing_cols:
@@ -1242,11 +1252,48 @@ def compute_review_stats(reviews_list):
     return avg_rating, count, breakdown
 
 
+def normalize_product_images(primary_image=None, images_raw=None, max_images=6):
+    """Normalize product images into a deduplicated list (max 6) with primary first."""
+    parsed = []
+    if isinstance(images_raw, (list, tuple)):
+        parsed = list(images_raw)
+    elif isinstance(images_raw, str):
+        raw_str = images_raw.strip()
+        if raw_str:
+            try:
+                loaded = json.loads(raw_str)
+                if isinstance(loaded, list):
+                    parsed = loaded
+            except (TypeError, ValueError):
+                parsed = []
+
+    result = []
+    seen = set()
+
+    def _add(val):
+        if not isinstance(val, str):
+            return
+        url = val.strip()
+        if not url or url in seen or len(result) >= max_images:
+            return
+        seen.add(url)
+        result.append(url)
+
+    _add(primary_image)
+    for item in parsed:
+        _add(item)
+    return result
+
+
 def serialize_product(row, reviews_list, seller_store_name=None):
     keys = row.keys()
     seller_id = row["seller_id"] if "seller_id" in keys else None
     store_name = seller_store_name or (row["seller_store_name"] if "seller_store_name" in keys and row["seller_store_name"] else "ShopEase Official")
     avg_rating, review_count, _breakdown = compute_review_stats(reviews_list)
+    images_list = normalize_product_images(
+        row["image"],
+        row["images"] if "images" in keys else None,
+    )
     return {
         "id": row["id"],
         "name": row["name"],
@@ -1259,6 +1306,7 @@ def serialize_product(row, reviews_list, seller_store_name=None):
         "review_count": review_count,
         "variants": json.loads(row["variants_json"]),
         "image": row["image"],
+        "images": images_list,
         "fallback": row["fallback"],
         "description": row["description"],
         "specs": json.loads(row["specs_json"]),

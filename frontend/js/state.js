@@ -22,8 +22,11 @@ export const state = {
     coupon: null,
     searchQuery: "",
     category: "All",
+    categories: [],
     minPrice: 0,
     maxPrice: 25000,
+    minPriceSet: false,
+    maxPriceSet: false,
     catalogMaxPrice: 25000,
     minRating: 0,
     minDiscount: 0,
@@ -36,8 +39,15 @@ export const state = {
     sellerId: null,
     sellerStoreName: "",
     facets: null,
+    searchItems: null,
+    searchFacets: null,
+    total: 0,
+    page: 1,
+    perPage: 12,
+    totalPages: 0,
+    searchLoading: false,
     viewMode: "list",
-    sort: "featured",
+    sort: "newest",
     currentView: "home",
     policyKey: "privacy",
     selectedVariant: null
@@ -51,7 +61,9 @@ state.cart = state.cart.map((item) => {
     return item;
 });
 
-export const getProduct = (id) => state.products.find((p) => p.id === id);
+export const getProduct = (id) =>
+    (Array.isArray(state.searchItems) ? state.searchItems.find((p) => p.id === id) : null) ||
+    state.products.find((p) => p.id === id);
 
 export function updateBadges() {
     const cartCount = state.cart.reduce((sum, item) => sum + item.qty, 0);
