@@ -1,4 +1,5 @@
 :root {
+    /* Core brand palette */
     --bg-base: #0C0C14;
     --bg-elevated: #151522;
     --bg-nested: #1E1E2E;
@@ -17,6 +18,31 @@
     --border-light: #D6D6E2;
     --signature-gradient: linear-gradient(135deg, #0C0C14 0%, #44142C 52%, #642444 100%);
     --sticky-sidebar-top: 116px;
+
+    /* Semantic theme tokens (Light Mode defaults) */
+    --bg-page: #E4E4EC;
+    --bg-surface: #FFFFFF;
+    --bg-surface-elevated: #F4F4F8;
+    --bg-input: #FFFFFF;
+    --bg-stage: #E4E4EC;
+    --text-primary: #0C0C14;
+    --text-secondary: #475569;
+    --border-color: #D6D6E2;
+    --accent-primary: #642444;
+    --accent-soft: rgba(100, 36, 68, 0.12);
+}
+
+html.dark {
+    --bg-page: #0C0C14;
+    --bg-surface: #151522;
+    --bg-surface-elevated: #1E1E2E;
+    --bg-input: #1E1E2E;
+    --bg-stage: #1E1E2E;
+    --text-primary: #E4E4EC;
+    --text-secondary: #9E9EB3;
+    --border-color: rgba(228, 228, 236, 0.1);
+    --accent-primary: #D9B06C;
+    --accent-soft: rgba(217, 176, 108, 0.14);
 }
 
 html,
@@ -194,16 +220,29 @@ canvas {
     display: none;
 }
 
+@media (max-width: 767px) {
+    .subnav-fade-wrap::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 28px;
+        pointer-events: none;
+        background: linear-gradient(to left, #642444 0%, transparent 100%);
+    }
+}
+
 /* Mobile Bottom Navigation Bar (frosted glass, safe-area aware) */
 .mobile-bottom-nav {
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
 }
 
 html.dark .mobile-bottom-nav {
-    background: rgba(12, 12, 20, 0.88);
+    background: rgba(12, 12, 20, 0.92);
 }
 
 .mobile-bottom-nav .mob-nav-btn.is-active {
@@ -213,6 +252,22 @@ html.dark .mobile-bottom-nav {
 
 html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
     color: var(--gold);
+}
+
+.mobile-bottom-nav .mob-nav-btn.is-active::before {
+    content: "";
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 28px;
+    height: 3px;
+    border-radius: 9999px;
+    background: var(--wine);
+}
+
+html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
+    background: var(--gold);
 }
 
 /* Desktop filter sidebar: sticky below navbar with independent vertical scroll */
@@ -416,16 +471,10 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
     overflow: hidden;
 }
 
-/* Native app-like mobile shell (<= 768px) */
-@media (max-width: 768px) {
-    /* Prevent iOS Safari auto-zoom on form field focus */
-    input[type="text"],
-    input[type="search"],
-    input[type="email"],
-    input[type="password"],
-    input[type="tel"],
-    input[type="number"],
-    input[type="url"],
+/* Native app-like mobile shell (<= 767px, matches Tailwind md breakpoint) */
+@media (max-width: 767px) {
+    /* Prevent iOS Safari auto-zoom on ALL text-like inputs (including bare <input> without type) */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
     select,
     textarea {
         font-size: 16px !important;
@@ -469,10 +518,18 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
         animation: slideInUpSheet 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* Cart drawer full-bleed on narrow phones */
+    /* Product modal handles its own bottom safe-area inside the sticky action footer */
+    #product-modal-body.modal-sheet {
+        padding-bottom: 0 !important;
+    }
+
+    /* Cart drawer full-bleed on narrow phones with gesture-bar safe footer */
     #cart-drawer {
         max-width: 100vw;
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    #cart-drawer-footer {
+        padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
     }
 
     /* Compact Amazon-mobile list cards (<= 768px) */
@@ -569,7 +626,7 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
     }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 768px) {
     .product-list-actions-mobile {
         display: none !important;
     }
@@ -638,9 +695,33 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
     min-width: 100%;
     scroll-snap-align: center;
     aspect-ratio: 4 / 3;
+    max-height: 320px;
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+@media (min-width: 768px) {
+    .product-carousel-slide {
+        aspect-ratio: 1 / 1;
+        max-height: none;
+    }
+}
+
+.product-modal-mobile-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    padding: 12px 20px max(12px, env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border-color);
+}
+
+html.dark .product-modal-mobile-footer {
+    background: rgba(21, 21, 34, 0.96);
+    border-top-color: var(--border-color);
 }
 
 .product-carousel-dot {

@@ -33,7 +33,7 @@ function hideFlashBadges() {
     const heroDot = document.getElementById("hero-flash-dot");
     if (pill) {
         pill.classList.add("hidden");
-        pill.classList.remove("sm:flex");
+        pill.classList.remove("md:inline-flex", "sm:flex");
     }
     if (heroWrap) heroWrap.classList.add("hidden");
     if (heroDot) heroDot.classList.add("hidden");
@@ -75,7 +75,7 @@ export function syncFlashTimer(enabled, endsAt) {
 
     if (pill) {
         pill.classList.remove("hidden");
-        pill.classList.add("sm:flex");
+        pill.classList.add("md:inline-flex");
     }
     if (heroWrap) heroWrap.classList.remove("hidden");
     if (heroDot) heroDot.classList.remove("hidden");
@@ -101,6 +101,7 @@ export function toggleTheme() {
     const isDark = document.documentElement.classList.toggle("dark");
     localStorage.setItem("shopease_theme", isDark ? "dark" : "light");
     syncThemeIcons();
+    window.dispatchEvent(new CustomEvent("shopease:themechange", { detail: { isDark } }));
     showToast(isDark ? "Dark mode enabled" : "Light mode enabled");
 }
 
@@ -127,6 +128,8 @@ export function createNavigator(renderers, onNavigate) {
             const navKey = btn.dataset.mobNav;
             if (navKey === "home" || navKey === "orders") {
                 btn.classList.toggle("is-active", navKey === view);
+            } else if (navKey === "cart") {
+                btn.classList.toggle("is-active", view === "cart" || view === "checkout");
             }
         });
 
@@ -196,7 +199,7 @@ export function renderPolicyPage(key) {
     el.innerHTML = `
         <div class="border-b border-[#D6D6E2] dark:border-white/10 pb-4 mb-2">
             <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(page.title)}</h1>
-            <p class="text-xs text-[#9E9EB3] mt-1">${escapeHTML(page.updated)}</p>
+            <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1">${escapeHTML(page.updated)}</p>
         </div>
         ${page.sections.map(([heading, body]) => `
             <section class="pt-2">

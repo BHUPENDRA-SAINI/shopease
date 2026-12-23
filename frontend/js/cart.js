@@ -230,7 +230,7 @@ export function renderCartDrawer() {
                 <p class="text-slate-500 dark:text-[#9E9EB3] text-sm">Your cart is empty</p>
             </div>`;
         footerEl.innerHTML = `
-            <button onclick="closeCartDrawer(); navigate('cart');" class="w-full py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
+            <button onclick="closeCartDrawer(); navigate('cart');" class="w-full min-h-[40px] py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
                 View Full Cart
             </button>`;
         return;
@@ -248,17 +248,20 @@ export function renderCartDrawer() {
         if (!p) return "";
         return `
             <div class="flex gap-3 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-cover shrink-0 bg-[#E4E4EC]">
+                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1">
                 <div class="flex-1 min-w-0">
                     <h4 class="text-sm font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</h4>
-                    <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">${escapeHTML(item.variant)} • ${formatINR(p.price)}</div>
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">
+                        <span class="truncate">${escapeHTML(item.variant)} • ${formatINR(p.price)}</span>
+                        ${item.qty > 1 ? `<span class="font-bold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>` : ""}
+                    </div>
                     <div class="flex items-center justify-between mt-2">
                         <div class="inline-flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-lg bg-white dark:bg-[#151522]">
-                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-2 py-0.5 text-xs font-bold cursor-pointer">−</button>
-                            <span class="px-2 text-xs font-bold tabular-nums">${item.qty}</span>
-                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-2 py-0.5 text-xs font-bold cursor-pointer">+</button>
+                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
+                            <span class="px-2.5 text-xs font-bold tabular-nums">${item.qty}</span>
+                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
                         </div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[36px] px-2 text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
@@ -270,10 +273,10 @@ export function renderCartDrawer() {
             <span class="text-lg font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(subtotal)}</span>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="closeCartDrawer(); navigate('cart');" class="py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
+            <button onclick="closeCartDrawer(); navigate('cart');" class="min-h-[40px] py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
                 View Full Cart
             </button>
-            <button onclick="closeCartDrawer(); navigate('checkout');" class="btn-wine py-2.5 rounded-full text-xs font-bold cursor-pointer">
+            <button onclick="closeCartDrawer(); navigate('checkout');" class="min-h-[40px] btn-wine py-2.5 rounded-full text-xs font-bold cursor-pointer">
                 Checkout →
             </button>
         </div>`;
@@ -285,37 +288,55 @@ export function applyCouponCode(code) {
     applyCoupon();
 }
 
-export function applyCoupon() {
-    const code = (document.getElementById("coupon-input")?.value || "").trim().toUpperCase();
-    const msgEl = document.getElementById("coupon-msg");
+export function applyCoupon(source = "cart") {
+    const isCheckout = source === "checkout";
+    const inputId = isCheckout ? "checkout-coupon-input" : "coupon-input";
+    const msgId = isCheckout ? "checkout-coupon-msg" : "coupon-msg";
+    const code = (document.getElementById(inputId)?.value || "").trim().toUpperCase();
     const coupon = config.coupons[code];
 
+    const setCouponFeedback = (html) => {
+        const targetMsg = document.getElementById(msgId);
+        if (targetMsg) targetMsg.innerHTML = html;
+        const otherMsg = document.getElementById(isCheckout ? "coupon-msg" : "checkout-coupon-msg");
+        if (otherMsg && state.coupon) otherMsg.innerHTML = html;
+    };
+
     if (!coupon) {
-        if (msgEl) msgEl.innerHTML = `<span class="text-rose-600">Invalid code. Try SAVE10, WELCOME200, or FLASH15</span>`;
+        setCouponFeedback(`<span class="text-[#B42336] dark:text-[#FCA5A5]">Invalid code. Try SAVE10, WELCOME200, or FLASH15</span>`);
         return;
     }
 
     const { subtotal } = getTotals();
     if (subtotal < coupon.minOrder) {
-        if (msgEl) msgEl.innerHTML = `<span class="text-amber-600">Minimum order of ${formatINR(coupon.minOrder)} required for ${code}</span>`;
+        setCouponFeedback(`<span class="text-[#8A5A12] dark:text-[#FCD34D]">Minimum order of ${formatINR(coupon.minOrder)} required for ${escapeHTML(code)}</span>`);
         return;
     }
 
     state.coupon = code;
-    if (msgEl) {
-        msgEl.innerHTML = `<span class="text-emerald-600 font-semibold">✔ ${code} applied (${coupon.label}) <button onclick="removeCoupon()" class="underline ml-1 text-rose-500 cursor-pointer">Remove</button></span>`;
-    }
+    const cartInput = document.getElementById("coupon-input");
+    const checkoutInput = document.getElementById("checkout-coupon-input");
+    if (cartInput) cartInput.value = code;
+    if (checkoutInput) checkoutInput.value = code;
+    const okHtml = `<span class="text-[#0F7650] dark:text-[#2ECC8B] font-semibold">✔ ${escapeHTML(code)} applied (${escapeHTML(coupon.label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-[#B42336] dark:text-[#FCA5A5] cursor-pointer">Remove</button></span>`;
     updateCartSummary();
+    if (isCheckout) renderCheckoutSummary();
+    setCouponFeedback(okHtml);
     showToast(`Coupon ${code} applied!`);
 }
 
 export function removeCoupon() {
     state.coupon = null;
-    const input = document.getElementById("coupon-input");
-    const msg = document.getElementById("coupon-msg");
-    if (input) input.value = "";
-    if (msg) msg.textContent = "";
+    ["coupon-input", "checkout-coupon-input"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+    ["coupon-msg", "checkout-coupon-msg"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = "";
+    });
     updateCartSummary();
+    if (state.currentView === "checkout") renderCheckoutSummary();
 }
 
 export function updateCartSummary() {
@@ -364,23 +385,23 @@ export function renderCartPage() {
         if (!p) return "";
         return `
             <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-4">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-20 h-20 rounded-xl object-cover bg-[#E4E4EC] cursor-pointer" onclick="openProductModal(${p.id})">
-                    <div>
+                <div class="flex items-center gap-4 min-w-0">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-20 h-20 rounded-xl object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0 cursor-pointer" onclick="openProductModal(${p.id})">
+                    <div class="min-w-0">
                         <span class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
-                        <h3 class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(p.name)}</h3>
+                        <h3 class="font-bold text-[#0C0C14] dark:text-white line-clamp-2">${escapeHTML(p.name)}</h3>
                         <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
                     </div>
                 </div>
-                <div class="flex items-center gap-4 self-end sm:self-center">
+                <div class="flex items-center gap-4 self-end sm:self-center shrink-0">
                     <div class="flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-xl bg-white dark:bg-[#1E1E2E]">
-                        <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-3 py-1.5 font-bold cursor-pointer">−</button>
-                        <span class="px-3 py-1.5 font-bold text-sm tabular-nums">${item.qty}</span>
-                        <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn px-3 py-1.5 font-bold cursor-pointer">+</button>
+                        <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center font-bold cursor-pointer">−</button>
+                        <span class="px-3 font-bold text-sm tabular-nums">${item.qty}</span>
+                        <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center font-bold cursor-pointer">+</button>
                     </div>
                     <div class="text-right min-w-[80px]">
                         <div class="font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(p.price * item.qty)}</div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn text-xs text-[#E05263] hover:underline cursor-pointer">Remove</button>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[32px] text-xs text-[#E05263] hover:underline cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
@@ -490,14 +511,25 @@ export function renderCheckoutSummary() {
                 const p = getProduct(item.id);
                 if (!p) return "";
                 return `
-                    <div class="flex items-center justify-between gap-2 text-xs">
-                        <div class="min-w-0">
-                            <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
-                            <div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(item.variant)} × ${item.qty}</div>
+                    <div class="flex items-center justify-between gap-2.5 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-11 h-11 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                                <div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(item.variant)} × ${item.qty}</div>
+                            </div>
                         </div>
                         <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(p.price * item.qty)}</span>
                     </div>`;
             }).join("")}
+        </div>
+        <div class="py-3 border-t border-[#D6D6E2] dark:border-white/10 space-y-2">
+            <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Coupon Code</label>
+            <div class="flex gap-2">
+                <input id="checkout-coupon-input" type="text" value="${escapeHTML(state.coupon || "")}" placeholder="FLASH15 / SAVE10" onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyCoupon('checkout'); }" class="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-xs uppercase outline-none focus:border-[#642444]">
+                <button type="button" onclick="applyCoupon('checkout')" class="px-3.5 py-2 rounded-xl bg-[#44142C] hover:bg-[#642444] text-white text-xs font-bold cursor-pointer shrink-0">Apply</button>
+            </div>
+            <div id="checkout-coupon-msg" class="text-xs min-h-[1rem]">${state.coupon && config.coupons[state.coupon] && discount > 0 ? `<span class="text-[#0F7650] dark:text-[#2ECC8B] font-semibold">✔ ${escapeHTML(state.coupon)} applied (${escapeHTML(config.coupons[state.coupon].label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-[#B42336] dark:text-[#FCA5A5] cursor-pointer">Remove</button></span>` : ""}</div>
         </div>
         <div class="space-y-1.5 pt-3 border-t border-[#D6D6E2] dark:border-white/10 text-xs tabular-nums">
             <div class="flex justify-between text-slate-600 dark:text-[#9E9EB3]"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>

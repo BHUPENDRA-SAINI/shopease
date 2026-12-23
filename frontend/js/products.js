@@ -133,15 +133,21 @@ function renderFacetControls() {
                     </span>
                     <span class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums shrink-0">${cat.count}</span>
                 </label>`;
-        }).join("") || `<div class="text-[11px] text-[#9E9EB3]">No categories</div>`;
+        }).join("") || `<div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">No categories</div>`;
     }
 
-    // 2. Price range placeholder hints
+    // 2. Price range placeholder hints (keep concise so narrow sidebar inputs never clip)
     if (facets.price_range) {
         const minIn = document.getElementById("min-price-input");
         const maxIn = document.getElementById("max-price-input");
-        if (minIn) minIn.placeholder = facets.price_range.min ? `Min ₹${facets.price_range.min}` : "Min ₹";
-        if (maxIn) maxIn.placeholder = facets.price_range.max ? `Max ₹${facets.price_range.max}` : "Max ₹";
+        if (minIn) {
+            minIn.placeholder = "Min ₹";
+            minIn.title = facets.price_range.min ? `Minimum catalog price: ₹${facets.price_range.min}` : "Minimum price";
+        }
+        if (maxIn) {
+            maxIn.placeholder = "Max ₹";
+            maxIn.title = facets.price_range.max ? `Maximum catalog price: ₹${facets.price_range.max}` : "Maximum price";
+        }
     }
 
     // 3. Rating radio/pill counts & active highlight
@@ -198,7 +204,7 @@ function renderPagination() {
     el.innerHTML = `
         <button type="button" ${page <= 1 ? "disabled" : ""} onclick="setPage(${page - 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-white/15 bg-white dark:bg-[#141420] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] ${page <= 1 ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">← Previous</button>
         ${pages.map((p) => p === "..."
-            ? `<span class="px-1.5 text-xs text-slate-400">…</span>`
+            ? `<span class="px-1.5 text-xs text-slate-500 dark:text-[#9E9EB3]">…</span>`
             : `<button type="button" onclick="setPage(${p})" aria-current="${p === page ? "page" : "false"}" class="pagination-btn min-w-[36px] px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${p === page ? "bg-[#642444] border-[#642444] text-white shadow-sm" : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"}">${p}</button>`
         ).join("")}
         <button type="button" ${page >= totalPages ? "disabled" : ""} onclick="setPage(${page + 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-white/15 bg-white dark:bg-[#141420] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] ${page >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">Next →</button>
@@ -291,26 +297,26 @@ function renderHeroFeatured() {
     const discountPct = p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
     const specLine = (p.specs && p.specs.length) ? p.specs.slice(0, 2).join(" • ") : p.category;
     el.innerHTML = `
-        <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#D9B06C]">✦ ShopEase Pick</span>
-            <span class="text-[11px] font-bold text-[#2ECC8B]">★ ${p.rating} (${p.reviews})</span>
+        <div class="flex items-center justify-between mb-1.5 md:mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A6B16] dark:text-[#D9B06C]">✦ ShopEase Pick</span>
+            <span class="text-[11px] font-bold text-[#0F7650] dark:text-[#2ECC8B]">★ ${p.rating} (${p.reviews})</span>
         </div>
         <div class="flex items-center gap-3 my-auto">
-            <div onclick="openProductModal(${p.id})" class="w-24 h-24 rounded-xl bg-[#E4E4EC] p-1.5 shrink-0 cursor-pointer overflow-hidden">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover rounded-lg">
+            <div onclick="openProductModal(${p.id})" class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1.5 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center">
+                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain rounded-lg">
             </div>
             <div class="min-w-0 flex-1">
-                <div class="text-[11px] text-[#9E9EB3] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
-                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-white truncate cursor-pointer hover:text-[#642444]">${escapeHTML(p.name)}</h3>
-                <p class="text-[11px] text-[#9E9EB3] truncate mt-0.5">${escapeHTML(specLine)}</p>
+                <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
+                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-white truncate cursor-pointer hover:text-[#642444] dark:hover:text-[#D9B06C]">${escapeHTML(p.name)}</h3>
+                <p class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">${escapeHTML(specLine)}</p>
                 <div class="flex items-baseline gap-2 mt-1 tabular-nums">
                     <span class="text-base font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
                     ${discountPct > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#642444] text-white">${discountPct}% OFF</span>` : ""}
                 </div>
-                <div class="text-[11px] text-[#2ECC8B] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
+                <div class="text-[11px] text-[#0F7650] dark:text-[#2ECC8B] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
             </div>
         </div>
-        <button onclick="addToCart(${p.id})" class="mt-3 w-full btn-wine text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
+        <button onclick="addToCart(${p.id})" class="mt-2 md:mt-3 w-full btn-wine text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
 }
 
 export function renderRecentlyViewed() {
@@ -328,8 +334,8 @@ export function renderRecentlyViewed() {
         <div class="touch-carousel flex gap-3 overflow-x-auto no-scrollbar pb-2">
             ${items.map((p) => `
                 <div onclick="openProductModal(${p.id})" class="snap-start min-w-[160px] max-w-[160px] sm:min-w-[180px] sm:max-w-[180px] bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
-                    <div class="bg-[#E4E4EC] rounded-lg h-28 overflow-hidden mb-2">
-                        <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
+                    <div class="bg-[#E4E4EC] dark:bg-[#1E1E2E] rounded-lg h-28 overflow-hidden mb-2 p-1 flex items-center justify-center">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                     </div>
                     <div class="text-xs font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
                     <div class="text-xs font-extrabold text-[#642444] dark:text-[#D9B06C] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
@@ -343,7 +349,7 @@ function getStockBadge(stock) {
         return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[10px] font-bold">Out of Stock</span>`;
     }
     if (qty <= 5) {
-        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[10px] font-bold">Only ${qty} left</span>`;
+        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold">Only ${qty} left</span>`;
     }
     return "";
 }
@@ -900,7 +906,7 @@ export async function renderAdminDashboard() {
     }
 
     const isAdminUser = state.user?.role === "admin";
-    el.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6">Loading store analytics...</div>`;
+    el.innerHTML = `<div class="text-sm text-slate-500 dark:text-[#9E9EB3] py-6">Loading store analytics...</div>`;
 
     try {
         const returnsUrl = adminReturnsFilter ? `/api/returns?status=${encodeURIComponent(adminReturnsFilter)}` : "/api/returns";
@@ -921,13 +927,13 @@ export async function renderAdminDashboard() {
             const stockBadge = stock <= 0
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
                 : stock <= 5
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[11px] font-bold">${stock} left</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[11px] font-bold">${stock} in stock</span>`;
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">${stock} left</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">${stock} in stock</span>`;
             return `
                 <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
                     <td class="px-4 py-3">
                         <div class="flex items-center gap-3">
-                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-cover bg-[#E4E4EC] shrink-0">
+                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-0.5 shrink-0">
                             <div class="min-w-0">
                                 <div class="font-bold text-[#0C0C14] dark:text-white truncate max-w-[220px]">${escapeHTML(p.name)}</div>
                                 <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.brand || "ShopEase")}</div>
@@ -939,8 +945,8 @@ export async function renderAdminDashboard() {
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-2">
-                            <button onclick="openEditProductModal(${p.id})" class="px-3 py-1 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
-                            <button onclick="deleteProduct(${p.id})" class="px-3 py-1 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
+                            <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
+                            <button onclick="deleteProduct(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
                         </div>
                     </td>
                 </tr>`;
@@ -956,7 +962,7 @@ export async function renderAdminDashboard() {
                     <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">${config.flashSaleEnabled && config.flashSaleEndsAt ? `Countdown active until ${escapeHTML(config.flashSaleEndsAt.slice(0, 16).replace("T", " "))} UTC` : "Hidden from storefront visitors by default."}</p>
                 </div>
                 <div class="flex items-center gap-2.5">
-                    <select id="admin-flash-duration" aria-label="Flash sale duration" class="px-2.5 py-2 rounded-lg bg-[#E4E4EC] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold outline-none">
+                    <select id="admin-flash-duration" aria-label="Flash sale duration" class="px-2.5 py-2 rounded-lg bg-[#E4E4EC] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none">
                         <option value="1">1h</option>
                         <option value="3">3h</option>
                         <option value="5" selected>5h</option>
@@ -987,22 +993,24 @@ export async function renderAdminDashboard() {
                         </thead>
                         <tbody>
                             ${applications.length === 0
-                                ? `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-[#9E9EB3]">No seller applications yet.</td></tr>`
+                                ? `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No seller applications yet.</td></tr>`
                                 : applications.map((a) => {
                                     const badge = a.status === "approved"
-                                        ? `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[11px] font-bold">Approved</span>`
+                                        ? `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">Approved</span>`
                                         : a.status === "pending"
-                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[11px] font-bold">Pending</span>`
+                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Pending</span>`
                                             : `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">${escapeHTML(a.status)}</span>`;
                                     return `
-                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10">
-                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-[#9E9EB3]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div></td>
-                                        <td class="px-4 py-3 text-xs"><div class="font-semibold">${escapeHTML(a.user_name || "")}</div><div class="text-[#9E9EB3]">${escapeHTML(a.user_email || "")}</div></td>
+                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
+                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div></td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(a.user_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.user_email || "")}</div></td>
                                         <td class="px-4 py-3 whitespace-nowrap">${badge}</td>
-                                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                                            ${a.status !== "approved" ? `<button onclick="approveSellerApp(${a.id})" class="px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button>` : ""}
-                                            ${a.status === "pending" ? `<button onclick="rejectSellerApp(${a.id})" class="px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
-                                            ${a.status === "approved" && a.user_role !== "admin" ? `<button onclick="suspendSellerAccount(${a.id})" class="px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Suspend</button>` : ""}
+                                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                                            <div class="inline-flex items-center gap-1.5">
+                                                ${a.status !== "approved" ? `<button onclick="approveSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button>` : ""}
+                                                ${a.status === "pending" ? `<button onclick="rejectSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
+                                                ${a.status === "approved" && a.user_role !== "admin" ? `<button onclick="suspendSellerAccount(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Suspend</button>` : ""}
+                                            </div>
                                         </td>
                                     </tr>`;
                                 }).join("")}
@@ -1012,37 +1020,37 @@ export async function renderAdminDashboard() {
             </div>` : "";
 
         el.innerHTML = `
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
-                    <div class="text-2xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
-                    <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
-                    <div class="text-2xl font-extrabold text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
-                    <div class="text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#E5A93B]" : "text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
+                    <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#E5A93B]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                     <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
                     <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                     <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
-                    <div class="text-lg sm:text-xl font-extrabold text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
                 </div>
-                <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                     <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
-                    <div class="text-lg sm:text-xl font-extrabold text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
                 </div>
             </div>
 
@@ -1071,25 +1079,27 @@ export async function renderAdminDashboard() {
                         </thead>
                         <tbody>
                             ${returnItems.length === 0
-                                ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-[#9E9EB3]">No return requests found.</td></tr>`
+                                ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No return requests found.</td></tr>`
                                 : returnItems.map((rr) => {
                                     const badge = rr.status === "refunded"
-                                        ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[11px] font-bold">Refunded</span>`
+                                        ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">Refunded</span>`
                                         : rr.status === "approved"
-                                            ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/20 text-[#642444] dark:text-[#D9B06C] text-[11px] font-bold">Approved</span>`
+                                            ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] text-[11px] font-bold">Approved</span>`
                                             : rr.status === "rejected"
                                                 ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Rejected</span>`
-                                                : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#D9B06C] text-[11px] font-bold">Requested</span>`;
+                                                : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Requested</span>`;
                                     return `
-                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10">
-                                        <td class="px-4 py-3 font-bold whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
-                                        <td class="px-4 py-3 text-xs"><div class="font-semibold">${escapeHTML(rr.customer_name || "")}</div><div class="text-[#9E9EB3]">${escapeHTML(rr.customer_email || "")}</div></td>
-                                        <td class="px-4 py-3 text-xs"><div class="font-semibold">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-[#9E9EB3] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
-                                        <td class="px-4 py-3 font-bold tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
-                                        <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-[#9E9EB3] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
-                                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1.5">
-                                            ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
-                                            ${rr.status === "approved" && isAdminUser ? `<button onclick="issueRefundRequest(${rr.id})" class="px-2.5 py-1 rounded-lg btn-wine text-xs font-bold cursor-pointer">Issue Refund</button>` : ""}
+                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
+                                        <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.customer_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(rr.customer_email || "")}</div></td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-slate-500 dark:text-[#9E9EB3] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
+                                        <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
+                                        <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
+                                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                                            <div class="inline-flex items-center gap-1.5">
+                                                ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
+                                                ${rr.status === "approved" && isAdminUser ? `<button onclick="issueRefundRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg btn-wine text-xs font-bold cursor-pointer">Issue Refund</button>` : ""}
+                                            </div>
                                         </td>
                                     </tr>`;
                                 }).join("")}
@@ -1142,20 +1152,29 @@ export async function renderAdminDashboard() {
             if (stageCtx) {
                 const stageLabels = Object.keys(analytics.ordersByStage || {});
                 const stageValues = Object.values(analytics.ordersByStage || {});
+                const stageColorMap = {
+                    Confirmed: "#7c1d43",
+                    Packed: "#3b82f6",
+                    Shipped: "#f59e0b",
+                    Delivered: "#10b981",
+                    Cancelled: "#ef4444"
+                };
+                const stageColors = stageLabels.map((lbl, i) => stageColorMap[lbl] || ["#7c1d43", "#3b82f6", "#f59e0b", "#10b981", "#ef4444"][i % 5]);
                 stageChartInstance = new Chart(stageCtx, {
                     type: "doughnut",
                     data: {
                         labels: stageLabels,
                         datasets: [{
                             data: stageValues,
-                            backgroundColor: ["#642444", "#D9B06C", "#44142C", "#2ECC8B"],
-                            borderWidth: 0
+                            backgroundColor: stageColors,
+                            borderWidth: isDark ? 2 : 1,
+                            borderColor: isDark ? "#151522" : "#FFFFFF"
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { position: "bottom", labels: { color: textColor, font: { size: 11 } } } }
+                        plugins: { legend: { position: "bottom", labels: { color: textColor, font: { size: 11 }, usePointStyle: true, pointStyle: "circle" } } }
                     }
                 });
             }
@@ -1163,14 +1182,18 @@ export async function renderAdminDashboard() {
             const topCtx = document.getElementById("chart-top-products")?.getContext("2d");
             if (topCtx) {
                 const top = analytics.topProducts || [];
+                const fullNames = top.length ? top.map((p) => p.name) : ["No sales yet"];
+                const shortLabels = fullNames.map((n) => (n.length > 20 ? `${n.slice(0, 19)}…` : n));
                 topProductsChartInstance = new Chart(topCtx, {
                     type: "bar",
                     data: {
-                        labels: top.length ? top.map((p) => p.name.slice(0, 22)) : ["No sales yet"],
+                        labels: shortLabels,
                         datasets: [{
                             label: "Units Sold",
                             data: top.length ? top.map((p) => p.unitsSold) : [0],
-                            backgroundColor: "#642444",
+                            backgroundColor: isDark ? "#9F2C59" : "#7c1d43",
+                            borderColor: isDark ? "rgba(217,176,108,0.4)" : "#7c1d43",
+                            borderWidth: isDark ? 1 : 0,
                             borderRadius: 6
                         }]
                     },
@@ -1182,7 +1205,17 @@ export async function renderAdminDashboard() {
                             x: { ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } },
                             y: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } }
                         },
-                        plugins: { legend: { display: false } }
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => {
+                                        const idx = items?.[0]?.dataIndex ?? 0;
+                                        return fullNames[idx] || "";
+                                    }
+                                }
+                            }
+                        }
                     }
                 });
             }
@@ -1360,7 +1393,7 @@ export function renderSearchDropdown(apiMatches = null) {
             const title = p.title || p.name || "";
             return `
             <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-[#E4E4EC]/50 dark:hover:bg-[#1E1E2E] text-left transition cursor-pointer border-b border-[#D6D6E2] dark:border-white/10">
-                <img src="${escapeHTML(p.image)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-[#E4E4EC]">
+                <img src="${escapeHTML(p.image)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" class="w-10 h-10 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-0.5">
                 <div class="flex-1 min-w-0">
                     <div class="text-sm font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(title)}</div>
                     <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}${p.seller_store_name ? ` · ${escapeHTML(p.seller_store_name)}` : ""}</div>
@@ -1444,8 +1477,8 @@ export function setViewMode(mode) {
     const gridBtn = document.getElementById("view-btn-grid");
     if (listBtn && gridBtn) {
         const isList = mode === "list";
-        listBtn.className = `px-2.5 py-1 cursor-pointer ${isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
-        gridBtn.className = `px-2.5 py-1 cursor-pointer ${!isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
+        listBtn.className = `px-2.5 py-1.5 min-h-[36px] cursor-pointer ${isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
+        gridBtn.className = `px-2.5 py-1.5 min-h-[36px] cursor-pointer ${!isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
     }
     renderProducts();
 }
@@ -1757,15 +1790,15 @@ function renderSpotlight(list) {
             <div id="spotlight-track" class="touch-carousel flex gap-3 overflow-x-auto no-scrollbar scroll-smooth">
                 ${top.map((p) => `
                     <div onclick="openProductModal(${p.id})" class="w-[86%] sm:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/10 hover:border-[#642444] cursor-pointer transition">
-                        <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] shrink-0 overflow-hidden">
-                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover">
+                        <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] dark:bg-[#1E1E2E] shrink-0 overflow-hidden p-1 flex items-center justify-center">
+                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="text-xs font-bold text-[#0C0C14] dark:text-white line-clamp-2">${escapeHTML(p.name)}</div>
-                            <div class="text-[11px] text-amber-400 font-bold mt-0.5">★ ${p.rating} <span class="text-slate-400 font-normal">(${p.reviews})</span></div>
+                            <div class="text-[11px] text-amber-500 dark:text-amber-400 font-bold mt-0.5">★ ${p.rating} <span class="text-slate-500 dark:text-[#9E9EB3] font-normal">(${p.reviews})</span></div>
                             <div class="flex items-baseline gap-1.5 mt-1 tabular-nums">
                                 <span class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                                ${p.mrp > p.price ? `<span class="text-[11px] text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
+                                ${p.mrp > p.price ? `<span class="text-[11px] text-slate-500 dark:text-[#9E9EB3] line-through">${formatINR(p.mrp)}</span>` : ""}
                             </div>
                         </div>
                     </div>`).join("")}
@@ -1809,7 +1842,7 @@ function renderNarrowSearchStrip(list) {
                             ? "bg-[#642444] border-[#642444] text-white"
                             : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"
                     }">
-                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#E4E4EC]">
+                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#E4E4EC] dark:bg-[#1E1E2E]">
                         <span class="whitespace-nowrap">${escapeHTML(pill.label)}</span>
                     </button>`;
             }).join("")}
@@ -1876,7 +1909,7 @@ export function renderProducts() {
         if (isList) {
             return `
                 <article class="product-card product-list-card bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col sm:flex-row">
-                    <div class="product-list-media relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] sm:p-3 flex items-center justify-center">
+                    <div class="product-list-media relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] sm:p-3 flex items-center justify-center">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-48 sm:h-48 object-cover object-center sm:rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300 block">
                         ${badgeText ? `<span class="product-card-badge absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[10px] font-bold px-2 py-0.5 sm:px-2.5 rounded-full shadow truncate">${escapeHTML(badgeText)}</span>` : ""}
                         <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-wish-btn press-scale absolute top-2 right-2 sm:top-3 sm:right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
@@ -1944,7 +1977,7 @@ export function renderProducts() {
 
         return `
             <article class="product-card group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col">
-                <div class="product-grid-media relative overflow-hidden bg-[#E4E4EC] p-2 sm:p-3">
+                <div class="product-grid-media relative overflow-hidden bg-[#E4E4EC] dark:bg-[#1E1E2E] p-2 sm:p-3">
                     <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-full sm:h-44 object-cover object-center rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300 block">
                     ${badgeText ? `<span class="product-card-badge absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full truncate">${escapeHTML(badgeText)}</span>` : ""}
                     <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="press-scale absolute top-2.5 right-2.5 sm:top-3 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
@@ -1962,9 +1995,9 @@ export function renderProducts() {
                         </div>
                     </div>
                     <div class="min-w-0">
-                        <div class="flex items-baseline gap-1 sm:gap-1.5 mb-0.5 sm:mb-1 tabular-nums flex-wrap">
-                            <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                            ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
+                        <div class="flex items-baseline gap-1 sm:gap-1.5 mb-0.5 sm:mb-1 tabular-nums overflow-hidden whitespace-nowrap">
+                            <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price)}</span>
+                            ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-500 dark:text-[#9E9EB3] line-through truncate">${formatINR(p.mrp)}</span>` : ""}
                         </div>
                         <div class="text-[10px] sm:text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2 line-clamp-1">${getDeliveryLabel(p)}</div>
                         ${(p.stock ?? 15) <= 0
@@ -2109,17 +2142,17 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                 </div>
             ` : ""}
         </div>
-        <div class="p-5 sm:p-7 flex flex-col justify-between gap-4">
+        <div class="p-5 sm:p-7 md:pb-6 flex flex-col justify-between gap-4">
             <div>
                 <div class="flex items-center justify-between pr-8">
                     <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
-                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-[#9E9EB3]">No reviews yet</span>`}</span>
+                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-500 dark:text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-slate-500 dark:text-[#9E9EB3]">No reviews yet</span>`}</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
                 <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                 <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
                     <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D9B06C]">${formatINR(p.price)}</span>
-                    ${p.mrp > p.price ? `<span class="text-sm text-slate-400 line-through">${formatINR(p.mrp)}</span>` : ""}
+                    ${p.mrp > p.price ? `<span class="text-sm text-slate-500 dark:text-[#9E9EB3] line-through">${formatINR(p.mrp)}</span>` : ""}
                 </div>
                 <p class="text-slate-600 dark:text-[#E4E4EC]/85 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
 
@@ -2140,21 +2173,33 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                 <div class="mt-5 pt-4 border-t border-[#D6D6E2] dark:border-white/10">
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mb-2">Customer Reviews</h4>
                     <div id="modal-reviews-section">
-                        <p class="text-xs text-[#9E9EB3]">Loading reviews...</p>
+                        <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">Loading reviews...</p>
                     </div>
                 </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1">
-                ${getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">In Stock (${p.stock ?? 15})</span>`}
-            </div>
-            <div class="flex gap-2.5 pt-2">
-                ${(p.stock ?? 15) <= 0
-                    ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
-                    : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
-                <button onclick="toggleModalWishlist(${p.id})" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
+            <div class="hidden md:block">
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    ${getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">In Stock (${p.stock ?? 15})</span>`}
+                </div>
+                <div class="flex gap-2.5 pt-2">
+                    ${(p.stock ?? 15) <= 0
+                        ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
+                        : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
+                    <button onclick="toggleModalWishlist(${p.id})" aria-label="Toggle wishlist" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
+                </div>
             </div>
         </div>
+        </div>
+        <div class="product-modal-mobile-footer md:hidden flex items-center gap-2.5">
+            <div class="shrink-0 leading-tight">
+                <div class="text-[10px] text-slate-500 dark:text-[#9E9EB3] uppercase font-bold">Price</div>
+                <div class="text-base font-extrabold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
+            </div>
+            ${(p.stock ?? 15) <= 0
+                ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
+                : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
+            <button onclick="toggleModalWishlist(${p.id})" aria-label="Toggle wishlist" class="px-3.5 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer shrink-0">${isWished ? "❤️" : "🤍"}</button>
         </div>`;
 
     document.getElementById("product-modal")?.classList.remove("hidden");
@@ -2191,7 +2236,7 @@ function renderCardRating(p, withStars = false) {
         const avg = Number(p.avg_rating || 0).toFixed(1);
         return withStars
             ? `<span class="font-bold text-amber-400">${avg} ${renderStars(avg)}</span><span class="text-slate-500 dark:text-[#A1A1B5]">(${count})</span>`
-            : `<span class="text-amber-400 font-bold">★ ${avg} <span class="text-slate-400 font-normal">(${count})</span></span>`;
+            : `<span class="text-amber-500 dark:text-amber-400 font-bold">★ ${avg} <span class="text-slate-500 dark:text-[#9E9EB3] font-normal">(${count})</span></span>`;
     }
     return `<span class="text-slate-400 dark:text-[#9E9EB3] font-normal">No reviews yet</span>`;
 }
@@ -2222,7 +2267,7 @@ function renderModalReviewsSection(productId, data) {
     if (headerRating) {
         headerRating.innerHTML = count > 0
             ? `<span class="text-amber-400 font-semibold">★ ${avg.toFixed(1)} (${count} ${count === 1 ? "review" : "reviews"})</span>`
-            : `<span class="text-[#9E9EB3] font-normal">No reviews yet</span>`;
+            : `<span class="text-slate-500 dark:text-[#9E9EB3] font-normal">No reviews yet</span>`;
     }
 
     const existingMine = state.user
@@ -2265,7 +2310,7 @@ function renderModalReviewsSection(productId, data) {
                     ${r.image_url ? `<a href="${escapeHTML(r.image_url)}" target="_blank" rel="noopener" class="inline-block pt-1"><img src="${escapeHTML(r.image_url)}" alt="Review photo" class="w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:opacity-90 transition"></a>` : ""}
                 </div>`;
         }).join("")
-        : `<p class="text-xs text-[#9E9EB3]">No reviews yet.</p>`;
+        : `<p class="text-xs text-slate-500 dark:text-[#9E9EB3]">No reviews yet.</p>`;
 
     const formHtml = data.can_review
         ? `
@@ -2403,23 +2448,58 @@ export function renderWishlist() {
         return;
     }
 
-    el.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">` +
+    el.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">` +
         state.wishlist.map((id) => {
             const p = getProduct(id);
             if (!p) return "";
+            const stockBadge = getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[10px] font-bold">In Stock</span>`;
+            const ratingHtml = Number(p.review_count || 0) > 0
+                ? `<span class="text-xs text-amber-500 dark:text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)}</span>`
+                : "";
             return `
-                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 overflow-hidden flex flex-col">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-48 object-cover cursor-pointer bg-[#E4E4EC]" onclick="openProductModal(${p.id})">
+                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444] shadow-sm transition overflow-hidden flex flex-col">
+                    <div class="w-full aspect-[4/3] bg-[#E4E4EC] dark:bg-[#1E1E2E] p-3 flex items-center justify-center cursor-pointer" onclick="openProductModal(${p.id})">
+                        <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
+                    </div>
                     <div class="p-4 flex flex-col flex-grow justify-between gap-3">
                         <div>
-                            <h3 class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(p.name)}</h3>
-                            <div class="font-extrabold text-[#642444] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(p.price)}</div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] truncate">${escapeHTML(p.brand || p.category)}</span>
+                                ${ratingHtml}
+                            </div>
+                            <h3 class="font-bold text-sm text-[#0C0C14] dark:text-white line-clamp-2 cursor-pointer" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
+                            <div class="flex items-center justify-between gap-2 mt-2">
+                                <div class="font-extrabold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
+                                ${stockBadge}
+                            </div>
                         </div>
                         <div class="flex gap-2">
-                            <button onclick="addToCart(${p.id}); toggleWishlist(${p.id});" class="flex-1 btn-wine text-xs font-semibold py-2 rounded-full cursor-pointer">Move to Cart</button>
-                            <button onclick="toggleWishlist(${p.id})" class="px-3 py-2 border border-[#E05263]/40 rounded-full text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Remove</button>
+                            <button onclick="addToCart(${p.id}); toggleWishlist(${p.id});" class="flex-1 min-h-[40px] btn-wine text-xs font-semibold py-2 rounded-full cursor-pointer">Move to Cart</button>
+                            <button onclick="toggleWishlist(${p.id})" class="min-h-[40px] px-3.5 py-2 border border-[#E05263]/40 rounded-full text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Remove</button>
                         </div>
                     </div>
                 </div>`;
         }).join("") + `</div>`;
 }
+
+// Keep active Chart.js instances synchronized when Light/Dark mode is toggled live
+window.addEventListener("shopease:themechange", () => {
+    const isDark = document.documentElement.classList.contains("dark");
+    const textColor = isDark ? "#E4E4EC" : "#0C0C14";
+    const gridColor = isDark ? "rgba(228,228,236,0.08)" : "rgba(12,12,20,0.08)";
+    if (stageChartInstance) {
+        stageChartInstance.data.datasets[0].borderColor = isDark ? "#151522" : "#FFFFFF";
+        stageChartInstance.data.datasets[0].borderWidth = isDark ? 2 : 1;
+        stageChartInstance.options.plugins.legend.labels.color = textColor;
+        stageChartInstance.update();
+    }
+    if (topProductsChartInstance) {
+        topProductsChartInstance.data.datasets[0].backgroundColor = isDark ? "#9F2C59" : "#7c1d43";
+        topProductsChartInstance.data.datasets[0].borderColor = isDark ? "rgba(217,176,108,0.4)" : "#7c1d43";
+        topProductsChartInstance.data.datasets[0].borderWidth = isDark ? 1 : 0;
+        topProductsChartInstance.options.scales.x.ticks.color = textColor;
+        topProductsChartInstance.options.scales.x.grid.color = gridColor;
+        topProductsChartInstance.options.scales.y.ticks.color = textColor;
+        topProductsChartInstance.update();
+    }
+});

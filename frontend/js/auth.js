@@ -87,7 +87,7 @@ export async function openSellerApplyModal() {
     const modal = document.getElementById("seller-apply-modal");
     const body = document.getElementById("seller-apply-modal-body");
     if (!modal || !body) return;
-    body.innerHTML = `<div class="text-sm text-[#9E9EB3] py-6 text-center">Loading seller status...</div>`;
+    body.innerHTML = `<div class="text-sm text-slate-500 dark:text-[#9E9EB3] py-6 text-center">Loading seller status...</div>`;
     modal.classList.remove("hidden");
 
     try {
@@ -112,10 +112,22 @@ export async function openSellerApplyModal() {
                 <button onclick="closeSellerApplyModal(); navigate('admin');" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Seller Hub →</button>
             ` : `
             <form onsubmit="handleSellerApplySubmit(event)" class="space-y-3">
-                <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="Store Name (e.g. Kora Audio Studio)" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                <textarea id="seller-store-desc" rows="2" placeholder="Business Description" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">${escapeHTML(p?.description || "")}</textarea>
-                <input id="seller-phone" required value="${escapeHTML(p?.phone || state.user.phone || "")}" placeholder="Business Phone Number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                <input id="seller-pickup-address" required value="${escapeHTML(p?.pickup_address || [state.user.street, state.user.city, state.user.pin].filter(Boolean).join(", "))}" placeholder="Pickup Address" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <div>
+                    <label for="seller-store-name" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Store Name *</label>
+                    <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="e.g. Kora Audio Studio" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
+                <div>
+                    <label for="seller-store-desc" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Business Description</label>
+                    <textarea id="seller-store-desc" rows="2" placeholder="Tell buyers what you sell..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">${escapeHTML(p?.description || "")}</textarea>
+                </div>
+                <div>
+                    <label for="seller-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Contact Phone *</label>
+                    <input id="seller-phone" required value="${escapeHTML(p?.phone || state.user.phone || "")}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
+                <div>
+                    <label for="seller-pickup-address" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Business / Pickup Address *</label>
+                    <input id="seller-pickup-address" required value="${escapeHTML(p?.pickup_address || [state.user.street, state.user.city, state.user.pin].filter(Boolean).join(", "))}" placeholder="Street, City, Pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
                 <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">${p ? "Update Application" : "Submit Seller Application"}</button>
             </form>`}`;
     } catch (err) {
@@ -247,7 +259,7 @@ export async function handleForgotPassword(e) {
         });
         if (resultEl) {
             const devLink = data.devResetUrl
-                ? `<div class="mt-2 p-2.5 rounded-lg bg-[#44142C]/20 border border-[#642444]"><div class="text-[11px] text-[#D9B06C] font-bold mb-1">Local Dev Reset Link:</div><a href="${escapeHTML(data.devResetUrl)}" class="underline break-all text-white">${escapeHTML(data.devResetUrl)}</a></div>`
+                ? `<div class="mt-2 p-2.5 rounded-lg bg-[#44142C]/15 dark:bg-[#44142C]/30 border border-[#642444]"><div class="text-[11px] text-[#8A5A12] dark:text-[#D9B06C] font-bold mb-1">Local Dev Reset Link:</div><a href="${escapeHTML(data.devResetUrl)}" class="underline break-all text-[#44142C] dark:text-white">${escapeHTML(data.devResetUrl)}</a></div>`
                 : "";
             resultEl.innerHTML = `<div class="p-3 rounded-xl bg-[#2ECC8B]/15 text-[#2ECC8B] font-medium">${escapeHTML(data.message)}</div>${devLink}`;
         }
@@ -264,13 +276,13 @@ export function renderResetPasswordView() {
     if (!token) {
         el.innerHTML = `
             <h1 class="text-xl font-extrabold text-[#0C0C14] dark:text-white mb-2">Invalid Reset Link</h1>
-            <p class="text-sm text-[#9E9EB3] mb-4">This password reset link is missing a token.</p>
+            <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mb-4">This password reset link is missing a token.</p>
             <button onclick="navigate('home')" class="btn-wine font-bold px-5 py-2.5 rounded-full text-sm cursor-pointer">Return Home</button>`;
         return;
     }
     el.innerHTML = `
         <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mb-1">Set New Password</h1>
-        <p class="text-xs text-[#9E9EB3] mb-5">Enter a new password (6+ characters) for your ShopEase account.</p>
+        <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mb-5">Enter a new password (6+ characters) for your ShopEase account.</p>
         <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-3.5">
             <input id="reset-token" type="hidden" value="${escapeHTML(token)}">
             <div>
@@ -331,16 +343,34 @@ export function renderAuthModal() {
                 🏪 Become a Seller on ShopEase
             </button>` : ""}
             <form onsubmit="handleSaveProfile(event)" class="space-y-3">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-[#9E9EB3]">Saved Delivery Details</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Saved Delivery Details</h3>
                 <div class="grid grid-cols-2 gap-2.5">
-                    <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                    <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <div>
+                        <label for="prof-name" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Full Name *</label>
+                        <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    </div>
+                    <div>
+                        <label for="prof-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Phone Number</label>
+                        <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    </div>
                 </div>
-                <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <div>
+                    <label for="prof-email" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email *</label>
+                    <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
+                <div>
+                    <label for="prof-street" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Street Address</label>
+                    <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                </div>
                 <div class="grid grid-cols-2 gap-2.5">
-                    <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-                    <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <div>
+                        <label for="prof-city" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">City</label>
+                        <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    </div>
+                    <div>
+                        <label for="prof-pin" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Pincode</label>
+                        <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    </div>
                 </div>
                 <div class="flex gap-2.5 pt-2">
                     <button type="submit" class="flex-1 btn-wine font-semibold py-2.5 rounded-xl text-sm cursor-pointer">Save Changes</button>
@@ -407,7 +437,7 @@ export function renderAuthModal() {
         </form>
         <div class="relative my-5 text-center">
             <div class="border-t border-[#D6D6E2] dark:border-white/10"></div>
-            <span class="bg-white dark:bg-[#151522] px-3 text-xs text-[#9E9EB3] relative -top-2.5">or test quickly</span>
+            <span class="bg-white dark:bg-[#151522] px-3 text-xs text-slate-500 dark:text-[#9E9EB3] relative -top-2.5">or test quickly</span>
         </div>
         <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#E4E4EC] transition cursor-pointer">
             ⚡ 1-Click Demo User Login

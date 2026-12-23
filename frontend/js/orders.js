@@ -156,13 +156,13 @@ export function renderOrders() {
         const refId = o.razorpayRefundId || o.razorpay_refund_id || (rr ? rr.razorpay_refund_id : "") || "";
         const canRequestReturn = delivered && !["requested", "approved", "refunded"].includes(refStatus) && state.user;
         const returnBadge = refStatus === "requested"
-            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5A93B]/20 text-[#D9B06C]">Return Requested</span>`
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]">Return Requested</span>`
             : refStatus === "approved"
-                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#642444]/20 text-[#642444] dark:text-[#D9B06C]">Return Approved</span>`
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#642444]/15 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C]">Return Approved</span>`
                 : refStatus === "rejected"
                     ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E05263]/15 text-[#E05263]">Return Rejected${rr?.admin_note ? `: ${escapeHTML(rr.admin_note)}` : ""}</span>`
                     : refStatus === "refunded"
-                        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2ECC8B]/15 text-[#2ECC8B]">Refunded • ${formatINR(rr?.refund_amount ?? o.total)}${refId ? ` (${escapeHTML(refId)})` : ""}</span>`
+                        ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]">Refunded • ${formatINR(rr?.refund_amount ?? o.total)}${refId ? ` (${escapeHTML(refId)})` : ""}</span>`
                         : "";
         return `
             <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 overflow-hidden shadow-sm">
@@ -173,14 +173,14 @@ export function renderOrders() {
                         <div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Total</span><span class="font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
                         ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#9E9EB3] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
-                    <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${o.status}</span>
                         ${returnBadge}
-                        ${canRequestReturn ? `<button onclick="openReturnModal('${o.orderId}')" class="text-xs font-bold text-[#E5A93B] hover:underline cursor-pointer">Request Return</button>` : ""}
-                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Download Invoice</button>
-                        <button onclick="window.print()" class="text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] hover:underline cursor-pointer">Print</button>
-                        ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Simulate Next Step →</button>` : ""}
-                        ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="text-xs font-semibold text-[#E05263] hover:underline cursor-pointer">Cancel</button>` : ""}
+                        ${canRequestReturn ? `<button onclick="openReturnModal('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#E5A93B]/60 text-[#8A5A12] dark:text-[#E5A93B] hover:bg-[#E5A93B]/10 text-xs font-bold cursor-pointer">Request Return</button>` : ""}
+                        <button onclick="downloadOrderInvoice('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-slate-700 dark:text-[#E4E4EC] hover:border-[#642444] text-xs font-semibold cursor-pointer">Download Invoice</button>
+                        <button onclick="window.print()" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-slate-700 dark:text-[#E4E4EC] hover:border-[#642444] text-xs font-semibold cursor-pointer">Print</button>
+                        ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full bg-[#642444] hover:bg-[#822F59] text-white text-xs font-semibold cursor-pointer">Simulate Next Step →</button>` : ""}
+                        ${!cancelled && idx < 2 ? `<button onclick="cancelOrder('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#E05263]/40 text-[#E05263] hover:bg-[#E05263]/10 text-xs font-semibold cursor-pointer sm:ml-1">Cancel</button>` : ""}
                     </div>
                 </div>
 
@@ -190,7 +190,7 @@ export function renderOrders() {
                         ${config.orderStages.map((stage, i) => `
                             <div>
                                 <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#2ECC8B]" : "bg-[#642444]") : "bg-[#D6D6E2] dark:bg-white/10"}"></div>
-                                <span class="${i <= idx ? (delivered ? "text-[#2ECC8B]" : "text-[#642444] dark:text-[#D9B06C]") : "text-[#9E9EB3]"}">${stage}</span>
+                                <span class="${i <= idx ? (delivered ? "text-[#0F7650] dark:text-[#2ECC8B]" : "text-[#642444] dark:text-[#D9B06C]") : "text-slate-500 dark:text-[#9E9EB3]"}">${stage}</span>
                             </div>`).join("")}
                     </div>
                 </div>` : ""}
@@ -198,17 +198,17 @@ export function renderOrders() {
                 <div class="p-5 space-y-3">
                     ${o.items.map((item) => `
                         <div class="flex items-center justify-between gap-3 text-sm">
-                            <div class="flex items-center gap-3">
-                                <img src="${item.image}" onerror="this.src='${item.fallback}'" class="w-12 h-12 rounded-lg object-cover bg-slate-100 dark:bg-slate-800">
-                                <div>
-                                    <div class="font-semibold text-slate-900 dark:text-white">${escapeHTML(item.name)}</div>
-                                    <div class="text-xs text-slate-500">${escapeHTML(item.variant || "Standard")} • Qty: ${item.qty} × ${formatINR(item.price)}</div>
+                            <div class="flex items-center gap-3 min-w-0">
+                                <img src="${item.image}" onerror="this.src='${item.fallback}'" class="w-12 h-12 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0">
+                                <div class="min-w-0">
+                                    <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(item.name)}</div>
+                                    <div class="text-xs text-slate-600 dark:text-[#9E9EB3]">${escapeHTML(item.variant || "Standard")} • Qty: ${item.qty} × ${formatINR(item.price)}</div>
                                 </div>
                             </div>
-                            <span class="font-bold text-slate-900 dark:text-white">${formatINR(item.price * item.qty)}</span>
+                            <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(item.price * item.qty)}</span>
                         </div>`).join("")}
-                    <div class="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-                        <strong>Ship to:</strong> ${escapeHTML(o.address.name)}, ${escapeHTML(o.address.street)}, ${escapeHTML(o.address.city)} - ${escapeHTML(o.address.pin)} (${escapeHTML(o.address.phone)})
+                    <div class="pt-3 border-t border-[#D6D6E2] dark:border-white/10 text-xs text-slate-600 dark:text-[#9E9EB3]">
+                        <strong class="text-[#0C0C14] dark:text-[#E4E4EC]">Ship to:</strong> ${escapeHTML(o.address.name)}, ${escapeHTML(o.address.street)}, ${escapeHTML(o.address.city)} - ${escapeHTML(o.address.pin)} (${escapeHTML(o.address.phone)})
                     </div>
                 </div>
             </div>`;
