@@ -38,16 +38,57 @@ def get_razorpay_config():
     }
 
 
+def _clean_env(name):
+    """Read an env var and strip accidental whitespace and wrapping quotes."""
+    val = (os.environ.get(name) or "").strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        val = val[1:-1].strip()
+    return val
+
+
+def is_production_env():
+    """Return True when running on Render or with PRODUCTION=1."""
+    render_flag = _clean_env("RENDER").lower() in ("1", "true", "yes", "on")
+    prod_flag = _clean_env("PRODUCTION") == "1"
+    return bool(render_flag or prod_flag)
+
+
 def get_cloudinary_config():
-    """Return Cloudinary server-side credentials and enabled flag."""
-    cloud_name = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
-    api_key = os.environ.get("CLOUDINARY_API_KEY", "").strip()
-    api_secret = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+    """Return Cloudinary server-side credentials and enabled flag.
+
+    Supports both individual env vars (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET) and CLOUDINARY_URL (cloudinary://api_key:api_secret@cloud_name).
+    """
+    from urllib.parse import urlparse
+
+    cloud_name = _clean_env("CLOUDINARY_CLOUD_NAME")
+    api_key = _clean_env("CLOUDINARY_API_KEY")
+    api_secret = _clean_env("CLOUDINARY_API_SECRET")
+    cloudinary_url = _clean_env("CLOUDINARY_URL")
+
+    if cloudinary_url and not (cloud_name and api_key and api_secret):
+        parsed = urlparse(cloudinary_url)
+        if parsed.scheme == "cloudinary":
+            api_key = api_key or (parsed.username or "").strip()
+            api_secret = api_secret or (parsed.password or "").strip()
+            cloud_name = cloud_name or (parsed.hostname or "").strip()
+
+    enabled = bool(cloud_name and api_key and api_secret)
+    missing = []
+    if not cloud_name:
+        missing.append("CLOUDINARY_CLOUD_NAME")
+    if not api_key:
+        missing.append("CLOUDINARY_API_KEY")
+    if not api_secret:
+        missing.append("CLOUDINARY_API_SECRET")
+
     return {
         "cloud_name": cloud_name,
         "api_key": api_key,
         "api_secret": api_secret,
-        "enabled": bool(cloud_name and api_key and api_secret),
+        "cloudinary_url": cloudinary_url,
+        "enabled": enabled,
+        "missing_vars": missing,
     }
 
 

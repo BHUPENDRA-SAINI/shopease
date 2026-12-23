@@ -18,10 +18,11 @@ from db import DEFAULT_DB_PATH, close_db, get_db, get_flash_sale_state, init_db,
 from routes.auth import auth_bp
 from routes.cart import cart_bp
 from routes.orders import orders_bp, webhooks_bp
-from routes.products import products_bp, upload_product_images
+from routes.products import products_bp, upload_product_image, upload_product_images
 from routes.returns import returns_bp
 from routes.reviews import reviews_bp
 from routes.sellers import sellers_bp
+from services.media import MAX_REQUEST_BYTES, configure_cloudinary, get_upload_config_status
 
 
 def create_app(test_config=None):
@@ -34,6 +35,9 @@ def create_app(test_config=None):
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1")
+    app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+
+    configure_cloudinary()
 
     if test_config:
         app.config.update(test_config)
@@ -44,7 +48,12 @@ def create_app(test_config=None):
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(cart_bp)
+    @app.errorhandler(413)
+    def handle_request_too_large(_err):
+        return jsonify({"error": "File is too large. Maximum size is 8 MB per image."}), 413
+
     app.register_blueprint(products_bp)
+    app.add_url_rule("/api/upload/image", endpoint="upload_image_alias", view_func=upload_product_image, methods=["POST"])
     app.add_url_rule("/api/upload/images", endpoint="upload_images_alias", view_func=upload_product_images, methods=["POST"])
     app.register_blueprint(reviews_bp)
     app.register_blueprint(orders_bp)
@@ -238,6 +247,11 @@ def create_app(test_config=None):
                 "topProducts": top_products,
             }
         )
+
+    @app.route("/api/admin/upload-status", methods=["GET"])
+    @require_admin
+    def admin_upload_status():
+        return jsonify(get_upload_config_status())
 
     @app.route("/api/health", methods=["GET"])
     def health_check():

@@ -1,38 +1,25 @@
 import base64
-import hashlib
+import logging
 import json
-import os
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
-import uuid
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request
 from auth_utils import get_current_user, require_seller_or_admin
-from config import get_cloudinary_config
+from config import get_cloudinary_config, is_production_env
 from db import get_db, get_seller_store_map, normalize_product_images, serialize_product, serialize_review
 from search import execute_product_search, parse_search_params
+from services.media import (
+    ALLOWED_IMAGE_MIMES,
+    MAX_BATCH_FILES,
+    MAX_IMAGE_BYTES,
+    CloudinaryConfigError,
+    CloudinaryUploadError,
+    detect_image_mime as _detect_image_mime,
+    save_image_locally,
+    upload_bytes_to_cloudinary,
+    validate_image_file,
+)
 
-ALLOWED_IMAGE_MIMES = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
-
-
-def _detect_image_mime(raw):
-    """Detect real image MIME type from magic bytes."""
-    if raw.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if raw.startswith((b"GIF87a", b"GIF89a")):
-        return "image/gif"
-    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+logger = logging.getLogger(__name__)
 
 
 def _is_safe_image_url(url):
@@ -45,32 +32,14 @@ def _is_safe_image_url(url):
     return not parsed.scheme and not parsed.netloc and url.startswith("/uploads/")
 
 
-def _upload_to_cloudinary(data_uri, cloud_name, api_key, api_secret, folder="shopease/products"):
-    """Upload a base64 data URI to Cloudinary using signed stdlib POST request."""
-    timestamp = str(int(time.time()))
-    sig_payload = f"folder={folder}&timestamp={timestamp}{api_secret}".encode("utf-8")
-    signature = hashlib.sha1(sig_payload).hexdigest()
+def _default_upload_to_cloudinary(data_uri, cloud_name, api_key, api_secret, folder="shopease/products"):
+    """Legacy-signature wrapper delegating to the official Cloudinary SDK."""
+    raw_b64 = data_uri.split(",", 1)[1] if "," in data_uri else data_uri
+    raw = base64.b64decode(raw_b64)
+    return upload_bytes_to_cloudinary(raw, folder=folder)
 
-    form_data = urllib.parse.urlencode(
-        {
-            "file": data_uri,
-            "api_key": api_key,
-            "folder": folder,
-            "timestamp": timestamp,
-            "signature": signature,
-        }
-    ).encode("utf-8")
 
-    url = f"https://api.cloudinary.com/v1_1/{cloud_name}/image/upload"
-    req = urllib.request.Request(
-        url,
-        data=form_data,
-        method="POST",
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-    )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        body = json.loads(resp.read().decode("utf-8"))
-    return body["secure_url"]
+_upload_to_cloudinary = _default_upload_to_cloudinary
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 
@@ -560,52 +529,56 @@ def delete_product(product_id):
     return jsonify({"ok": True, "id": product_id})
 
 
-def _save_uploaded_image_file(file_obj):
-    """Validate and upload a single Werkzeug FileStorage image. Returns (url, provider, error_tuple)."""
-    if not file_obj or not file_obj.filename:
-        return None, None, (jsonify({"error": "No image file provided"}), 400)
+def _save_uploaded_image_file(file_obj, folder="shopease/products"):
+    """Validate and upload a single Werkzeug FileStorage image.
 
-    mimetype = (file_obj.mimetype or "").strip().lower()
-    if mimetype not in ALLOWED_IMAGE_MIMES:
-        return None, None, (jsonify({"error": "Only JPEG, PNG, WebP, or GIF images are allowed"}), 400)
-
-    raw = file_obj.read()
-    if not raw:
-        return None, None, (jsonify({"error": "Uploaded file is empty"}), 400)
-    if len(raw) > MAX_IMAGE_BYTES:
-        return None, None, (jsonify({"error": "Image must be 5MB or smaller"}), 400)
-    detected_mime = _detect_image_mime(raw)
-    if not detected_mime or detected_mime not in ALLOWED_IMAGE_MIMES:
-        return None, None, (jsonify({"error": "File contents are not a valid JPEG, PNG, WebP, or GIF image"}), 400)
-    mimetype = detected_mime
+    Returns (url, provider, error_msg, http_status).
+    Never falls back to local disk in production (Render / PRODUCTION=1).
+    """
+    raw, detected_mime, val_err = validate_image_file(file_obj)
+    if val_err:
+        return None, None, val_err[0], val_err[1]
 
     cld = get_cloudinary_config()
     if cld["enabled"]:
-        encoded = base64.b64encode(raw).decode("ascii")
-        data_uri = f"data:{mimetype};base64,{encoded}"
         try:
-            secure_url = _upload_to_cloudinary(
-                data_uri, cld["cloud_name"], cld["api_key"], cld["api_secret"]
-            )
-        except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, OSError):
-            return None, None, (jsonify({"error": "Image upload to Cloudinary failed"}), 502)
-        return secure_url, "cloudinary", None
+            if _upload_to_cloudinary is not _default_upload_to_cloudinary:
+                encoded = base64.b64encode(raw).decode("ascii")
+                data_uri = f"data:{detected_mime};base64,{encoded}"
+                secure_url = _upload_to_cloudinary(
+                    data_uri, cld["cloud_name"], cld["api_key"], cld["api_secret"], folder=folder
+                )
+            else:
+                secure_url = upload_bytes_to_cloudinary(raw, folder=folder)
+        except CloudinaryConfigError as exc:
+            logger.error("Cloudinary config error: %s", exc)
+            return None, None, str(exc), exc.status
+        except CloudinaryUploadError as exc:
+            return None, None, str(exc), exc.status
+        except Exception as exc:
+            logger.exception("Unexpected Cloudinary upload error: %s", exc)
+            return None, None, f"Cloudinary rejected the file: {str(exc)[:180]}", 502
+        return secure_url, "cloudinary", None, 200
 
-    ext = ALLOWED_IMAGE_MIMES[mimetype]
-    filename = f"{uuid.uuid4().hex}{ext}"
-    upload_dir = os.path.join(current_app.static_folder, "uploads")
-    os.makedirs(upload_dir, exist_ok=True)
-    with open(os.path.join(upload_dir, filename), "wb") as out:
-        out.write(raw)
-    return f"/uploads/{filename}", "local", None
+    if is_production_env():
+        return (
+            None,
+            None,
+            "Cloudinary is not configured on the server. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+            503,
+        )
+
+    url = save_image_locally(raw, detected_mime, current_app.static_folder)
+    return url, "local", None, 200
 
 
 @products_bp.route("/upload-image", methods=["POST"])
 @require_seller_or_admin
 def upload_product_image():
-    url, provider, err = _save_uploaded_image_file(request.files.get("image"))
-    if err:
-        return err
+    file_obj = request.files.get("image") or request.files.get("file")
+    url, provider, err_msg, status = _save_uploaded_image_file(file_obj)
+    if err_msg:
+        return jsonify({"error": err_msg}), status
     return jsonify({"url": url, "provider": provider})
 
 
@@ -616,19 +589,44 @@ def upload_product_images():
         request.files.getlist("images")
         or request.files.getlist("files")
         or request.files.getlist("image")
+        or request.files.getlist("file")
     )
-    files = [f for f in files if f and f.filename]
+    files = [f for f in files if f and (f.filename or "").strip()]
     if not files:
-        return jsonify({"error": "No image files provided"}), 400
-    if len(files) > 6:
-        return jsonify({"error": "Maximum 6 images can be uploaded at once"}), 400
+        return jsonify({"error": "No image files provided", "urls": [], "failed": []}), 400
+    if len(files) > MAX_BATCH_FILES:
+        return jsonify({"error": f"Maximum {MAX_BATCH_FILES} images can be uploaded at once", "urls": [], "failed": []}), 400
+
+    if not get_cloudinary_config()["enabled"] and is_production_env():
+        return jsonify(
+            {
+                "error": "Cloudinary is not configured on the server. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+                "urls": [],
+                "failed": [{"filename": f.filename, "error": "Cloudinary is not configured on the server."} for f in files],
+            }
+        ), 503
 
     urls = []
-    provider = "local"
+    failed = []
+    last_status = 400
+    provider = "cloudinary" if get_cloudinary_config()["enabled"] else "local"
+
     for file_obj in files:
-        url, prov, err = _save_uploaded_image_file(file_obj)
-        if err:
-            return err
-        urls.append(url)
-        provider = prov
-    return jsonify({"urls": urls, "provider": provider})
+        url, prov, err_msg, status = _save_uploaded_image_file(file_obj)
+        if err_msg:
+            failed.append({"filename": file_obj.filename, "error": err_msg})
+            last_status = status
+        else:
+            urls.append(url)
+            provider = prov
+
+    if not urls:
+        return jsonify(
+            {
+                "error": failed[0]["error"] if failed else "All uploads failed",
+                "urls": [],
+                "failed": failed,
+            }
+        ), last_status
+
+    return jsonify({"urls": urls, "failed": failed, "provider": provider})

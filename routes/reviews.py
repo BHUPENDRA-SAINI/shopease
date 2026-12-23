@@ -1,13 +1,15 @@
 import base64
 import json
+import logging
 import os
-import urllib.error
-import uuid
 from flask import Blueprint, current_app, jsonify, request
 from auth_utils import get_current_user, require_auth
-from config import get_cloudinary_config
+from config import get_cloudinary_config, is_production_env
 from db import compute_review_stats, get_db, serialize_review
-from routes.products import MAX_IMAGE_BYTES, _detect_image_mime, _upload_to_cloudinary
+from routes.products import MAX_IMAGE_BYTES, _default_upload_to_cloudinary, _detect_image_mime, _upload_to_cloudinary
+from services.media import CloudinaryConfigError, CloudinaryUploadError, save_image_locally, upload_bytes_to_cloudinary
+
+logger = logging.getLogger(__name__)
 
 reviews_bp = Blueprint("reviews", __name__)
 
@@ -75,7 +77,7 @@ def _save_review_image(file_obj):
     if not raw:
         return None, ("Uploaded photo is empty", 400)
     if len(raw) > MAX_IMAGE_BYTES:
-        return None, ("Review photo must be 5MB or smaller", 400)
+        return None, ("Review photo must be 8MB or smaller", 400)
 
     detected = _detect_image_mime(raw)
     if detected not in REVIEW_IMAGE_MIMES:
@@ -83,27 +85,35 @@ def _save_review_image(file_obj):
 
     cld = get_cloudinary_config()
     if cld["enabled"]:
-        encoded = base64.b64encode(raw).decode("ascii")
-        data_uri = f"data:{detected};base64,{encoded}"
         try:
-            url = _upload_to_cloudinary(
-                data_uri,
-                cld["cloud_name"],
-                cld["api_key"],
-                cld["api_secret"],
-                folder="shopease/reviews",
-            )
+            if _upload_to_cloudinary is not _default_upload_to_cloudinary:
+                encoded = base64.b64encode(raw).decode("ascii")
+                data_uri = f"data:{detected};base64,{encoded}"
+                url = _upload_to_cloudinary(
+                    data_uri,
+                    cld["cloud_name"],
+                    cld["api_key"],
+                    cld["api_secret"],
+                    folder="shopease/reviews",
+                )
+            else:
+                url = upload_bytes_to_cloudinary(raw, folder="shopease/reviews")
             return url, None
-        except (urllib.error.URLError, urllib.error.HTTPError, KeyError, ValueError, OSError):
-            return None, ("Photo upload to Cloudinary failed", 502)
+        except CloudinaryConfigError as exc:
+            return None, (str(exc), exc.status)
+        except CloudinaryUploadError as exc:
+            return None, (str(exc), exc.status)
+        except Exception as exc:
+            logger.exception("Review photo Cloudinary upload failed: %s", exc)
+            return None, (f"Cloudinary rejected the file: {str(exc)[:180]}", 502)
 
-    out_ext = REVIEW_IMAGE_MIMES[detected]
-    out_name = f"review_{uuid.uuid4().hex}{out_ext}"
-    upload_dir = os.path.join(current_app.static_folder, "uploads")
-    os.makedirs(upload_dir, exist_ok=True)
-    with open(os.path.join(upload_dir, out_name), "wb") as out:
-        out.write(raw)
-    return f"/uploads/{out_name}", None
+    if is_production_env():
+        return None, (
+            "Cloudinary is not configured on the server. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.",
+            503,
+        )
+
+    return save_image_locally(raw, detected, current_app.static_folder, prefix="review_"), None
 
 
 @reviews_bp.route("/api/products/<int:product_id>/reviews", methods=["GET"])

@@ -352,62 +352,325 @@ function canManageCatalog() {
     return state.user?.role === "admin" || state.user?.role === "seller";
 }
 
-let admImages = [];
+let admGallery = [];
+let admGallerySeq = 0;
+let admUploadQueueRunning = 0;
+let admUploadWaiters = [];
+let admModalMode = "create";
 let carouselObserver = null;
 let carouselActiveIndex = 0;
 let carouselTotalSlides = 0;
 
+function showAdminUploadError(msg) {
+    const box = document.getElementById("adm-upload-error");
+    const txt = document.getElementById("adm-upload-error-text");
+    if (txt) txt.textContent = msg || "Upload failed";
+    if (box) box.classList.remove("hidden");
+}
+
+export function dismissAdminUploadError() {
+    document.getElementById("adm-upload-error")?.classList.add("hidden");
+}
+
+function syncAdminSubmitLock() {
+    const submitBtn = document.getElementById("adm-submit-btn");
+    const statusEl = document.getElementById("adm-upload-status");
+    const uploadingCount = admGallery.filter((g) => g.status === "uploading").length;
+    if (!submitBtn) return;
+    if (uploadingCount > 0) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add("opacity-60", "cursor-not-allowed");
+        submitBtn.textContent = "Uploading photos...";
+        if (statusEl) statusEl.textContent = `Uploading ${uploadingCount}...`;
+    } else {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove("opacity-60", "cursor-not-allowed");
+        submitBtn.textContent = admModalMode === "edit" ? "Save Changes" : "Publish Product to Store";
+        const errCount = admGallery.filter((g) => g.status === "error").length;
+        if (statusEl) {
+            statusEl.textContent = errCount > 0
+                ? `${errCount} failed — retry or remove`
+                : "Auto-optimized • Max 8MB";
+        }
+    }
+}
+
+function revokePreviewIfBlob(item) {
+    if (item && item.previewUrl && item.previewUrl.startsWith("blob:")) {
+        try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
+    }
+}
+
+function clearAdmGallery() {
+    admGallery.forEach(revokePreviewIfBlob);
+    admGallery = [];
+    admUploadWaiters = [];
+}
+
 function renderAdminImagesGrid() {
     const grid = document.getElementById("adm-images-grid");
     const countEl = document.getElementById("adm-images-count");
-    if (countEl) countEl.textContent = `(${admImages.length}/6)`;
+    if (countEl) countEl.textContent = `(${admGallery.length}/6)`;
+    syncAdminSubmitLock();
     if (!grid) return;
-    if (admImages.length === 0) {
-        grid.innerHTML = `<div class="col-span-3 text-[11px] text-slate-500 dark:text-[#9E9EB3] text-center py-2">No photos added yet — auto placeholder will be used if left blank.</div>`;
+    if (admGallery.length === 0) {
+        grid.innerHTML = `<div class="col-span-3 text-[11px] text-slate-500 dark:text-[#9E9EB3] text-center py-1.5">No photos added yet — auto placeholder will be used if left blank.</div>`;
         return;
     }
-    grid.innerHTML = admImages.map((url, idx) => `
-        <div class="relative rounded-lg overflow-hidden border ${idx === 0 ? "border-[#642444] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-white/15"} bg-white dark:bg-[#151522] aspect-square group">
-            <img src="${escapeHTML(url)}" onerror="this.src='https://placehold.co/120x120/e4e4ec/44142c?text=Image'" alt="Product photo ${idx + 1}" class="w-full h-full object-cover">
-            <button type="button" onclick="removeAdminImage(${idx})" aria-label="Remove photo ${idx + 1}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#0C0C14]/80 text-white text-[11px] font-bold flex items-center justify-center hover:bg-[#E05263] cursor-pointer">×</button>
-            ${idx === 0
-                ? `<span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#642444] text-white text-[9px] font-bold uppercase tracking-wide">Cover</span>`
-                : `<button type="button" onclick="setAdminCoverImage(${idx})" class="absolute bottom-1 left-1 right-1 py-0.5 rounded bg-[#0C0C14]/75 hover:bg-[#642444] text-white text-[9px] font-bold cursor-pointer">Make Cover</button>`}
-        </div>`).join("");
+    grid.innerHTML = admGallery.map((item, idx) => {
+        const displaySrc = item.url || item.previewUrl || "https://placehold.co/120x120/e4e4ec/44142c?text=Image";
+        const isUploading = item.status === "uploading";
+        const isError = item.status === "error";
+        const borderCls = isError
+            ? "border-[#E05263] ring-1 ring-[#E05263]"
+            : (idx === 0 ? "border-[#642444] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-white/15");
+        return `
+        <div class="relative rounded-lg overflow-hidden border ${borderCls} bg-white dark:bg-[#151522] aspect-square">
+            <img src="${escapeHTML(displaySrc)}" onerror="this.src='https://placehold.co/120x120/e4e4ec/44142c?text=Image'" alt="Product photo ${idx + 1}" class="w-full h-full object-cover ${isUploading ? "opacity-60" : ""}">
+            <button type="button" onclick="removeAdminImage(${idx})" aria-label="Remove photo ${idx + 1}" class="absolute top-1 right-1 z-10 w-6 h-6 rounded-full bg-[#0C0C14]/85 text-white text-xs font-bold flex items-center justify-center hover:bg-[#E05263] cursor-pointer">×</button>
+            ${idx === 0 && !isError
+                ? `<span class="absolute top-1 left-1 z-10 px-1.5 py-0.5 rounded bg-[#642444] text-white text-[9px] font-bold uppercase tracking-wide shadow">COVER</span>`
+                : ""}
+            ${isUploading ? `
+                <div class="absolute inset-0 bg-[#0C0C14]/45 flex flex-col items-center justify-center gap-1">
+                    <div class="media-spinner"></div>
+                    <span class="text-[9px] font-bold text-white">Uploading...</span>
+                </div>` : ""}
+            ${isError ? `
+                <div class="absolute inset-0 bg-[#0C0C14]/70 flex flex-col items-center justify-center gap-1.5 p-1.5 text-center">
+                    <span class="text-[9px] font-bold text-[#FCA5A5] leading-tight line-clamp-2">${escapeHTML(item.error || "Upload failed")}</span>
+                    <button type="button" onclick="retryAdminImageUpload(${item.id})" class="px-2 py-0.5 rounded bg-[#E05263] hover:bg-[#cf3e50] text-white text-[10px] font-bold cursor-pointer">Retry</button>
+                </div>` : ""}
+            ${!isUploading && !isError ? `
+                <div class="absolute inset-x-0 bottom-0 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-between gap-0.5 px-1 py-0.5">
+                    <button type="button" ${idx === 0 ? "disabled" : ""} onclick="moveAdminImage(${idx}, -1)" aria-label="Move photo left" class="px-1.5 py-0.5 text-white text-[11px] font-bold ${idx === 0 ? "opacity-30 cursor-not-allowed" : "hover:text-[#D9B06C] cursor-pointer"}">‹</button>
+                    ${idx === 0
+                        ? `<span class="text-[8px] font-bold text-[#D9B06C] uppercase tracking-wider">Cover</span>`
+                        : `<button type="button" onclick="setAdminCoverImage(${idx})" class="text-[8px] font-bold text-white hover:text-[#D9B06C] uppercase tracking-tight cursor-pointer whitespace-nowrap">Set Cover</button>`}
+                    <button type="button" ${idx === admGallery.length - 1 ? "disabled" : ""} onclick="moveAdminImage(${idx}, 1)" aria-label="Move photo right" class="px-1.5 py-0.5 text-white text-[11px] font-bold ${idx === admGallery.length - 1 ? "opacity-30 cursor-not-allowed" : "hover:text-[#D9B06C] cursor-pointer"}">›</button>
+                </div>` : ""}
+        </div>`;
+    }).join("");
 }
 
 export function addAdminImageUrl() {
     const input = document.getElementById("adm-image");
     const url = (input?.value || "").trim();
     if (!url) return;
-    if (admImages.length >= 6) {
+    if (admGallery.length >= 6) {
         showToast("Maximum 6 photos allowed per product");
         return;
     }
     if (!/^https?:\/\//i.test(url) && !url.startsWith("/uploads/")) {
-        showToast("Image URL must start with http(s):// or /uploads/");
+        showAdminUploadError("Image URL must start with http(s):// or /uploads/");
         return;
     }
-    if (admImages.includes(url)) {
+    if (admGallery.some((g) => g.url === url)) {
         showToast("This photo URL is already added");
         if (input) input.value = "";
         return;
     }
-    admImages.push(url);
+    dismissAdminUploadError();
+    admGallery.push({ id: ++admGallerySeq, url, previewUrl: url, file: null, status: "ready", error: "" });
     if (input) input.value = "";
     renderAdminImagesGrid();
 }
 
 export function removeAdminImage(idx) {
-    admImages.splice(idx, 1);
+    const [removed] = admGallery.splice(idx, 1);
+    revokePreviewIfBlob(removed);
     renderAdminImagesGrid();
 }
 
 export function setAdminCoverImage(idx) {
-    if (idx <= 0 || idx >= admImages.length) return;
-    const [picked] = admImages.splice(idx, 1);
-    admImages.unshift(picked);
+    if (idx <= 0 || idx >= admGallery.length) return;
+    const [picked] = admGallery.splice(idx, 1);
+    admGallery.unshift(picked);
     renderAdminImagesGrid();
+}
+
+export function moveAdminImage(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= admGallery.length) return;
+    const [picked] = admGallery.splice(idx, 1);
+    admGallery.splice(target, 0, picked);
+    renderAdminImagesGrid();
+}
+
+async function compressImageFile(file) {
+    // Skip animated GIFs and small files
+    if (!file || file.type === "image/gif") return file;
+    const shouldTry = file.size > 1024 * 1024;
+    if (!shouldTry && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        return file;
+    }
+    if (typeof createImageBitmap !== "function" && typeof Image === "undefined") {
+        return file;
+    }
+    try {
+        const objectUrl = URL.createObjectURL(file);
+        const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = objectUrl;
+        });
+        URL.revokeObjectURL(objectUrl);
+
+        const maxDim = 1600;
+        let { width, height } = img;
+        if (!width || !height) return file;
+        const needsResize = width > maxDim || height > maxDim;
+        if (!needsResize && file.size <= 1024 * 1024) return file;
+
+        if (needsResize) {
+            const scale = maxDim / Math.max(width, height);
+            width = Math.max(1, Math.round(width * scale));
+            height = Math.max(1, Math.round(height * scale));
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return file;
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const targetMime = file.type === "image/jpeg" ? "image/jpeg" : "image/webp";
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, targetMime, 0.85));
+        if (!blob || blob.size === 0 || (blob.size >= file.size && !needsResize)) {
+            return file;
+        }
+        const ext = targetMime === "image/webp" ? ".webp" : ".jpg";
+        const baseName = (file.name || "photo").replace(/\.[^.]+$/, "");
+        return new File([blob], `${baseName}${ext}`, { type: targetMime });
+    } catch {
+        return file;
+    }
+}
+
+function enqueueSingleUpload(item) {
+    admUploadWaiters.push(item);
+    pumpUploadQueue();
+}
+
+function pumpUploadQueue() {
+    while (admUploadQueueRunning < 2 && admUploadWaiters.length > 0) {
+        const nextItem = admUploadWaiters.shift();
+        if (!admGallery.includes(nextItem)) continue;
+        admUploadQueueRunning += 1;
+        uploadGalleryItem(nextItem).finally(() => {
+            admUploadQueueRunning = Math.max(0, admUploadQueueRunning - 1);
+            pumpUploadQueue();
+        });
+    }
+}
+
+async function uploadGalleryItem(item) {
+    try {
+        const prepared = await compressImageFile(item.file);
+        const formData = new FormData();
+        formData.append("image", prepared);
+
+        const res = await fetch("/api/upload/image", {
+            method: "POST",
+            credentials: "same-origin",
+            body: formData
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.error || `Upload failed (HTTP ${res.status})`);
+        }
+        if (!admGallery.includes(item)) {
+            revokePreviewIfBlob(item);
+            return;
+        }
+        const oldPreview = item.previewUrl;
+        item.url = data.url;
+        item.previewUrl = data.url;
+        item.status = "ready";
+        item.error = "";
+        if (oldPreview && oldPreview.startsWith("blob:")) {
+            try { URL.revokeObjectURL(oldPreview); } catch { /* ignore */ }
+        }
+        renderAdminImagesGrid();
+    } catch (err) {
+        if (!admGallery.includes(item)) return;
+        const msg = err?.message || "Upload failed";
+        item.status = "error";
+        item.error = msg;
+        showAdminUploadError(msg);
+        renderAdminImagesGrid();
+    }
+}
+
+export function retryAdminImageUpload(itemId) {
+    const item = admGallery.find((g) => g.id === itemId);
+    if (!item || !item.file) return;
+    item.status = "uploading";
+    item.error = "";
+    dismissAdminUploadError();
+    renderAdminImagesGrid();
+    enqueueSingleUpload(item);
+}
+
+function queueImageFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && f.size >= 0);
+    if (files.length === 0) return;
+    dismissAdminUploadError();
+
+    const remaining = 6 - admGallery.length;
+    if (remaining <= 0) {
+        showToast("Maximum 6 photos allowed per product");
+        return;
+    }
+    const selected = files.slice(0, remaining);
+    if (files.length > remaining) {
+        showToast(`Only ${remaining} more photo${remaining === 1 ? "" : "s"} can be added (max 6)`);
+    }
+
+    const allowedExts = /\.(jpe?g|png|webp|gif|avif)$/i;
+    for (const file of selected) {
+        if (file.size === 0) {
+            showAdminUploadError(`"${file.name}" is empty.`);
+            continue;
+        }
+        if (file.type && !file.type.startsWith("image/") && !allowedExts.test(file.name)) {
+            showAdminUploadError(`"${file.name}" is not a supported image format.`);
+            continue;
+        }
+        const previewUrl = URL.createObjectURL(file);
+        const item = {
+            id: ++admGallerySeq,
+            url: "",
+            previewUrl,
+            file,
+            status: "uploading",
+            error: ""
+        };
+        admGallery.push(item);
+        enqueueSingleUpload(item);
+    }
+    renderAdminImagesGrid();
+}
+
+export function handleAdmDragOver(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    document.getElementById("adm-dropzone")?.classList.add("is-dragover");
+}
+
+export function handleAdmDragLeave(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    document.getElementById("adm-dropzone")?.classList.remove("is-dragover");
+}
+
+export function handleAdmDrop(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    document.getElementById("adm-dropzone")?.classList.remove("is-dragover");
+    queueImageFiles(e.dataTransfer?.files);
 }
 
 export function openAdminModal() {
@@ -417,72 +680,26 @@ export function openAdminModal() {
     }
     const form = document.getElementById("admin-form");
     if (form) form.reset();
-    admImages = [];
+    clearAdmGallery();
+    admModalMode = "create";
+    dismissAdminUploadError();
     const idEl = document.getElementById("adm-product-id");
     const stockEl = document.getElementById("adm-stock");
     const deliveryEl = document.getElementById("adm-delivery");
     const titleEl = document.getElementById("adm-modal-title");
     const subEl = document.getElementById("adm-modal-subtitle");
-    const submitEl = document.getElementById("adm-submit-btn");
     if (idEl) idEl.value = "";
     if (stockEl) stockEl.value = "15";
     if (deliveryEl) deliveryEl.value = "3";
     if (titleEl) titleEl.textContent = "Add New Product";
     if (subEl) subEl.textContent = "List a custom item directly into the ShopEase catalog.";
-    if (submitEl) submitEl.textContent = "Publish Product to Store";
-    const statusEl = document.getElementById("adm-upload-status");
-    if (statusEl) statusEl.textContent = "Max 6 · 5MB each";
     renderAdminImagesGrid();
     document.getElementById("admin-modal")?.classList.remove("hidden");
 }
 
-export async function handleImageFileUpload(input) {
-    const files = Array.from(input?.files || []);
-    if (files.length === 0) return;
-
-    const remaining = 6 - admImages.length;
-    if (remaining <= 0) {
-        showToast("Maximum 6 photos allowed per product");
-        input.value = "";
-        return;
-    }
-    const selected = files.slice(0, remaining);
-    if (files.length > remaining) {
-        showToast(`Only ${remaining} more photo${remaining === 1 ? "" : "s"} can be added (max 6)`);
-    }
-
-    const statusEl = document.getElementById("adm-upload-status");
-    if (statusEl) statusEl.textContent = `Uploading ${selected.length}...`;
-
-    const formData = new FormData();
-    selected.forEach((f) => formData.append("images", f));
-
-    try {
-        const res = await fetch("/api/upload/images", {
-            method: "POST",
-            credentials: "same-origin",
-            body: formData
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
-
-        const uploaded = Array.isArray(data.urls) ? data.urls : (data.url ? [data.url] : []);
-        uploaded.forEach((u) => {
-            if (u && !admImages.includes(u) && admImages.length < 6) {
-                admImages.push(u);
-            }
-        });
-        renderAdminImagesGrid();
-        if (statusEl) {
-            statusEl.textContent = data.provider === "cloudinary" ? "Uploaded to Cloudinary" : "Saved locally";
-        }
-        showToast(`Uploaded ${uploaded.length} photo${uploaded.length === 1 ? "" : "s"}!`);
-    } catch (err) {
-        if (statusEl) statusEl.textContent = err.message;
-        showToast(err.message);
-    } finally {
-        input.value = "";
-    }
+export function handleImageFileUpload(input) {
+    queueImageFiles(input?.files);
+    if (input) input.value = "";
 }
 
 export function openEditProductModal(id) {
@@ -496,6 +713,9 @@ export function openEditProductModal(id) {
         showToast("You can only edit your own products");
         return;
     }
+    clearAdmGallery();
+    admModalMode = "edit";
+    dismissAdminUploadError();
     document.getElementById("adm-product-id").value = String(p.id);
     document.getElementById("adm-name").value = p.name || "";
     document.getElementById("adm-brand").value = p.brand || "";
@@ -509,21 +729,25 @@ export function openEditProductModal(id) {
     if (variantsEl) {
         variantsEl.value = Array.isArray(p.variants) ? p.variants.join(", ") : "";
     }
-    admImages = Array.isArray(p.images) && p.images.length
-        ? [...p.images]
+    const existingUrls = Array.isArray(p.images) && p.images.length
+        ? p.images
         : (p.image ? [p.image] : []);
+    admGallery = existingUrls.slice(0, 6).map((url) => ({
+        id: ++admGallerySeq,
+        url,
+        previewUrl: url,
+        file: null,
+        status: "ready",
+        error: ""
+    }));
     const urlInput = document.getElementById("adm-image");
     if (urlInput) urlInput.value = "";
-    const statusEl = document.getElementById("adm-upload-status");
-    if (statusEl) statusEl.textContent = "Upload more, reorder cover, or add URL";
     renderAdminImagesGrid();
     document.getElementById("adm-desc").value = p.description || "";
     const titleEl = document.getElementById("adm-modal-title");
     const subEl = document.getElementById("adm-modal-subtitle");
-    const submitEl = document.getElementById("adm-submit-btn");
     if (titleEl) titleEl.textContent = "Edit Product";
     if (subEl) subEl.textContent = `Update pricing, details, or live stock for "${p.name}".`;
-    if (submitEl) submitEl.textContent = "Save Changes";
     document.getElementById("admin-modal")?.classList.remove("hidden");
 }
 
@@ -973,9 +1197,16 @@ export async function handleAddProduct(e) {
     const editId = (document.getElementById("adm-product-id")?.value || "").trim();
     const price = Number(document.getElementById("adm-price").value);
     const rawStock = document.getElementById("adm-stock")?.value;
+    if (admGallery.some((g) => g.status === "uploading")) {
+        showToast("Please wait for photos to finish uploading");
+        return;
+    }
+    const readyUrls = admGallery
+        .filter((g) => g.status === "ready" && g.url)
+        .map((g) => g.url);
     const pendingUrl = (document.getElementById("adm-image")?.value || "").trim();
-    if (pendingUrl && !admImages.includes(pendingUrl) && admImages.length < 6) {
-        admImages.push(pendingUrl);
+    if (pendingUrl && !readyUrls.includes(pendingUrl) && readyUrls.length < 6) {
+        readyUrls.push(pendingUrl);
     }
     const payload = {
         name: document.getElementById("adm-name").value.trim(),
@@ -987,8 +1218,8 @@ export async function handleAddProduct(e) {
         delivery_days: Number(document.getElementById("adm-delivery")?.value) || 3,
         tags: (document.getElementById("adm-tags")?.value || "").trim(),
         variants: (document.getElementById("adm-variants")?.value || "").trim(),
-        image: admImages[0] || "",
-        images: [...admImages],
+        image: readyUrls[0] || "",
+        images: [...readyUrls],
         description: document.getElementById("adm-desc").value.trim()
     };
 

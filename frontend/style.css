@@ -677,6 +677,32 @@ html.dark .product-carousel-dot.is-active {
     animation: voicePulse 1.3s ease-out infinite;
 }
 
+/* E-commerce Media Manager dropzone & uploader tiles */
+.media-dropzone:hover,
+.media-dropzone.is-dragover {
+    border-color: var(--wine);
+    background-color: rgba(100, 36, 68, 0.08);
+}
+
+html.dark .media-dropzone:hover,
+html.dark .media-dropzone.is-dragover {
+    border-color: var(--gold);
+    background-color: rgba(217, 176, 108, 0.08);
+}
+
+@keyframes mediaSpin {
+    to { transform: rotate(360deg); }
+}
+
+.media-spinner {
+    width: 22px;
+    height: 22px;
+    border: 2.5px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #FFFFFF;
+    border-radius: 9999px;
+    animation: mediaSpin 0.7s linear infinite;
+}
+
 /* Print-friendly order receipt */
 @media print {
     header, footer, nav, button {
