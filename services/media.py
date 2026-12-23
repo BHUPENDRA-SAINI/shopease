@@ -88,11 +88,11 @@ def classify_cloudinary_error(exc, cfg=None):
     """Convert a Cloudinary exception into a clean (message, http_status) tuple."""
     raw_msg = str(exc or "")
     lower = raw_msg.lower()
-    if any(tok in lower for tok in ("api_key", "api_secret", "invalid signature", "unauthorized", "401", "403", "must supply", "unknown api key")):
-        return "Cloudinary authentication failed (check API key/secret)", 502
-    if "cloud_name" in lower or "invalid cloud" in lower:
-        return "Cloudinary cloud name is invalid (check CLOUDINARY_CLOUD_NAME)", 502
     sanitized = _sanitize_error_text(raw_msg, cfg=cfg)
+    if any(tok in lower for tok in ("api_key", "api_secret", "invalid signature", "unauthorized", "401", "403", "must supply", "unknown api key")):
+        return f"Cloudinary authentication failed (check API key/secret): {sanitized}", 502
+    if "cloud_name" in lower or "invalid cloud" in lower:
+        return f"Cloudinary cloud name is invalid (check CLOUDINARY_CLOUD_NAME): {sanitized}", 502
     return f"Cloudinary rejected the file: {sanitized}", 502
 
 
@@ -158,6 +158,9 @@ def upload_bytes_to_cloudinary(raw_bytes, folder="shopease/products"):
             unique_filename=True,
             overwrite=False,
             transformation=CLOUDINARY_UPLOAD_TRANSFORMATIONS,
+            cloud_name=cfg["cloud_name"],
+            api_key=cfg["api_key"],
+            api_secret=cfg["api_secret"],
         )
     except Exception as exc:
         logger.exception("Cloudinary upload failed (folder=%s): %s", folder, exc)
