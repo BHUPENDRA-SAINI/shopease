@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { draftProductWithAI, switchAdminTab } from "./agent.js";
 import { config, state, updateBadges } from "./state.js";
 import {
     copyCoupon,
@@ -245,7 +246,9 @@ Object.assign(window, {
     openEditProductModal,
     closeAdminModal,
     deleteProduct,
+    draftProductWithAI,
     renderAdminDashboard,
+    switchAdminTab,
     openPolicy: (key) => {
         state.policyKey = key;
         navigate("policy");

@@ -1,0 +1,480 @@
+import { api } from "./api.js";
+import { state } from "./state.js";
+import { showToast } from "./ui.js";
+
+let activeAdminTab = "overview";
+let queueStatusFilter = "";
+let queueSkillFilter = "";
+let cachedHealth = null;
+
+const DECIDABLE_STATUSES = new Set(["draft_ready", "escalated", "fallback_manual"]);
+const DEMO_ADMIN_EMAIL = "admin@shopease.demo";
+
+export function getActiveAdminTab() {
+    return activeAdminTab;
+}
+
+function isDemoAdminSession() {
+    return (state.user?.email || "").trim().toLowerCase() === DEMO_ADMIN_EMAIL;
+}
+
+function el(tag, className = "", text = null) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== null && text !== undefined) node.textContent = String(text);
+    return node;
+}
+
+function clearNode(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+function statusBadgeStyle(status) {
+    if (status === "approved" || status === "edited_approved") {
+        return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]";
+    }
+    if (status === "draft_ready") {
+        return "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]";
+    }
+    if (status === "escalated" || status === "fallback_manual") {
+        return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+    }
+    if (status === "rejected" || status === "failed") {
+        return "bg-[#E05263]/15 text-[#E05263]";
+    }
+    return "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#9E9EB3]";
+}
+
+function riskBadgeStyle(riskLevel) {
+    if (riskLevel === "high") return "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30";
+    if (riskLevel === "medium") return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] border border-[#E5A93B]/30";
+    return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30";
+}
+
+function confidencePillStyle(confidence) {
+    if (confidence === null || confidence === undefined) {
+        return "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-500 dark:text-[#9E9EB3]";
+    }
+    if (confidence >= 0.8) return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]";
+    if (confidence >= 0.6) return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+    return "bg-[#E05263]/15 text-[#E05263]";
+}
+
+function formatStatusLabel(status) {
+    return String(status || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function switchAdminTab(tab) {
+    activeAdminTab = tab === "ai" ? "ai" : "overview";
+    const overviewPanel = document.getElementById("admin-tab-overview");
+    const aiPanel = document.getElementById("admin-tab-ai");
+    const btnOverview = document.getElementById("admin-tab-btn-overview");
+    const btnAi = document.getElementById("admin-tab-btn-ai");
+
+    if (overviewPanel) overviewPanel.classList.toggle("hidden", activeAdminTab !== "overview");
+    if (aiPanel) aiPanel.classList.toggle("hidden", activeAdminTab !== "ai");
+
+    const activeClasses = ["bg-[#642444]", "text-white", "border-[#642444]"];
+    const idleClasses = ["bg-white", "dark:bg-[#151522]", "text-[#0C0C14]", "dark:text-[#E4E4EC]", "border-[#D6D6E2]", "dark:border-white/15"];
+    if (btnOverview && btnAi) {
+        const setActive = (btn, active) => {
+            btn.classList.remove(...activeClasses, ...idleClasses);
+            btn.classList.add(...(active ? activeClasses : idleClasses));
+        };
+        setActive(btnOverview, activeAdminTab === "overview");
+        setActive(btnAi, activeAdminTab === "ai");
+    }
+
+    if (activeAdminTab === "ai" && aiPanel) {
+        renderAIReviewQueue(aiPanel);
+    }
+}
+
+export async function draftProductWithAI(productId, skill = "listing_seo") {
+    try {
+        showToast("Drafting AI suggestion...");
+        const data = await api("/api/agent/tasks/draft", {
+            method: "POST",
+            body: JSON.stringify({
+                product_id: Number(productId),
+                skill,
+                idempotency_key: `ui-${productId}-${skill}-${Date.now()}`
+            })
+        });
+        const task = data.task;
+        if (!task) {
+            showToast("Draft task created.");
+            return;
+        }
+        if (task.status === "fallback_manual") {
+            const msg = task.output?.message || "AI fallback recorded — manual review ready.";
+            showToast(msg);
+        } else if (task.status === "escalated") {
+            showToast(`Task #${task.id} escalated for admin review.`);
+        } else {
+            showToast(`AI draft #${task.id} ready for review.`);
+        }
+        if (state.user?.role === "admin") {
+            switchAdminTab("ai");
+        }
+    } catch (err) {
+        showToast(err.message || "Failed to draft AI suggestion.");
+    }
+}
+
+async function submitTaskDecision(taskId, action, edits = null, reviewNote = "") {
+    try {
+        const body = { action, review_note: reviewNote };
+        if (action === "edit_and_approve") body.edits = edits;
+        await api(`/api/agent/tasks/${taskId}/decision`, {
+            method: "POST",
+            body: JSON.stringify(body)
+        });
+        const label = action === "reject" ? "rejected" : action === "edit_and_approve" ? "edited & approved" : "approved";
+        showToast(`Task #${taskId} ${label}.`);
+        if (action !== "reject" && typeof window.loadProducts === "function") {
+            await window.loadProducts();
+        }
+        const aiPanel = document.getElementById("admin-tab-ai");
+        if (aiPanel) await renderAIReviewQueue(aiPanel);
+    } catch (err) {
+        showToast(err.message || "Decision failed.");
+    }
+}
+
+function buildHealthBanner(health) {
+    const card = el(
+        "div",
+        "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3"
+    );
+
+    const left = el("div", "space-y-1 min-w-0");
+    const titleRow = el("div", "flex flex-wrap items-center gap-2");
+    titleRow.appendChild(el("h2", "text-base font-extrabold text-[#0C0C14] dark:text-white", "AI Ops Copilot Status"));
+
+    const statusText = formatStatusLabel(health?.status || "disabled");
+    const statusCls =
+        health?.status === "ready"
+            ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]"
+            : health?.status === "disabled"
+                ? "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#9E9EB3]"
+                : "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+    titleRow.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusCls}`, statusText));
+
+    if (isDemoAdminSession() || health?.demo_admin_lockdown) {
+        titleRow.appendChild(
+            el(
+                "span",
+                "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E05263]/15 text-[#E05263]",
+                "Demo Admin Read-Only"
+            )
+        );
+    }
+
+    left.appendChild(titleRow);
+
+    const spend = Number(health?.daily_cost_usd || 0).toFixed(4);
+    const cap = Number(health?.daily_cost_cap_usd || 0).toFixed(2);
+    const pending = Number(health?.pending_review_count || 0);
+    const subtitle = `Daily spend: $${spend} / $${cap} • Pending review: ${pending} • DB: ${health?.database || "sqlite"}`;
+    left.appendChild(el("p", "text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums", subtitle));
+    card.appendChild(left);
+
+    const right = el("div", "flex items-center gap-2 shrink-0");
+    const refreshBtn = el(
+        "button",
+        "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer",
+        "Refresh Queue"
+    );
+    refreshBtn.type = "button";
+    refreshBtn.addEventListener("click", () => {
+        const aiPanel = document.getElementById("admin-tab-ai");
+        if (aiPanel) renderAIReviewQueue(aiPanel);
+    });
+    right.appendChild(refreshBtn);
+    card.appendChild(right);
+
+    return card;
+}
+
+function buildFiltersBar() {
+    const bar = el("div", "flex flex-wrap items-center justify-between gap-2.5");
+
+    const statusWrap = el("div", "flex flex-wrap gap-1.5");
+    const statuses = [
+        ["", "All"],
+        ["draft_ready", "Draft Ready"],
+        ["escalated", "Escalated"],
+        ["fallback_manual", "Fallback"],
+        ["approved", "Approved"],
+        ["edited_approved", "Edited"],
+        ["rejected", "Rejected"]
+    ];
+    for (const [val, label] of statuses) {
+        const active = queueStatusFilter === val;
+        const btn = el(
+            "button",
+            `px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
+                active
+                    ? "bg-[#642444] text-white"
+                    : "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-slate-600 dark:text-[#E4E4EC]"
+            }`,
+            label
+        );
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+            queueStatusFilter = val;
+            const aiPanel = document.getElementById("admin-tab-ai");
+            if (aiPanel) renderAIReviewQueue(aiPanel);
+        });
+        statusWrap.appendChild(btn);
+    }
+
+    const skillSelect = el(
+        "select",
+        "px-3 py-1.5 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none"
+    );
+    skillSelect.setAttribute("aria-label", "Filter by AI skill");
+    for (const [val, label] of [
+        ["", "All skills"],
+        ["listing_seo", "Listing SEO"],
+        ["listing_policy", "Listing Policy"]
+    ]) {
+        const opt = el("option", "", label);
+        opt.value = val;
+        if (queueSkillFilter === val) opt.selected = true;
+        skillSelect.appendChild(opt);
+    }
+    skillSelect.addEventListener("change", () => {
+        queueSkillFilter = skillSelect.value;
+        const aiPanel = document.getElementById("admin-tab-ai");
+        if (aiPanel) renderAIReviewQueue(aiPanel);
+    });
+
+    bar.appendChild(statusWrap);
+    bar.appendChild(skillSelect);
+    return bar;
+}
+
+function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
+    const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-3");
+
+    const curCol = el("div", "bg-[#E4E4EC]/50 dark:bg-[#1E1E2E]/70 border border-[#D6D6E2] dark:border-white/10 rounded-xl p-3");
+    curCol.appendChild(el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mb-1", `Current ${label}`));
+    curCol.appendChild(
+        el("div", "text-xs text-[#0C0C14] dark:text-[#E4E4EC] whitespace-pre-wrap break-words leading-relaxed", currentVal || "—")
+    );
+
+    const propCol = el("div", "bg-white dark:bg-[#0C0C14]/70 border border-[#642444]/35 dark:border-[#D9B06C]/30 rounded-xl p-3");
+    propCol.appendChild(
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C] mb-1", `Proposed ${label} (editable)`)
+    );
+
+    const inputEl = multiline
+        ? el("textarea", "w-full px-2.5 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] resize-y")
+        : el("input", "w-full px-2.5 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]");
+    if (multiline) {
+        inputEl.rows = 3;
+    } else {
+        inputEl.type = "text";
+    }
+    inputEl.value = proposedVal || "";
+    propCol.appendChild(inputEl);
+
+    grid.appendChild(curCol);
+    grid.appendChild(propCol);
+    return { grid, inputEl };
+}
+
+function buildTaskCard(task) {
+    const card = el(
+        "article",
+        "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"
+    );
+
+    // Header row
+    const header = el("div", "flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#D6D6E2] dark:border-white/10");
+    const headLeft = el("div", "space-y-1 min-w-0");
+    const titleLine = el("div", "flex flex-wrap items-center gap-2");
+    titleLine.appendChild(el("span", "font-extrabold text-sm text-[#0C0C14] dark:text-white", `Task #${task.id}`));
+    titleLine.appendChild(
+        el("span", "px-2 py-0.5 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[10px] font-bold text-[#0C0C14] dark:text-[#E4E4EC]", task.skill)
+    );
+    titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle(task.status)}`, formatStatusLabel(task.status)));
+    headLeft.appendChild(titleLine);
+
+    const metaLine = `Product #${task.entity_id ?? "—"} • ${task.input_snapshot?.name || "Untitled"} • ${task.created_at || ""}`;
+    headLeft.appendChild(el("div", "text-xs text-slate-500 dark:text-[#9E9EB3] break-words", metaLine));
+
+    const headRight = el("div", "flex flex-wrap items-center gap-1.5");
+    const confLabel = task.confidence !== null && task.confidence !== undefined ? `${Math.round(task.confidence * 100)}% conf` : "No conf";
+    headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${confidencePillStyle(task.confidence)}`, confLabel));
+    headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${riskBadgeStyle(task.risk_level)}`, `${task.risk_level || "low"} risk`));
+
+    header.appendChild(headLeft);
+    header.appendChild(headRight);
+    card.appendChild(header);
+
+    // Flags / violations badges
+    const flags = Array.isArray(task.flags) ? task.flags : [];
+    if (flags.length > 0) {
+        const flagsWrap = el("div", "flex flex-wrap gap-1.5");
+        for (const f of flags) {
+            flagsWrap.appendChild(
+                el(
+                    "span",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/30",
+                    f
+                )
+            );
+        }
+        card.appendChild(flagsWrap);
+    }
+
+    // Summary / fallback / policy notes (strictly textContent)
+    const out = task.output || {};
+    const summaryText = out.seo_summary || out.message || out.notes || "";
+    if (summaryText) {
+        card.appendChild(el("p", "text-xs text-slate-600 dark:text-[#E4E4EC] leading-relaxed", summaryText));
+    }
+
+    if (Array.isArray(out.violations) && out.violations.length > 0) {
+        const violBox = el("div", "rounded-xl bg-[#E05263]/8 border border-[#E05263]/25 p-3 space-y-1.5");
+        violBox.appendChild(el("div", "text-[11px] font-bold text-[#E05263]", "Policy Findings"));
+        for (const v of out.violations) {
+            const line = `[${v.severity || "medium"}] ${v.code || "policy"}: ${v.recommendation || v.evidence || ""}`;
+            violBox.appendChild(el("div", "text-xs text-[#0C0C14] dark:text-[#E4E4EC]", line));
+        }
+        card.appendChild(violBox);
+    }
+
+    // Diff view: Current vs Proposed (editable)
+    const cur = task.input_snapshot || {};
+    const prop = task.proposed_patch || {};
+    const nameRow = buildDiffRow("Title", cur.name || "", prop.name ?? cur.name ?? "", false);
+    const descRow = buildDiffRow("Description", cur.description || "", prop.description ?? cur.description ?? "", true);
+    const tagsRow = buildDiffRow("Tags", cur.tags || "", prop.tags ?? cur.tags ?? "", false);
+    card.appendChild(nameRow.grid);
+    card.appendChild(descRow.grid);
+    card.appendChild(tagsRow.grid);
+
+    const canDecide = DECIDABLE_STATUSES.has(task.status);
+    const demoLocked = isDemoAdminSession() || Boolean(cachedHealth?.demo_admin_lockdown);
+
+    if (!canDecide) {
+        const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9E9EB3] pt-1");
+        doneLine.textContent = `Decision recorded: ${formatStatusLabel(task.status)}${task.reviewed_at ? ` at ${task.reviewed_at}` : ""}${task.review_note ? ` — ${task.review_note}` : ""}`;
+        card.appendChild(doneLine);
+        nameRow.inputEl.disabled = true;
+        descRow.inputEl.disabled = true;
+        tagsRow.inputEl.disabled = true;
+        return card;
+    }
+
+    const noteInput = el(
+        "input",
+        "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+    );
+    noteInput.type = "text";
+    noteInput.placeholder = "Optional reviewer note...";
+
+    const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-white/10");
+    actions.appendChild(noteInput);
+
+    const btnRow = el("div", "flex flex-wrap items-center gap-2 shrink-0");
+
+    const approveBtn = el("button", "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer", "Approve");
+    approveBtn.type = "button";
+    approveBtn.addEventListener("click", () => submitTaskDecision(task.id, "approve", null, noteInput.value.trim()));
+
+    const editBtn = el("button", "min-h-[36px] px-3.5 py-1.5 rounded-full btn-wine text-xs font-bold cursor-pointer", "Edit & Approve");
+    editBtn.type = "button";
+    editBtn.addEventListener("click", () => {
+        submitTaskDecision(
+            task.id,
+            "edit_and_approve",
+            {
+                name: nameRow.inputEl.value.trim(),
+                description: descRow.inputEl.value.trim(),
+                tags: tagsRow.inputEl.value.trim()
+            },
+            noteInput.value.trim()
+        );
+    });
+
+    const rejectBtn = el("button", "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#E05263]/40 hover:bg-[#E05263]/10 text-[#E05263] text-xs font-bold cursor-pointer", "Reject");
+    rejectBtn.type = "button";
+    rejectBtn.addEventListener("click", () => submitTaskDecision(task.id, "reject", null, noteInput.value.trim()));
+
+    if (demoLocked) {
+        for (const b of [approveBtn, editBtn, rejectBtn]) {
+            b.title = "Demo Admin cannot approve, edit, or reject AI tasks (HTTP 403).";
+            b.classList.add("opacity-70");
+        }
+    }
+
+    btnRow.appendChild(approveBtn);
+    btnRow.appendChild(editBtn);
+    btnRow.appendChild(rejectBtn);
+    actions.appendChild(btnRow);
+    card.appendChild(actions);
+
+    return card;
+}
+
+export async function renderAIReviewQueue(container) {
+    if (!container) return;
+    clearNode(container);
+    container.appendChild(el("div", "text-sm text-slate-500 dark:text-[#9E9EB3] py-6", "Loading AI Review Queue..."));
+
+    try {
+        const params = new URLSearchParams();
+        if (queueStatusFilter) params.set("status", queueStatusFilter);
+        if (queueSkillFilter) params.set("skill", queueSkillFilter);
+        params.set("limit", "50");
+        const qs = params.toString();
+
+        const [health, queueData] = await Promise.all([
+            api("/api/agent/health"),
+            api(`/api/agent/tasks${qs ? `?${qs}` : ""}`)
+        ]);
+        cachedHealth = health;
+
+        clearNode(container);
+        const wrapper = el("div", "space-y-4");
+        wrapper.appendChild(buildHealthBanner(health));
+        wrapper.appendChild(buildFiltersBar());
+
+        const tasks = Array.isArray(queueData?.tasks) ? queueData.tasks : [];
+        if (tasks.length === 0) {
+            const empty = el(
+                "div",
+                "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-8 text-center"
+            );
+            empty.appendChild(el("div", "text-sm font-bold text-[#0C0C14] dark:text-white", "No AI review tasks match this filter."));
+            empty.appendChild(
+                el(
+                    "p",
+                    "text-xs text-slate-500 dark:text-[#9E9EB3] mt-1",
+                    "Use \"Draft with AI\" on any product row in Inventory Management to queue an SEO or policy draft."
+                )
+            );
+            wrapper.appendChild(empty);
+        } else {
+            const list = el("div", "space-y-4");
+            for (const t of tasks) {
+                list.appendChild(buildTaskCard(t));
+            }
+            wrapper.appendChild(list);
+        }
+        container.appendChild(wrapper);
+    } catch (err) {
+        clearNode(container);
+        const errCard = el(
+            "div",
+            "bg-white dark:bg-[#151522] border border-[#E05263]/40 rounded-2xl p-6 text-sm text-[#E05263]",
+            err.message || "Unable to load AI Review Queue."
+        );
+        container.appendChild(errCard);
+    }
+}

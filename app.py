@@ -16,6 +16,7 @@ from config import (
     is_demo_admin_enabled,
 )
 from db import DEFAULT_DB_PATH, close_db, get_db, get_flash_sale_state, init_db, set_setting
+from routes.agent import agent_bp
 from routes.auth import auth_bp
 from routes.cart import cart_bp
 from routes.orders import orders_bp, webhooks_bp
@@ -62,6 +63,7 @@ def create_app(test_config=None):
     app.register_blueprint(webhooks_bp)
     app.register_blueprint(returns_bp)
     app.register_blueprint(sellers_bp)
+    app.register_blueprint(agent_bp)
 
     @app.route("/")
     @app.route("/cart")

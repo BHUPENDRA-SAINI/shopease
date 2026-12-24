@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { getActiveAdminTab, renderAIReviewQueue } from "./agent.js";
 import { addToCart } from "./cart.js";
 import { config, getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast, syncFlashTimer } from "./ui.js";
@@ -945,6 +946,7 @@ export async function renderAdminDashboard() {
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-2">
+                            <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#642444]/35 border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Draft with AI</button>
                             <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
                             <button onclick="deleteProduct(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
                         </div>
@@ -1019,7 +1021,16 @@ export async function renderAdminDashboard() {
                 </div>
             </div>` : "";
 
+        const currentAdminTab = isAdminUser ? getActiveAdminTab() : "overview";
+        const tabBarHtml = isAdminUser ? `
+            <div class="flex flex-wrap items-center gap-2 mb-5">
+                <button id="admin-tab-btn-overview" type="button" onclick="switchAdminTab('overview')" class="min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${currentAdminTab === "overview" ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15"}">Overview &amp; Inventory</button>
+                <button id="admin-tab-btn-ai" type="button" onclick="switchAdminTab('ai')" class="min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${currentAdminTab === "ai" ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15"}">AI Review Queue</button>
+            </div>` : "";
+
         el.innerHTML = `
+            ${tabBarHtml}
+            <div id="admin-tab-overview" class="${currentAdminTab === "overview" ? "" : "hidden"}">
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
                 <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                     <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
@@ -1138,7 +1149,13 @@ export async function renderAdminDashboard() {
                         <tbody>${rowsHtml}</tbody>
                     </table>
                 </div>
-            </div>`;
+            </div>
+            </div>
+            ${isAdminUser ? `<div id="admin-tab-ai" class="${currentAdminTab === "ai" ? "" : "hidden"}"></div>` : ""}`;
+
+        if (isAdminUser && currentAdminTab === "ai") {
+            renderAIReviewQueue(document.getElementById("admin-tab-ai"));
+        }
 
         if (stageChartInstance) { stageChartInstance.destroy(); stageChartInstance = null; }
         if (topProductsChartInstance) { topProductsChartInstance.destroy(); topProductsChartInstance = null; }
