@@ -138,3 +138,64 @@ def get_secret_key():
     if FLASK_DEBUG or not (os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1"):
         return "dev-secret-change-in-production"
     raise RuntimeError("SECRET_KEY must be set in production.")
+
+
+# Ops Desk AI Agent defaults (read dynamically via get_agent_config() at runtime)
+AGENT_ENABLED = False
+OPENROUTER_API_KEY = ""
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+AGENT_ROUTER_MODEL = "google/gemini-2.0-flash-lite-001"
+AGENT_DRAFT_MODEL = "google/gemini-2.0-flash-001"
+AGENT_REASONING_MODEL = "anthropic/claude-3.5-sonnet"
+AGENT_DAILY_COST_CAP_USD = 0.50
+AGENT_ROUTER_CONFIDENCE_MIN = 0.70
+AGENT_MAX_REQUESTS_PER_USER_HOUR = 20
+
+
+def _parse_float_env(name, default, minimum=None, maximum=None):
+    raw = _clean_env(name)
+    try:
+        val = float(raw) if raw != "" else float(default)
+    except (TypeError, ValueError):
+        val = float(default)
+    if minimum is not None:
+        val = max(minimum, val)
+    if maximum is not None:
+        val = min(maximum, val)
+    return val
+
+
+def _parse_int_env(name, default, minimum=None, maximum=None):
+    raw = _clean_env(name)
+    try:
+        val = int(raw) if raw != "" else int(default)
+    except (TypeError, ValueError):
+        val = int(default)
+    if minimum is not None:
+        val = max(minimum, val)
+    if maximum is not None:
+        val = min(maximum, val)
+    return val
+
+
+def get_agent_config():
+    """Return runtime configuration for the Ops Desk AI Agent."""
+    enabled_raw = _clean_env("AGENT_ENABLED").lower()
+    enabled = enabled_raw in ("1", "true", "yes", "on") if enabled_raw else AGENT_ENABLED
+    base_url = (_clean_env("OPENROUTER_BASE_URL") or OPENROUTER_BASE_URL).rstrip("/")
+    return {
+        "enabled": bool(enabled),
+        "openrouter_api_key": _clean_env("OPENROUTER_API_KEY"),
+        "openrouter_base_url": base_url,
+        "router_model": _clean_env("AGENT_ROUTER_MODEL") or AGENT_ROUTER_MODEL,
+        "draft_model": _clean_env("AGENT_DRAFT_MODEL") or AGENT_DRAFT_MODEL,
+        "reasoning_model": _clean_env("AGENT_REASONING_MODEL") or AGENT_REASONING_MODEL,
+        "daily_cost_cap_usd": _parse_float_env("AGENT_DAILY_COST_CAP_USD", AGENT_DAILY_COST_CAP_USD, minimum=0.0),
+        "router_confidence_min": _parse_float_env(
+            "AGENT_ROUTER_CONFIDENCE_MIN", AGENT_ROUTER_CONFIDENCE_MIN, minimum=0.0, maximum=1.0
+        ),
+        "max_requests_per_user_hour": _parse_int_env(
+            "AGENT_MAX_REQUESTS_PER_USER_HOUR", AGENT_MAX_REQUESTS_PER_USER_HOUR, minimum=1, maximum=1000
+        ),
+        "timeout_seconds": _parse_float_env("AGENT_TIMEOUT_SECONDS", 20.0, minimum=1.0, maximum=60.0),
+    }

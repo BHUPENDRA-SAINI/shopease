@@ -581,6 +581,24 @@ def close_db(exception=None):
         db.close()
 
 
+def _apply_sql_migration(db, relative_path):
+    """Apply a SQL migration file safely on either PostgreSQL or SQLite."""
+    sql_path = os.path.join(BASE_DIR, relative_path)
+    if not os.path.exists(sql_path):
+        return
+    with open(sql_path, "r", encoding="utf-8") as fh:
+        script = fh.read()
+    if db.is_postgres:
+        for statement in script.split(";"):
+            cleaned = "\n".join(
+                line for line in statement.splitlines() if not line.strip().startswith("--")
+            ).strip()
+            if cleaned:
+                db.execute(cleaned)
+    else:
+        db._conn.executescript(script)
+
+
 def init_db(db_path=None, database_url=None):
     """Initialize PostgreSQL or SQLite schema and seed initial products and demo user."""
     db = _connect(db_path=db_path, database_url=database_url)
@@ -808,6 +826,7 @@ def init_db(db_path=None, database_url=None):
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)")
+        _apply_sql_migration(db, "migrations/agent_tables_postgres.sql")
     else:
         db._conn.executescript(
             """
@@ -1019,6 +1038,7 @@ def init_db(db_path=None, database_url=None):
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)")
+        _apply_sql_migration(db, "migrations/agent_tables_sqlite.sql")
 
     for p in SEED_PRODUCTS:
         existing = db.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()
