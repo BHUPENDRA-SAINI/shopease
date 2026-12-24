@@ -684,4 +684,87 @@ def test_exec_max_tokens_and_optional_reasoning_effort(app, monkeypatch):
     assert recorded[1]["reasoning"] == {"effort": "low"}
     assert recorded[1]["max_tokens"] >= 3000
 
+    # When AGENT_REASONING_EFFORT="off" (or false/disabled), send {"enabled": False}
+    for off_val in ("off", "false", "disabled"):
+        recorded.clear()
+        monkeypatch.setenv("AGENT_REASONING_EFFORT", off_val)
+        res_off = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+        assert res_off.status_code == 201
+        assert len(recorded) == 2
+        assert recorded[0]["reasoning"] == {"enabled": False}
+        assert recorded[1]["reasoning"] == {"enabled": False}
+        assert recorded[1]["response_format"] == {"type": "json_object"}
+
+
+def test_tasks_list_returns_grounding_context_without_pii(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "gcadmin@shopease.test", role="admin", name="GC Admin")
+    admin = _login_client(app, "gcadmin@shopease.test")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        if json["model"] == "google/gemini-2.0-flash-lite-001":
+            return _make_mock_http_response(_router_json(), model=json["model"])
+        return _make_mock_http_response(_seo_json(), model=json["model"])
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    draft_res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+    assert draft_res.status_code == 201
+
+    # Inject a task containing legacy specs_json/variants_json + extra PII keys in input_snapshot_json
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    db.execute(
+        """
+        INSERT INTO agent_tasks (
+            idempotency_key, entity_type, entity_id, skill, status,
+            requested_by, requested_role, input_snapshot_json,
+            proposed_patch_json, applied_patch_json, output_json, flags_json
+        )
+        VALUES (?, 'product', 1, 'listing_seo', 'draft_ready', 1, 'admin', ?, '{}', '{}', '{}', '[]')
+        """,
+        (
+            "idem-legacy-gc",
+            json.dumps(
+                {
+                    "product_id": 1,
+                    "name": "Legacy Item",
+                    "brand": "LegacyBrand",
+                    "category": "Audio",
+                    "specs_json": json.dumps(["USB-C", "40mm Drivers"]),
+                    "variants_json": json.dumps(["Black", "Silver"]),
+                    "seller_email": "leak@vendor.in",
+                    "seller_phone": "+919876543210",
+                }
+            ),
+        ),
+    )
+    db.commit()
+    db.close()
+
+    res = admin.get("/api/agent/tasks?limit=10")
+    assert res.status_code == 200
+    tasks = res.get_json()["tasks"]
+    assert len(tasks) >= 2
+
+    # First task (latest inserted) has legacy specs_json / variants_json parsed cleanly without PII
+    legacy_task = next(t for t in tasks if t["idempotency_key"] == "idem-legacy-gc")
+    gc = legacy_task["grounding_context"]
+    assert set(gc.keys()) == {"brand", "category", "specs", "variants"}
+    assert gc["brand"] == "LegacyBrand"
+    assert gc["category"] == "Audio"
+    assert gc["specs"] == ["USB-C", "40mm Drivers"]
+    assert gc["variants"] == ["Black", "Silver"]
+    assert "leak@vendor.in" not in json.dumps(gc)
+    assert "9876543210" not in json.dumps(gc)
+
+    # Normal drafted product task exposes real DB brand, category, specs, variants and zero PII
+    real_task = next(t for t in tasks if t["id"] == draft_res.get_json()["task"]["id"])
+    rgc = real_task["grounding_context"]
+    assert rgc["brand"] == "SoundCore"
+    assert rgc["category"] == "Electronics"
+    assert isinstance(rgc["specs"], list) and len(rgc["specs"]) > 0
+    assert isinstance(rgc["variants"], list) and len(rgc["variants"]) > 0
+    assert set(rgc.keys()) == {"brand", "category", "specs", "variants"}
+
+
 

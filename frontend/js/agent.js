@@ -256,6 +256,105 @@ function buildFiltersBar() {
     return bar;
 }
 
+function parseGroundingList(raw) {
+    if (Array.isArray(raw)) {
+        return raw.map((item) => String(item ?? "").trim()).filter(Boolean);
+    }
+    if (typeof raw === "string" && raw.trim()) {
+        try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+                return parsed.map((item) => String(item ?? "").trim()).filter(Boolean);
+            }
+        } catch {
+            return [];
+        }
+    }
+    return [];
+}
+
+function buildGroundingStrip(task) {
+    const gc = task.grounding_context || {};
+    const snap = task.input_snapshot || {};
+    const brand = String(gc.brand ?? snap.brand ?? "").trim();
+    const category = String(gc.category ?? snap.category ?? "").trim();
+    const specs = parseGroundingList(gc.specs ?? snap.specs ?? snap.specs_json);
+    const variants = parseGroundingList(gc.variants ?? snap.variants ?? snap.variants_json);
+
+    if (!brand && !category && specs.length === 0 && variants.length === 0) {
+        return null;
+    }
+
+    const box = el(
+        "div",
+        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]/60 border border-[#D6D6E2] dark:border-white/10 p-3 space-y-2"
+    );
+
+    const headerRow = el("div", "flex flex-wrap items-center gap-1.5");
+    headerRow.appendChild(
+        el(
+            "span",
+            "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mr-1",
+            "Catalog Grounding (DB Facts)"
+        )
+    );
+    if (brand) {
+        headerRow.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/25 dark:border-[#D9B06C]/30",
+                `Brand: ${brand}`
+            )
+        );
+    }
+    if (category) {
+        headerRow.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+                `Category: ${category}`
+            )
+        );
+    }
+    box.appendChild(headerRow);
+
+    if (specs.length > 0) {
+        const specsRow = el("div", "flex flex-wrap items-center gap-1.5");
+        specsRow.appendChild(
+            el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Specs:")
+        );
+        for (const spec of specs) {
+            specsRow.appendChild(
+                el(
+                    "span",
+                    "px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/10",
+                    spec
+                )
+            );
+        }
+        box.appendChild(specsRow);
+    }
+
+    if (variants.length > 0) {
+        const varRow = el("div", "flex flex-wrap items-center gap-1.5");
+        varRow.appendChild(
+            el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Variants:")
+        );
+        for (const variant of variants) {
+            varRow.appendChild(
+                el(
+                    "span",
+                    "px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#2ECC8B]/12 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/25",
+                    variant
+                )
+            );
+        }
+        box.appendChild(varRow);
+    }
+
+    return box;
+}
+
 function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
     const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-3");
 
@@ -346,6 +445,12 @@ function buildTaskCard(task) {
             violBox.appendChild(el("div", "text-xs text-[#0C0C14] dark:text-[#E4E4EC]", line));
         }
         card.appendChild(violBox);
+    }
+
+    // Read-only catalog grounding strip (brand, category, specs, variants)
+    const groundingStrip = buildGroundingStrip(task);
+    if (groundingStrip) {
+        card.appendChild(groundingStrip);
     }
 
     // Diff view: Current vs Proposed (editable)

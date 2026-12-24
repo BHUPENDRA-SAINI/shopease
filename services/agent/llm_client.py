@@ -77,7 +77,9 @@ class OpenRouterClient:
             "response_format": {"type": "json_object"},
         }
         reasoning_effort = (os.environ.get("AGENT_REASONING_EFFORT") or "").strip().lower()
-        if reasoning_effort:
+        if reasoning_effort in ("off", "false", "disabled"):
+            payload["reasoning"] = {"enabled": False}
+        elif reasoning_effort in ("none", "minimal", "low", "medium", "high"):
             payload["reasoning"] = {"effort": reasoning_effort}
 
         started = time.monotonic()

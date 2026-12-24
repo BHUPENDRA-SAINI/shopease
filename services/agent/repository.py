@@ -306,9 +306,46 @@ def serialize_run(row):
     }
 
 
+def _parse_string_list(value, max_items=12):
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            return []
+    if not isinstance(value, list):
+        return []
+    items = []
+    for entry in value:
+        text = str(entry).strip() if entry is not None else ""
+        if text:
+            items.append(text[:120])
+        if len(items) >= max_items:
+            break
+    return items
+
+
+def extract_grounding_context(snapshot):
+    """Extract only safe, read-only catalog grounding facts (never PII)."""
+    snap = snapshot if isinstance(snapshot, dict) else {}
+    brand = str(snap.get("brand") or "").strip()[:120]
+    category = str(snap.get("category") or "").strip()[:120]
+    specs = _parse_string_list(snap.get("specs") if "specs" in snap else snap.get("specs_json"))
+    variants = _parse_string_list(snap.get("variants") if "variants" in snap else snap.get("variants_json"))
+    return {
+        "brand": brand,
+        "category": category,
+        "specs": specs,
+        "variants": variants,
+    }
+
+
 def serialize_task(row, runs=None, include_internal=True):
     if not row:
         return None
+    input_snapshot = _json_loads(row["input_snapshot_json"], {})
     payload = {
         "id": row["id"],
         "entity_type": row["entity_type"],
@@ -321,7 +358,8 @@ def serialize_task(row, runs=None, include_internal=True):
         "reviewed_at": _format_ts(row["reviewed_at"]),
         "confidence": float(row["confidence"]) if row["confidence"] is not None else None,
         "risk_level": row["risk_level"] or "low",
-        "input_snapshot": _json_loads(row["input_snapshot_json"], {}),
+        "input_snapshot": input_snapshot,
+        "grounding_context": extract_grounding_context(input_snapshot),
         "proposed_patch": _json_loads(row["proposed_patch_json"], {}),
         "applied_patch": _json_loads(row["applied_patch_json"], {}),
         "output": _json_loads(row["output_json"], {}),
