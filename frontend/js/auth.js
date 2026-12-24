@@ -3,6 +3,13 @@ import { config, state } from "./state.js";
 import { escapeHTML, showToast } from "./ui.js";
 import { loadOrders } from "./orders.js";
 import { clearCartState, mergeGuestCartAfterAuth, prefillCheckoutAddress, syncCartFromServer } from "./cart.js";
+import {
+    cancelGoogleOneTap,
+    disableGoogleAutoSelect,
+    initGoogleIdentity,
+    isGoogleAuthEnabled,
+    renderGoogleButton
+} from "./googleAuth.js";
 
 export function isAdmin() {
     return Boolean(state.user && state.user.role === "admin");
@@ -303,6 +310,7 @@ export async function loginDemoUser() {
     try {
         const data = await api("/api/auth/demo", { method: "POST" });
         state.user = data.user;
+        cancelGoogleOneTap();
         updateAuthUI();
         await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
         closeAuthModal();
@@ -317,6 +325,7 @@ export async function loginDemoAdmin() {
     try {
         const data = await api("/api/auth/demo-admin", { method: "POST" });
         state.user = data.user;
+        cancelGoogleOneTap();
         updateAuthUI();
         await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
         closeAuthModal();
@@ -325,6 +334,36 @@ export async function loginDemoAdmin() {
     } catch (err) {
         showToast(err.message);
     }
+}
+
+export async function handleGoogleCredential(credential) {
+    try {
+        const data = await api("/api/auth/google", {
+            method: "POST",
+            body: JSON.stringify({ credential })
+        });
+        state.user = data.user;
+        cancelGoogleOneTap();
+        updateAuthUI();
+        await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
+        closeAuthModal();
+        prefillCheckoutAddress(true);
+        showToast(data.is_new_user ? `Welcome to ShopEase, ${state.user.name}!` : "Signed in with Google");
+    } catch (err) {
+        const errBox = document.getElementById("google-auth-error");
+        if (errBox) {
+            errBox.textContent = err.message || "Google Sign-In failed.";
+            errBox.classList.remove("hidden");
+        }
+        showToast(err.message || "Google Sign-In failed");
+    }
+}
+
+export function setupGoogleAuthCallbacks() {
+    return initGoogleIdentity({
+        onCredential: handleGoogleCredential,
+        onError: (err) => showToast(err?.message || "Google Sign-In failed")
+    });
 }
 
 export async function handleAuthSubmit(e) {
@@ -343,6 +382,7 @@ export async function handleAuthSubmit(e) {
         const endpoint = isSignup ? "/api/auth/signup" : "/api/auth/login";
         const data = await api(endpoint, { method: "POST", body: JSON.stringify(payload) });
         state.user = data.user;
+        cancelGoogleOneTap();
         updateAuthUI();
         await Promise.all([loadOrders(), mergeGuestCartAfterAuth()]);
         closeAuthModal();
@@ -380,6 +420,7 @@ export async function logoutUser() {
     try {
         await api("/api/auth/logout", { method: "POST" });
         state.user = null;
+        disableGoogleAutoSelect();
         clearCartState();
         updateAuthUI();
         await loadOrders();
@@ -746,7 +787,11 @@ export function renderAuthModal() {
         </form>
         <div class="relative my-5 text-center">
             <div class="border-t border-[#D6D6E2] dark:border-white/10"></div>
-            <span class="bg-white dark:bg-[#151522] px-3 text-xs text-slate-500 dark:text-[#9E9EB3] relative -top-2.5">or test quickly</span>
+            <span class="bg-white dark:bg-[#151522] px-3 text-xs text-slate-500 dark:text-[#9E9EB3] relative -top-2.5">or continue with</span>
+        </div>
+        <div id="google-signin-btn-wrap" class="${isGoogleAuthEnabled() ? "" : "hidden"} mb-2.5 flex flex-col items-center">
+            <div id="google-signin-btn-slot" class="w-full max-w-[360px] flex justify-center min-h-[44px]"></div>
+            <div id="google-auth-error" role="alert" class="hidden mt-2 w-full rounded-xl border border-[#E05263]/50 bg-[#E05263]/12 px-3 py-2 text-xs font-medium text-[#B42336] dark:text-[#FCA5A5]"></div>
         </div>
         <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#E4E4EC] transition cursor-pointer">
             ⚡ 1-Click Demo User Login
@@ -755,4 +800,7 @@ export function renderAuthModal() {
         <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-sm font-semibold transition cursor-pointer">
             🛡️ 1-Click Demo Admin Login
         </button>` : ""}`;
+    if (isGoogleAuthEnabled()) {
+        requestAnimationFrame(() => renderGoogleButton("google-signin-btn-wrap"));
+    }
 }

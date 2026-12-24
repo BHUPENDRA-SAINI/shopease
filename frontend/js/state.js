@@ -7,6 +7,7 @@ export const config = {
     razorpayKeyId: "",
     razorpayLiveMode: false,
     cloudinaryEnabled: false,
+    googleClientId: "",
     demoAdminEnabled: true,
     flashSaleEnabled: false,
     flashSaleEndsAt: ""

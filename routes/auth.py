@@ -5,7 +5,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from config import is_demo_admin_enabled
+from config import get_google_client_id, is_demo_admin_enabled
 from db import DB_INTEGRITY_ERRORS, get_db, serialize_user
 from services.email_service import send_password_reset_otp_email
 
@@ -209,6 +209,87 @@ def update_profile():
 def auth_logout():
     session.pop("user_id", None)
     return jsonify({"ok": True})
+
+
+@auth_bp.route("/google", methods=["POST"])
+def auth_google():
+    client_id = get_google_client_id()
+    if not client_id:
+        return jsonify({"error": "Google Sign-In is not configured on the server."}), 503
+
+    data = request.get_json(silent=True) or {}
+    credential = (data.get("credential") or "").strip()
+    if not credential:
+        return jsonify({"error": "Missing Google credential."}), 400
+
+    try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token as google_id_token
+
+        idinfo = google_id_token.verify_oauth2_token(
+            credential,
+            google_requests.Request(),
+            client_id,
+            clock_skew_in_seconds=10,
+        )
+    except Exception:
+        current_app.logger.warning("Rejected invalid Google ID token")
+        return jsonify({"error": "Invalid or expired Google sign-in token."}), 401
+
+    if not idinfo or not idinfo.get("email_verified"):
+        return jsonify({"error": "Google account email is not verified."}), 401
+
+    google_sub = (idinfo.get("sub") or "").strip()
+    email = (idinfo.get("email") or "").strip().lower()
+    if not google_sub or not _is_valid_email(email):
+        return jsonify({"error": "Invalid Google account payload."}), 401
+
+    name = (idinfo.get("name") or "").strip() or email.split("@", 1)[0]
+    avatar_url = (idinfo.get("picture") or "").strip()
+    if avatar_url and not avatar_url.startswith("https://"):
+        avatar_url = ""
+
+    db = get_db()
+    is_new_user = False
+
+    user = db.execute("SELECT * FROM users WHERE google_sub = ?", (google_sub,)).fetchone()
+    if not user:
+        user = db.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
+        if user:
+            existing_avatar = (user["avatar_url"] if "avatar_url" in user.keys() and user["avatar_url"] else "").strip()
+            next_avatar = existing_avatar or avatar_url
+            db.execute(
+                "UPDATE users SET google_sub = ?, avatar_url = ? WHERE id = ?",
+                (google_sub, next_avatar, user["id"]),
+            )
+            db.commit()
+            user = db.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+        else:
+            unusable_hash = generate_password_hash(secrets.token_urlsafe(32))
+            try:
+                cur = db.execute(
+                    """
+                    INSERT INTO users (name, email, password_hash, phone, role, google_sub, avatar_url)
+                    VALUES (?, ?, ?, '', 'customer', ?, ?)
+                    RETURNING id
+                    """,
+                    (name, email, unusable_hash, google_sub, avatar_url),
+                )
+                user_id = cur.fetchone()["id"]
+                db.commit()
+                user = db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+                is_new_user = True
+            except DB_INTEGRITY_ERRORS:
+                db.rollback()
+                user = db.execute(
+                    "SELECT * FROM users WHERE google_sub = ? OR LOWER(email) = ? LIMIT 1",
+                    (google_sub, email),
+                ).fetchone()
+                if not user:
+                    return jsonify({"error": "Unable to complete Google Sign-In. Please try again."}), 409
+
+    session["user_id"] = user["id"]
+    return jsonify({"ok": True, "user": serialize_user(user), "is_new_user": is_new_user}), 200
 
 
 @auth_bp.route("/forgot-password", methods=["POST"])

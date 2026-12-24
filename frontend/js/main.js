@@ -28,10 +28,12 @@ import {
     openSellerApplyModal,
     renderResetPasswordView,
     resetForgotOtpFlow,
+    setupGoogleAuthCallbacks,
     switchAuthTab,
     togglePasswordVisibility,
     updateAuthUI
 } from "./auth.js";
+import { maybePromptGoogleOneTap } from "./googleAuth.js";
 import {
     addAdminImageUrl,
     clearSearch,
@@ -175,6 +177,7 @@ async function loadConfig() {
     config.razorpayKeyId = data.razorpayKeyId || "";
     config.razorpayLiveMode = Boolean(data.razorpayLiveMode);
     config.cloudinaryEnabled = Boolean(data.cloudinaryEnabled);
+    config.googleClientId = (data.google_client_id || "").trim();
     config.demoAdminEnabled = data.demoAdminEnabled !== false;
     config.flashSaleEnabled = Boolean(data.flash_sale_enabled);
     config.flashSaleEndsAt = data.flash_sale_ends_at || "";
@@ -199,6 +202,9 @@ async function initApp() {
         await Promise.all([loadConfig(), loadProducts(), loadSessionUser(), loadOrders()]);
         syncUrl(window.location.pathname + window.location.search, true);
         handleRoute(window.location.pathname, window.location.search);
+        if (config.googleClientId && !state.user) {
+            setupGoogleAuthCallbacks().then(() => maybePromptGoogleOneTap());
+        }
     } catch {
         showToast("Backend unreachable — make sure python app.py is running");
     }

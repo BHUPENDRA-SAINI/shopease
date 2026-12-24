@@ -762,6 +762,8 @@ def init_db(db_path=None, database_url=None):
         )
         for col_ddl in (
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer'",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS brand TEXT DEFAULT 'ShopEase'",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS delivery_days INTEGER DEFAULT 2",
             "ALTER TABLE products ADD COLUMN IF NOT EXISTS badge TEXT DEFAULT ''",
@@ -805,6 +807,7 @@ def init_db(db_path=None, database_url=None):
         )
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)")
     else:
         db._conn.executescript(
             """
@@ -961,6 +964,10 @@ def init_db(db_path=None, database_url=None):
         user_cols = {r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()}
         if "role" not in user_cols:
             db.execute("ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'customer'")
+        if "google_sub" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+        if "avatar_url" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT")
 
         existing_cols = {r["name"] for r in db.execute("PRAGMA table_info(products)").fetchall()}
         migrations = {
@@ -1011,6 +1018,7 @@ def init_db(db_path=None, database_url=None):
         )
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)")
 
     for p in SEED_PRODUCTS:
         existing = db.execute("SELECT id FROM products WHERE name = ?", (p["name"],)).fetchone()
@@ -1216,6 +1224,7 @@ def serialize_user(row):
         "city": row["city"],
         "pin": row["pin"],
         "role": row["role"] if "role" in keys and row["role"] else "customer",
+        "avatar_url": (row["avatar_url"] or "") if "avatar_url" in keys else "",
     }
 
 

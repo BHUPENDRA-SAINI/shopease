@@ -92,6 +92,11 @@ def get_cloudinary_config():
     }
 
 
+def get_google_client_id():
+    """Return Google OAuth Client ID for GSI/One Tap (public value, empty string if unset)."""
+    return _clean_env("GOOGLE_CLIENT_ID")
+
+
 def is_demo_admin_enabled():
     """Return whether 1-click demo admin login is enabled."""
     raw = os.environ.get("ENABLE_DEMO_ADMIN")
