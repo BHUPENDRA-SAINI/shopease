@@ -15,9 +15,11 @@ import {
     closeSellerApplyModal,
     handleAuthSubmit,
     handleForgotPassword,
+    handleResendResetOtp,
     handleResetPasswordSubmit,
     handleSaveProfile,
     handleSellerApplySubmit,
+    handleVerifyResetOtp,
     loadSessionUser,
     loginDemoAdmin,
     loginDemoUser,
@@ -25,7 +27,9 @@ import {
     openAuthModal,
     openSellerApplyModal,
     renderResetPasswordView,
+    resetForgotOtpFlow,
     switchAuthTab,
+    togglePasswordVisibility,
     updateAuthUI
 } from "./auth.js";
 import {
@@ -223,6 +227,10 @@ Object.assign(window, {
     loginDemoUser,
     handleAuthSubmit,
     handleForgotPassword,
+    handleVerifyResetOtp,
+    handleResendResetOtp,
+    resetForgotOtpFlow,
+    togglePasswordVisibility,
     handleResetPasswordSubmit: (e) => handleResetPasswordSubmit(e, navigate),
     handleSaveProfile,
     logoutUser,

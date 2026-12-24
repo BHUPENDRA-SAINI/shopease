@@ -70,7 +70,137 @@ export function openAuthModal() {
     document.getElementById("auth-modal")?.classList.remove("hidden");
 }
 
+const resetOtpState = {
+    step: 1,
+    email: "",
+    otp: "",
+    expiresAt: 0,
+    resendAt: 0,
+    timerId: null,
+    error: "",
+    busy: false,
+    loginPrefillEmail: "",
+    loginSuccessBanner: ""
+};
+
+function clearResetOtpTimer() {
+    if (resetOtpState.timerId) {
+        clearInterval(resetOtpState.timerId);
+        resetOtpState.timerId = null;
+    }
+}
+
+function formatMMSS(totalSeconds) {
+    const secs = Math.max(0, Math.floor(totalSeconds));
+    const m = String(Math.floor(secs / 60)).padStart(2, "0");
+    const s = String(secs % 60).padStart(2, "0");
+    return `${m}:${s}`;
+}
+
+function updateResetOtpTimers() {
+    const expEl = document.getElementById("otp-expiry-countdown");
+    const resendBtn = document.getElementById("otp-resend-btn");
+    const now = Date.now();
+    if (expEl && resetOtpState.expiresAt) {
+        const rem = Math.max(0, Math.ceil((resetOtpState.expiresAt - now) / 1000));
+        expEl.textContent = rem > 0 ? `Code expires in ${formatMMSS(rem)}` : "Code expired — request a new OTP";
+        expEl.classList.toggle("text-[#E05263]", rem === 0);
+    }
+    if (resendBtn) {
+        const wait = Math.max(0, Math.ceil((resetOtpState.resendAt - now) / 1000));
+        if (wait > 0) {
+            resendBtn.disabled = true;
+            resendBtn.textContent = `Resend in ${wait}s`;
+            resendBtn.classList.add("opacity-50", "cursor-not-allowed");
+        } else {
+            resendBtn.disabled = false;
+            resendBtn.textContent = "Resend OTP";
+            resendBtn.classList.remove("opacity-50", "cursor-not-allowed");
+        }
+    }
+}
+
+function startResetOtpTimer() {
+    clearResetOtpTimer();
+    updateResetOtpTimers();
+    resetOtpState.timerId = setInterval(updateResetOtpTimers, 1000);
+}
+
+function getOtpInputValue() {
+    return Array.from(document.querySelectorAll(".otp-digit-input"))
+        .map((el) => (el.value || "").replace(/\D/g, ""))
+        .join("")
+        .slice(0, 6);
+}
+
+export function wireOtpDigitInputs() {
+    const boxes = Array.from(document.querySelectorAll(".otp-digit-input"));
+    if (!boxes.length) return;
+    boxes.forEach((box, idx) => {
+        box.addEventListener("input", () => {
+            const digits = (box.value || "").replace(/\D/g, "");
+            if (digits.length > 1) {
+                digits.slice(0, boxes.length).split("").forEach((ch, j) => {
+                    if (boxes[j]) boxes[j].value = ch;
+                });
+                boxes[Math.min(digits.length, boxes.length) - 1]?.focus();
+                resetOtpState.otp = getOtpInputValue();
+                return;
+            }
+            box.value = digits.slice(0, 1);
+            resetOtpState.otp = getOtpInputValue();
+            if (box.value && idx < boxes.length - 1) {
+                boxes[idx + 1].focus();
+            }
+        });
+        box.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && !box.value && idx > 0) {
+                boxes[idx - 1].value = "";
+                boxes[idx - 1].focus();
+                resetOtpState.otp = getOtpInputValue();
+            } else if (e.key === "ArrowLeft" && idx > 0) {
+                boxes[idx - 1].focus();
+            } else if (e.key === "ArrowRight" && idx < boxes.length - 1) {
+                boxes[idx + 1].focus();
+            }
+        });
+        box.addEventListener("paste", (e) => {
+            const pasted = (e.clipboardData?.getData("text") || "").replace(/\D/g, "").slice(0, 6);
+            if (!pasted) return;
+            e.preventDefault();
+            pasted.split("").forEach((ch, j) => {
+                if (boxes[j]) boxes[j].value = ch;
+            });
+            resetOtpState.otp = getOtpInputValue();
+            boxes[Math.min(pasted.length, boxes.length) - 1]?.focus();
+        });
+    });
+}
+
+export function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    if (btn) {
+        btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        btn.textContent = show ? "Hide" : "Show";
+    }
+}
+
+export function resetForgotOtpFlow(step = 1) {
+    resetOtpState.step = step;
+    resetOtpState.error = "";
+    resetOtpState.busy = false;
+    if (step === 1) {
+        clearResetOtpTimer();
+        resetOtpState.otp = "";
+    }
+    renderAuthModal();
+}
+
 export function closeAuthModal() {
+    clearResetOtpTimer();
     document.getElementById("auth-modal")?.classList.add("hidden");
 }
 
@@ -153,6 +283,18 @@ export async function handleSellerApplySubmit(e) {
 }
 
 export function switchAuthTab(tab) {
+    if (tab === "forgot") {
+        const typedEmail = (document.getElementById("auth-email")?.value || "").trim();
+        resetOtpState.email = typedEmail || resetOtpState.email || "";
+        resetOtpState.step = 1;
+        resetOtpState.otp = "";
+        resetOtpState.error = "";
+        resetOtpState.busy = false;
+        clearResetOtpTimer();
+    } else {
+        clearResetOtpTimer();
+        if (tab !== "login") resetOtpState.loginSuccessBanner = "";
+    }
     state.authTab = tab;
     renderAuthModal();
 }
@@ -249,67 +391,158 @@ export async function logoutUser() {
 }
 
 export async function handleForgotPassword(e) {
-    e.preventDefault();
-    const email = (document.getElementById("forgot-email")?.value || "").trim();
-    const resultEl = document.getElementById("forgot-result");
+    if (e) e.preventDefault();
+    const emailInput = document.getElementById("forgot-email");
+    const email = ((emailInput ? emailInput.value : resetOtpState.email) || "").trim().toLowerCase();
+    if (!email) {
+        resetOtpState.error = "Please enter your registered email address.";
+        renderAuthModal();
+        return;
+    }
+    resetOtpState.email = email;
+    resetOtpState.error = "";
+    resetOtpState.busy = true;
+    renderAuthModal();
+
     try {
         const data = await api("/api/auth/forgot-password", {
             method: "POST",
             body: JSON.stringify({ email })
         });
-        if (resultEl) {
-            const devLink = data.devResetUrl
-                ? `<div class="mt-2 p-2.5 rounded-lg bg-[#44142C]/15 dark:bg-[#44142C]/30 border border-[#642444]"><div class="text-[11px] text-[#8A5A12] dark:text-[#D9B06C] font-bold mb-1">Local Dev Reset Link:</div><a href="${escapeHTML(data.devResetUrl)}" class="underline break-all text-[#44142C] dark:text-white">${escapeHTML(data.devResetUrl)}</a></div>`
-                : "";
-            resultEl.innerHTML = `<div class="p-3 rounded-xl bg-[#2ECC8B]/15 text-[#2ECC8B] font-medium">${escapeHTML(data.message)}</div>${devLink}`;
-        }
+        resetOtpState.busy = false;
+        resetOtpState.step = 2;
+        resetOtpState.otp = "";
+        resetOtpState.expiresAt = Date.now() + ((data.expires_in || 600) * 1000);
+        resetOtpState.resendAt = Date.now() + ((data.resend_after || 60) * 1000);
+        renderAuthModal();
+        startResetOtpTimer();
+        showToast(data.message || "6-digit OTP sent to your email");
+        setTimeout(() => document.querySelector(".otp-digit-input")?.focus(), 40);
     } catch (err) {
-        if (resultEl) resultEl.innerHTML = `<div class="text-[#E05263]">${escapeHTML(err.message)}</div>`;
+        resetOtpState.busy = false;
+        resetOtpState.error = err.message || "Failed to send OTP email.";
+        renderAuthModal();
+    }
+}
+
+export async function handleVerifyResetOtp(e) {
+    if (e) e.preventDefault();
+    const otp = getOtpInputValue();
+    resetOtpState.otp = otp;
+    if (otp.length !== 6) {
+        resetOtpState.error = "Please enter all 6 digits of the verification code.";
+        renderAuthModal();
+        setTimeout(() => document.querySelector(".otp-digit-input")?.focus(), 40);
+        return;
+    }
+    resetOtpState.error = "";
+    resetOtpState.busy = true;
+    renderAuthModal();
+
+    try {
+        await api("/api/auth/verify-reset-otp", {
+            method: "POST",
+            body: JSON.stringify({ email: resetOtpState.email, otp })
+        });
+        resetOtpState.busy = false;
+        resetOtpState.step = 3;
+        clearResetOtpTimer();
+        renderAuthModal();
+        setTimeout(() => document.getElementById("reset-new-password")?.focus(), 40);
+    } catch (err) {
+        resetOtpState.busy = false;
+        resetOtpState.error = err.message || "Invalid OTP code.";
+        renderAuthModal();
+        setTimeout(() => document.querySelector(".otp-digit-input")?.focus(), 40);
+    }
+}
+
+export async function handleResendResetOtp() {
+    if (resetOtpState.busy || Date.now() < resetOtpState.resendAt) return;
+    resetOtpState.error = "";
+    resetOtpState.busy = true;
+    renderAuthModal();
+    try {
+        const data = await api("/api/auth/forgot-password", {
+            method: "POST",
+            body: JSON.stringify({ email: resetOtpState.email })
+        });
+        resetOtpState.busy = false;
+        resetOtpState.otp = "";
+        resetOtpState.expiresAt = Date.now() + ((data.expires_in || 600) * 1000);
+        resetOtpState.resendAt = Date.now() + ((data.resend_after || 60) * 1000);
+        renderAuthModal();
+        startResetOtpTimer();
+        showToast("A new 6-digit OTP has been sent.");
+        setTimeout(() => document.querySelector(".otp-digit-input")?.focus(), 40);
+    } catch (err) {
+        resetOtpState.busy = false;
+        resetOtpState.error = err.message || "Unable to resend OTP right now.";
+        renderAuthModal();
+        startResetOtpTimer();
     }
 }
 
 export function renderResetPasswordView() {
     const el = document.getElementById("reset-password-content");
     if (!el) return;
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get("token") || "";
-    if (!token) {
-        el.innerHTML = `
-            <h1 class="text-xl font-extrabold text-[#0C0C14] dark:text-white mb-2">Invalid Reset Link</h1>
-            <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mb-4">This password reset link is missing a token.</p>
-            <button onclick="navigate('home')" class="btn-wine font-bold px-5 py-2.5 rounded-full text-sm cursor-pointer">Return Home</button>`;
-        return;
-    }
     el.innerHTML = `
-        <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mb-1">Set New Password</h1>
-        <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mb-5">Enter a new password (6+ characters) for your ShopEase account.</p>
-        <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-3.5">
-            <input id="reset-token" type="hidden" value="${escapeHTML(token)}">
-            <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">New Password</label>
-                <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
-            </div>
-            <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Update Password</button>
-        </form>
-        <div id="reset-result" class="mt-4 text-xs"></div>`;
+        <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mb-1">Reset Password</h1>
+        <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mb-5">We now use a quick 6-digit email OTP to verify your identity and update your password.</p>
+        <button type="button" onclick="switchAuthTab('forgot'); openAuthModal();" class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Password Reset OTP</button>
+        <button type="button" onclick="navigate('home')" class="mt-3 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Return Home</button>`;
 }
 
 export async function handleResetPasswordSubmit(e, navigate) {
     e.preventDefault();
-    const token = document.getElementById("reset-token")?.value || "";
     const new_password = document.getElementById("reset-new-password")?.value || "";
-    const resultEl = document.getElementById("reset-result");
+    const confirm_password = document.getElementById("reset-confirm-password")?.value || "";
+
+    if (new_password.length < 6) {
+        resetOtpState.error = "New password must be at least 6 characters.";
+        renderAuthModal();
+        return;
+    }
+    if (new_password !== confirm_password) {
+        resetOtpState.error = "Passwords do not match.";
+        renderAuthModal();
+        return;
+    }
+
+    resetOtpState.error = "";
+    resetOtpState.busy = true;
+    renderAuthModal();
     try {
         const data = await api("/api/auth/reset-password", {
             method: "POST",
-            body: JSON.stringify({ token, new_password })
+            body: JSON.stringify({
+                email: resetOtpState.email,
+                otp: resetOtpState.otp,
+                new_password
+            })
         });
-        showToast(data.message || "Password updated!");
+        const emailDone = resetOtpState.email;
+        clearResetOtpTimer();
+        resetOtpState.busy = false;
+        resetOtpState.step = 1;
+        resetOtpState.otp = "";
+        resetOtpState.loginPrefillEmail = emailDone;
+        resetOtpState.loginSuccessBanner = data.message || "Password updated successfully. You can now sign in.";
+        showToast(resetOtpState.loginSuccessBanner);
         if (navigate) navigate("home");
-        switchAuthTab("login");
-        openAuthModal();
+        state.authTab = "login";
+        renderAuthModal();
+        setTimeout(() => {
+            const pwEl = document.getElementById("auth-password");
+            if (pwEl) {
+                pwEl.value = "";
+                pwEl.focus();
+            }
+        }, 50);
     } catch (err) {
-        if (resultEl) resultEl.innerHTML = `<div class="text-[#E05263] font-medium">${escapeHTML(err.message)}</div>`;
+        resetOtpState.busy = false;
+        resetOtpState.error = err.message || "Failed to update password.";
+        renderAuthModal();
     }
 }
 
@@ -381,31 +614,107 @@ export function renderAuthModal() {
     }
 
     if (state.authTab === "forgot") {
-        body.innerHTML = `
-            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
-            <div class="mb-5">
-                <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Reset Password</h2>
-                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter your email and we will send a password reset link.</p>
-            </div>
-            <form onsubmit="handleForgotPassword(event)" class="space-y-3.5">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
-                    <input id="forgot-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+        const errHtml = resetOtpState.error
+            ? `<div role="alert" class="mb-3.5 rounded-xl border border-[#E05263]/50 bg-[#E05263]/12 px-3.5 py-2.5 text-xs font-medium text-[#B42336] dark:text-[#FCA5A5]">${escapeHTML(resetOtpState.error)}</div>`
+            : "";
+        const stepPills = [1, 2, 3].map((n) => `
+            <span class="h-1.5 flex-1 rounded-full ${n <= resetOtpState.step ? "bg-[#642444] dark:bg-[#D9B06C]" : "bg-[#D6D6E2] dark:bg-white/15"}"></span>
+        `).join("");
+
+        let stepHtml = "";
+        if (resetOtpState.step === 1) {
+            stepHtml = `
+                <div class="mb-4">
+                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Reset Password</h2>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter your registered email and we'll send a 6-digit verification code.</p>
                 </div>
-                <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Send Reset Link</button>
-            </form>
-            <div id="forgot-result" class="mt-4 text-xs"></div>
-            <button onclick="switchAuthTab('login')" class="mt-4 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Back to Sign In</button>`;
+                <div class="flex gap-1.5 mb-5">${stepPills}</div>
+                ${errHtml}
+                <form onsubmit="handleForgotPassword(event)" class="space-y-3.5">
+                    <div>
+                        <label for="forgot-email" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
+                        <input id="forgot-email" required type="email" value="${escapeHTML(resetOtpState.email)}" placeholder="you@example.com" class="w-full min-h-[44px] px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                    </div>
+                    <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
+                        ${resetOtpState.busy ? `<span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>Sending OTP...</span>` : "Send OTP"}
+                    </button>
+                </form>`;
+        } else if (resetOtpState.step === 2) {
+            const digits = resetOtpState.otp.padEnd(6, " ").split("");
+            stepHtml = `
+                <div class="mb-4">
+                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Enter Verification Code</h2>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter the 6-digit code sent to <strong class="text-[#0C0C14] dark:text-white break-all">${escapeHTML(resetOtpState.email)}</strong>. <button type="button" onclick="resetForgotOtpFlow(1)" class="text-[#642444] dark:text-[#D9B06C] font-semibold hover:underline cursor-pointer">Change email</button></p>
+                </div>
+                <div class="flex gap-1.5 mb-5">${stepPills}</div>
+                ${errHtml}
+                <form onsubmit="handleVerifyResetOtp(event)" class="space-y-4">
+                    <div class="grid grid-cols-6 gap-2" aria-label="6-digit OTP code">
+                        ${digits.map((ch, idx) => `
+                            <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="${idx === 0 ? "one-time-code" : "off"}" maxlength="1" value="${ch.trim()}" aria-label="OTP digit ${idx + 1}" class="otp-digit-input w-full h-12 rounded-xl border border-[#D6D6E2] dark:border-white/20 bg-white dark:bg-[#1E1E2E] text-center font-mono text-lg font-extrabold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] focus:ring-2 focus:ring-[#642444]/30">
+                        `).join("")}
+                    </div>
+                    <div class="flex items-center justify-between text-xs">
+                        <span id="otp-expiry-countdown" class="text-slate-500 dark:text-[#9E9EB3] font-medium tabular-nums">Code expires in 10:00</span>
+                        <button id="otp-resend-btn" type="button" onclick="handleResendResetOtp()" class="font-bold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Resend OTP</button>
+                    </div>
+                    <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
+                        ${resetOtpState.busy ? `<span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>Verifying...</span>` : "Verify Code"}
+                    </button>
+                </form>`;
+        } else {
+            stepHtml = `
+                <div class="mb-4">
+                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Create New Password</h2>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Code verified for <strong class="text-[#0C0C14] dark:text-white break-all">${escapeHTML(resetOtpState.email)}</strong>. Set a strong new password.</p>
+                </div>
+                <div class="flex gap-1.5 mb-5">${stepPills}</div>
+                ${errHtml}
+                <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-3.5">
+                    <div>
+                        <label for="reset-new-password" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">New Password</label>
+                        <div class="relative">
+                            <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            <button type="button" onclick="togglePasswordVisibility('reset-new-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Show</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="reset-confirm-password" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Confirm New Password</label>
+                        <div class="relative">
+                            <input id="reset-confirm-password" required type="password" minlength="6" placeholder="Re-enter new password" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Show</button>
+                        </div>
+                    </div>
+                    <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
+                        ${resetOtpState.busy ? `<span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>Updating...</span>` : "Reset Password"}
+                    </button>
+                </form>`;
+        }
+
+        body.innerHTML = `
+            <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+            ${stepHtml}
+            <button type="button" onclick="switchAuthTab('login')" class="mt-4 w-full min-h-[36px] text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Back to Sign In</button>`;
+
+        if (resetOtpState.step === 2) {
+            wireOtpDigitInputs();
+            if (resetOtpState.expiresAt) startResetOtpTimer();
+        }
         return;
     }
 
     const isSignup = state.authTab === "signup";
+    const loginBanner = !isSignup && resetOtpState.loginSuccessBanner
+        ? `<div role="status" class="mb-4 rounded-xl border border-[#2ECC8B]/40 bg-[#2ECC8B]/15 px-3.5 py-2.5 text-xs font-semibold text-[#0F7650] dark:text-[#2ECC8B]">✔ ${escapeHTML(resetOtpState.loginSuccessBanner)}</div>`
+        : "";
+    const prefillEmail = !isSignup ? (resetOtpState.loginPrefillEmail || "") : "";
     body.innerHTML = `
-        <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+        <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
         <div class="mb-5">
             <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">${isSignup ? "Create Account" : "Welcome Back"}</h2>
             <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Accounts are stored securely.</p>
         </div>
+        ${loginBanner}
         <div class="grid grid-cols-2 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 rounded-xl mb-5 text-sm font-semibold">
             <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Login</button>
             <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Sign Up</button>
@@ -422,7 +731,7 @@ export function renderAuthModal() {
                 </div>` : ""}
             <div>
                 <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
-                <input id="auth-email" required type="email" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="auth-email" required type="email" value="${escapeHTML(prefillEmail)}" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">

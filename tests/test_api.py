@@ -715,7 +715,8 @@ def test_admin_analytics_authorization_and_shape(app, client):
 
 def test_forgot_and_reset_password_flow(app, client, monkeypatch):
     from datetime import datetime, timedelta, timezone
-    from urllib.parse import parse_qs, urlparse
+    from unittest.mock import patch
+    import re
     from db import get_db
 
     # Create a user
@@ -725,50 +726,75 @@ def test_forgot_and_reset_password_flow(app, client, monkeypatch):
     ).status_code == 201
     client.post("/api/auth/logout")
 
-    # Unknown email still returns generic 200 with no devResetUrl
+    # Unknown email returns 404
     unknown = client.post("/api/auth/forgot-password", json={"email": "nobody@example.com"})
-    assert unknown.status_code == 200
-    assert "devResetUrl" not in unknown.get_json()
+    assert unknown.status_code == 404
 
-    # Known email returns generic 200 + devResetUrl in local/non-prod mode
+    # Known email sends 6-digit OTP via email service in non-prod mode
     monkeypatch.delenv("RENDER", raising=False)
     monkeypatch.delenv("PRODUCTION", raising=False)
+    monkeypatch.delenv("BREVO_API_KEY", raising=False)
     monkeypatch.delenv("RESEND_API_KEY", raising=False)
-    known = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
-    assert known.status_code == 200
-    reset_url = known.get_json()["devResetUrl"]
-    token = parse_qs(urlparse(reset_url).query)["token"][0]
 
-    # Production mode never returns devResetUrl
-    monkeypatch.setenv("PRODUCTION", "1")
-    prod_known = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
-    assert prod_known.status_code == 200
-    assert "devResetUrl" not in prod_known.get_json()
-    monkeypatch.delenv("PRODUCTION", raising=False)
+    captured = {}
 
-    # Reset succeeds with valid token and new password
-    reset_ok = client.post("/api/auth/reset-password", json={"token": token, "new_password": "newpassword123"})
-    assert reset_ok.status_code == 200
+    def fake_send(to_email, otp):
+        captured["to"] = to_email
+        captured["otp"] = otp
+        return True, None, 200
 
-    # Reusing the same token fails (400)
-    reuse = client.post("/api/auth/reset-password", json={"token": token, "new_password": "anotherpassword"})
-    assert reuse.status_code == 400
+    with patch("routes.auth.send_password_reset_otp_email", side_effect=fake_send):
+        known = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
+        assert known.status_code == 200
+        assert known.get_json()["ok"] is True
+        assert "devResetUrl" not in known.get_json()
+        otp = captured["otp"]
+        assert re.fullmatch(r"\d{6}", otp)
 
-    # Old password fails; new password succeeds
-    assert client.post("/api/auth/login", json={"email": "reset@example.com", "password": "oldpassword"}).status_code == 401
-    assert client.post("/api/auth/login", json={"email": "reset@example.com", "password": "newpassword123"}).status_code == 200
+        # Verify succeeds
+        v_ok = client.post("/api/auth/verify-reset-otp", json={"email": "reset@example.com", "otp": otp})
+        assert v_ok.status_code == 200
+        assert v_ok.get_json()["verified"] is True
 
-    # Expired token fails (400)
-    known2 = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
-    token2 = parse_qs(urlparse(known2.get_json()["devResetUrl"]).query)["token"][0]
-    with app.app_context():
-        db = get_db()
-        past = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
-        db.execute("UPDATE password_reset_tokens SET expires_at = ? WHERE used = 0", (past,))
-        db.commit()
-    expired = client.post("/api/auth/reset-password", json={"token": token2, "new_password": "expiredpassword"})
-    assert expired.status_code == 400
-    assert "expired" in expired.get_json()["error"].lower()
+        # Reset succeeds with valid OTP and new password
+        reset_ok = client.post(
+            "/api/auth/reset-password",
+            json={"email": "reset@example.com", "otp": otp, "new_password": "newpassword123"},
+        )
+        assert reset_ok.status_code == 200
+
+        # Reusing the same OTP fails (400)
+        reuse = client.post(
+            "/api/auth/reset-password",
+            json={"email": "reset@example.com", "otp": otp, "new_password": "anotherpassword"},
+        )
+        assert reuse.status_code == 400
+
+        # Old password fails; new password succeeds
+        assert client.post("/api/auth/login", json={"email": "reset@example.com", "password": "oldpassword"}).status_code == 401
+        assert client.post("/api/auth/login", json={"email": "reset@example.com", "password": "newpassword123"}).status_code == 200
+
+        # Clear cooldown so we can test expired OTP
+        with app.app_context():
+            db = get_db()
+            old_ts = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S")
+            db.execute("UPDATE password_reset_otps SET created_at = ?", (old_ts,))
+            db.commit()
+
+        known2 = client.post("/api/auth/forgot-password", json={"email": "reset@example.com"})
+        assert known2.status_code == 200
+        otp2 = captured["otp"]
+        with app.app_context():
+            db = get_db()
+            past = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+            db.execute("UPDATE password_reset_otps SET expires_at = ? WHERE used = 0", (past,))
+            db.commit()
+        expired = client.post(
+            "/api/auth/reset-password",
+            json={"email": "reset@example.com", "otp": otp2, "new_password": "expiredpassword"},
+        )
+        assert expired.status_code == 400
+        assert "expired" in expired.get_json()["error"].lower()
 
 
 def test_order_pricing_snapshot_variant_and_payment_gating(client, monkeypatch):

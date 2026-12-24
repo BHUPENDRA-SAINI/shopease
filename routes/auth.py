@@ -1,45 +1,93 @@
 import hashlib
-import json
-import os
+import hmac
+import re
 import secrets
-import urllib.error
-import urllib.request
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from config import get_resend_config, is_demo_admin_enabled
+from config import is_demo_admin_enabled
 from db import DB_INTEGRITY_ERRORS, get_db, serialize_user
+from services.email_service import send_password_reset_otp_email
+
+OTP_EXPIRY_SECONDS = 600  # 10 minutes
+OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_MAX_PER_HOUR = 5
+OTP_MAX_ATTEMPTS = 5
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-def _hash_reset_token(token):
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+def _is_valid_email(email):
+    return bool(email and len(email) <= 254 and EMAIL_RE.match(email))
 
 
-def _send_reset_email(to_email, reset_url, api_key, mail_from):
-    """Send password reset email via Resend REST API using stdlib urllib."""
-    payload = json.dumps(
-        {
-            "from": mail_from,
-            "to": [to_email],
-            "subject": "Reset your ShopEase password",
-            "html": (
-                f"<p>You requested a password reset for your ShopEase account.</p>"
-                f"<p><a href='{reset_url}'>Click here to reset your password</a> (expires in 30 minutes).</p>"
-                f"<p>If you did not request this, you can safely ignore this email.</p>"
-            ),
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=payload,
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        return resp.status in (200, 201, 202)
+def _hash_otp(email, otp):
+    """Return keyed SHA-256 hash of normalized email + OTP using app secret."""
+    secret = str(current_app.secret_key or "dev-secret").encode("utf-8")
+    msg = f"{(email or '').strip().lower()}:{(otp or '').strip()}".encode("utf-8")
+    return hmac.new(secret, msg, hashlib.sha256).hexdigest()
+
+
+def _parse_utc_ts(raw_val):
+    if isinstance(raw_val, datetime):
+        return raw_val if raw_val.tzinfo else raw_val.replace(tzinfo=timezone.utc)
+    return datetime.strptime(str(raw_val)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+
+
+def _format_utc_ts(dt):
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _validate_latest_otp(db, email, otp):
+    """Validate latest unused OTP for email.
+
+    Returns (otp_row, error_response_tuple).
+    """
+    if not _is_valid_email(email):
+        return None, (jsonify({"error": "Please enter a valid email address."}), 400)
+    if not re.fullmatch(r"\d{6}", otp or ""):
+        return None, (jsonify({"error": "Please enter a valid 6-digit OTP code."}), 400)
+
+    row = db.execute(
+        "SELECT * FROM password_reset_otps WHERE LOWER(email) = ? AND used = 0 ORDER BY id DESC LIMIT 1",
+        (email,),
+    ).fetchone()
+    if not row:
+        return None, (jsonify({"error": "No active OTP found. Please request a new code."}), 400)
+
+    exp_dt = _parse_utc_ts(row["expires_at"])
+    if datetime.now(timezone.utc) > exp_dt:
+        db.execute("UPDATE password_reset_otps SET used = 1 WHERE id = ?", (row["id"],))
+        db.commit()
+        return None, (jsonify({"error": "This OTP has expired. Please request a new code."}), 400)
+
+    attempts = int(row["attempts"] or 0)
+    if attempts >= OTP_MAX_ATTEMPTS:
+        db.execute("UPDATE password_reset_otps SET used = 1 WHERE id = ?", (row["id"],))
+        db.commit()
+        return None, (jsonify({"error": "Too many incorrect attempts. Please request a new OTP."}), 429)
+
+    expected_hash = _hash_otp(email, otp)
+    if not hmac.compare_digest(str(row["otp_hash"] or ""), expected_hash):
+        new_attempts = attempts + 1
+        if new_attempts >= OTP_MAX_ATTEMPTS:
+            db.execute(
+                "UPDATE password_reset_otps SET attempts = ?, used = 1 WHERE id = ?",
+                (new_attempts, row["id"]),
+            )
+            db.commit()
+            return None, (jsonify({"error": "Too many incorrect attempts. Please request a new OTP."}), 429)
+        db.execute(
+            "UPDATE password_reset_otps SET attempts = ? WHERE id = ?",
+            (new_attempts, row["id"]),
+        )
+        db.commit()
+        attempts_left = max(0, OTP_MAX_ATTEMPTS - new_attempts)
+        return None, (
+            jsonify({"error": "Invalid OTP code.", "attempts_left": attempts_left}),
+            400,
+        )
+
+    return row, None
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -167,75 +215,107 @@ def auth_logout():
 def forgot_password():
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip().lower()
-    generic_msg = "If an account exists with that email, a password reset link has been sent."
-
-    if not email:
-        return jsonify({"message": generic_msg}), 200
+    if not _is_valid_email(email):
+        return jsonify({"error": "Please enter a valid email address."}), 400
 
     db = get_db()
-    user = db.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
+    user = db.execute("SELECT id, email FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
     if not user:
-        return jsonify({"message": generic_msg}), 200
+        return jsonify({"error": "No ShopEase account found with this email address."}), 404
 
-    raw_token = secrets.token_urlsafe(32)
-    token_hash = _hash_reset_token(raw_token)
-    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now(timezone.utc)
+    hour_ago = _format_utc_ts(now - timedelta(hours=1))
+    recent = db.execute(
+        "SELECT id, created_at FROM password_reset_otps WHERE LOWER(email) = ? AND created_at >= ? ORDER BY id DESC",
+        (email, hour_ago),
+    ).fetchall()
 
-    db.execute(
-        "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at, used) VALUES (?, ?, ?, 0)",
-        (user["id"], token_hash, expires_at),
+    if recent:
+        latest_dt = _parse_utc_ts(recent[0]["created_at"])
+        elapsed = (now - latest_dt).total_seconds()
+        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+            retry_after = max(1, int(round(OTP_RESEND_COOLDOWN_SECONDS - elapsed)))
+            return jsonify(
+                {
+                    "error": f"Please wait {retry_after}s before requesting another code.",
+                    "retry_after": retry_after,
+                }
+            ), 429
+
+    if len(recent) >= OTP_MAX_PER_HOUR:
+        return jsonify(
+            {
+                "error": "Too many OTP requests. Please try again in an hour.",
+                "retry_after": 3600,
+            }
+        ), 429
+
+    otp = f"{secrets.randbelow(1000000):06d}"
+    otp_hash = _hash_otp(email, otp)
+    created_at = _format_utc_ts(now)
+    expires_at = _format_utc_ts(now + timedelta(seconds=OTP_EXPIRY_SECONDS))
+
+    db.execute("UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0", (user["id"],))
+    cur = db.execute(
+        """
+        INSERT INTO password_reset_otps (user_id, email, otp_hash, expires_at, attempts, used, created_at)
+        VALUES (?, ?, ?, ?, 0, 0, ?)
+        RETURNING id
+        """,
+        (user["id"], email, otp_hash, expires_at, created_at),
     )
+    otp_id = cur.fetchone()["id"]
     db.commit()
 
-    resend_cfg = get_resend_config()
-    reset_url = f"{resend_cfg['app_base_url']}/reset-password?token={raw_token}"
+    ok, err_msg, status_code = send_password_reset_otp_email(user["email"], otp)
+    if not ok:
+        db.execute("DELETE FROM password_reset_otps WHERE id = ?", (otp_id,))
+        db.commit()
+        return jsonify({"error": err_msg}), status_code
 
-    if resend_cfg["enabled"]:
-        try:
-            _send_reset_email(user["email"], reset_url, resend_cfg["api_key"], resend_cfg["mail_from"])
-        except (urllib.error.URLError, urllib.error.HTTPError, OSError):
-            current_app.logger.warning("Failed to send password reset email via Resend")
-        return jsonify({"message": generic_msg}), 200
+    return jsonify(
+        {
+            "ok": True,
+            "message": "A 6-digit OTP has been sent to your email.",
+            "expires_in": OTP_EXPIRY_SECONDS,
+            "resend_after": OTP_RESEND_COOLDOWN_SECONDS,
+        }
+    ), 200
 
-    current_app.logger.info("Password reset URL for %s: %s", email, reset_url)
-    is_prod = bool(os.environ.get("RENDER") or os.environ.get("PRODUCTION") == "1")
-    resp = {"message": generic_msg}
-    if not is_prod:
-        resp["devResetUrl"] = reset_url
-    return jsonify(resp), 200
+
+@auth_bp.route("/verify-reset-otp", methods=["POST"])
+def verify_reset_otp():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    otp = (data.get("otp") or "").strip()
+
+    db = get_db()
+    _row, err_resp = _validate_latest_otp(db, email, otp)
+    if err_resp:
+        return err_resp
+
+    return jsonify({"ok": True, "verified": True}), 200
 
 
 @auth_bp.route("/reset-password", methods=["POST"])
 def reset_password():
     data = request.get_json(silent=True) or {}
-    raw_token = (data.get("token") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    otp = (data.get("otp") or "").strip()
     new_password = data.get("new_password") or ""
 
-    if not raw_token or len(new_password) < 6:
-        return jsonify({"error": "Valid reset token and password (6+ chars) are required"}), 400
+    if len(new_password) < 6:
+        return jsonify({"error": "New password must be at least 6 characters."}), 400
 
-    token_hash = _hash_reset_token(raw_token)
     db = get_db()
-    row = db.execute(
-        "SELECT * FROM password_reset_tokens WHERE token_hash = ?", (token_hash,)
-    ).fetchone()
-
-    if not row or row["used"]:
-        return jsonify({"error": "Invalid or already used reset token"}), 400
-
-    raw_exp = row["expires_at"]
-    if isinstance(raw_exp, datetime):
-        exp_dt = raw_exp if raw_exp.tzinfo else raw_exp.replace(tzinfo=timezone.utc)
-    else:
-        exp_dt = datetime.strptime(str(raw_exp)[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
-
-    if datetime.now(timezone.utc) > exp_dt:
-        return jsonify({"error": "Reset token has expired"}), 400
+    row, err_resp = _validate_latest_otp(db, email, otp)
+    if err_resp:
+        return err_resp
 
     db.execute(
         "UPDATE users SET password_hash = ? WHERE id = ?",
         (generate_password_hash(new_password), row["user_id"]),
     )
-    db.execute("UPDATE password_reset_tokens SET used = 1 WHERE user_id = ? AND used = 0", (row["user_id"],))
+    db.execute("UPDATE password_reset_otps SET used = 1 WHERE user_id = ? AND used = 0", (row["user_id"],))
     db.commit()
     return jsonify({"ok": True, "message": "Password updated successfully. You can now sign in."}), 200

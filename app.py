@@ -22,6 +22,7 @@ from routes.products import products_bp, upload_product_image, upload_product_im
 from routes.returns import returns_bp
 from routes.reviews import reviews_bp
 from routes.sellers import sellers_bp
+from services.email_service import get_email_config_status
 from services.media import MAX_REQUEST_BYTES, configure_cloudinary, get_upload_config_status
 
 
@@ -252,6 +253,11 @@ def create_app(test_config=None):
     @require_admin
     def admin_upload_status():
         return jsonify(get_upload_config_status())
+
+    @app.route("/api/admin/email-status", methods=["GET"])
+    @require_admin
+    def admin_email_status():
+        return jsonify(get_email_config_status())
 
     @app.route("/api/health", methods=["GET"])
     def health_check():
