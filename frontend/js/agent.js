@@ -64,6 +64,88 @@ function formatStatusLabel(status) {
     return String(status || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function recommendedActionMeta(action) {
+    if (action === "approve_live") {
+        return {
+            label: "Approve Live",
+            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30"
+        };
+    }
+    if (action === "request_edit") {
+        return {
+            label: "Request Edit",
+            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] border border-[#E5A93B]/30"
+        };
+    }
+    if (action === "hold") {
+        return {
+            label: "Hold",
+            cls: "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30"
+        };
+    }
+    if (action === "approve_dispatch") {
+        return {
+            label: "Approve Dispatch",
+            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30"
+        };
+    }
+    if (action === "hold_and_verify") {
+        return {
+            label: "Hold & Verify",
+            cls: "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30"
+        };
+    }
+    return null;
+}
+
+function isSafeHttpsUrl(raw) {
+    if (typeof raw !== "string") return false;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 1000) return false;
+    try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === "https:" && Boolean(parsed.hostname);
+    } catch {
+        return false;
+    }
+}
+
+function buildAuditedImagesStrip(imageUrls, visionDegraded = false) {
+    const safeUrls = (Array.isArray(imageUrls) ? imageUrls : []).filter(isSafeHttpsUrl).slice(0, 2);
+    if (safeUrls.length === 0) return null;
+
+    const box = el(
+        "div",
+        "rounded-xl bg-[#E4E4EC]/35 dark:bg-[#1E1E2E]/50 border border-[#D6D6E2] dark:border-white/10 p-3 space-y-2"
+    );
+    const headerRow = el("div", "flex flex-wrap items-center gap-2");
+    headerRow.appendChild(
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "Audited Image(s)")
+    );
+    if (visionDegraded) {
+        headerRow.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                "Text-only fallback — verify image manually"
+            )
+        );
+    }
+    box.appendChild(headerRow);
+    const row = el("div", "flex flex-wrap items-center gap-2");
+    safeUrls.forEach((url, idx) => {
+        const img = document.createElement("img");
+        img.src = url.trim();
+        img.alt = `Audited product image ${idx + 1}`;
+        img.loading = "lazy";
+        img.referrerPolicy = "no-referrer";
+        img.className = "w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-white/15 bg-white dark:bg-[#151522]";
+        row.appendChild(img);
+    });
+    box.appendChild(row);
+    return box;
+}
+
 export function switchAdminTab(tab) {
     activeAdminTab = tab === "ai" ? "ai" : "overview";
     const overviewPanel = document.getElementById("admin-tab-overview");
@@ -91,8 +173,9 @@ export function switchAdminTab(tab) {
 }
 
 export async function draftProductWithAI(productId, skill = "listing_seo") {
+    const isPolicy = skill === "listing_policy";
     try {
-        showToast("Drafting AI suggestion...");
+        showToast(isPolicy ? "Running multimodal policy audit..." : "Drafting AI SEO suggestion...");
         const data = await api("/api/agent/tasks/draft", {
             method: "POST",
             body: JSON.stringify({
@@ -103,22 +186,22 @@ export async function draftProductWithAI(productId, skill = "listing_seo") {
         });
         const task = data.task;
         if (!task) {
-            showToast("Draft task created.");
+            showToast(isPolicy ? "Policy audit task created." : "Draft task created.");
             return;
         }
         if (task.status === "fallback_manual") {
-            const msg = task.output?.message || "AI fallback recorded — manual review ready.";
+            const msg = task.output?.message || (isPolicy ? "Policy audit fallback recorded — manual review ready." : "AI fallback recorded — manual review ready.");
             showToast(msg);
         } else if (task.status === "escalated") {
-            showToast(`Task #${task.id} escalated for admin review.`);
+            showToast(isPolicy ? `Policy audit #${task.id} escalated for admin review.` : `Task #${task.id} escalated for admin review.`);
         } else {
-            showToast(`AI draft #${task.id} ready for review.`);
+            showToast(isPolicy ? `Policy audit #${task.id} ready for review.` : `AI draft #${task.id} ready for review.`);
         }
         if (state.user?.role === "admin") {
             switchAdminTab("ai");
         }
     } catch (err) {
-        showToast(err.message || "Failed to draft AI suggestion.");
+        showToast(err.message || (isPolicy ? "Failed to run policy audit." : "Failed to draft AI suggestion."));
     }
 }
 
@@ -238,7 +321,8 @@ function buildFiltersBar() {
     for (const [val, label] of [
         ["", "All skills"],
         ["listing_seo", "Listing SEO"],
-        ["listing_policy", "Listing Policy"]
+        ["listing_policy", "Listing Policy"],
+        ["order_risk", "Order Risk (COD)"]
     ]) {
         const opt = el("option", "", label);
         opt.value = val;
@@ -355,6 +439,138 @@ function buildGroundingStrip(task) {
     return box;
 }
 
+function buildCodTriageBar() {
+    const bar = el(
+        "div",
+        "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
+    );
+
+    const left = el("div", "min-w-0");
+    left.appendChild(el("div", "text-xs font-extrabold text-[#0C0C14] dark:text-white", "Triage COD Order"));
+    left.appendChild(
+        el(
+            "div",
+            "text-[11px] text-slate-500 dark:text-[#9E9EB3]",
+            "Deterministic-first risk check (LLM invoked only on borderline scores)."
+        )
+    );
+    bar.appendChild(left);
+
+    const form = el("div", "flex flex-wrap items-center gap-2 w-full sm:w-auto");
+    const orderInput = el(
+        "input",
+        "flex-1 sm:w-48 min-w-[160px] px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+    );
+    orderInput.type = "text";
+    orderInput.placeholder = "Order ID (e.g. SE-123456)";
+    orderInput.setAttribute("aria-label", "COD Order ID");
+
+    const triageBtn = el(
+        "button",
+        "min-h-[36px] px-4 py-1.5 rounded-full bg-[#642444] hover:bg-[#822F59] text-white text-xs font-bold cursor-pointer whitespace-nowrap",
+        "Run COD Triage"
+    );
+    triageBtn.type = "button";
+
+    const runTriage = async () => {
+        const oid = orderInput.value.trim();
+        if (!oid) {
+            showToast("Enter a COD Order ID first.");
+            return;
+        }
+        triageBtn.disabled = true;
+        try {
+            showToast(`Running COD triage for ${oid}...`);
+            const data = await api(`/api/agent/orders/${encodeURIComponent(oid)}/triage`, {
+                method: "POST",
+                body: JSON.stringify({ idempotency_key: `ui-cod-${oid}-${Date.now()}` })
+            });
+            const task = data.task;
+            if (task?.status === "fallback_manual") {
+                showToast(task.output?.message || `COD triage #${task.id} queued for manual review.`);
+            } else {
+                showToast(`COD triage #${task?.id || ""} complete.`);
+            }
+            orderInput.value = "";
+            const aiPanel = document.getElementById("admin-tab-ai");
+            if (aiPanel) await renderAIReviewQueue(aiPanel);
+        } catch (err) {
+            showToast(err.message || "COD triage failed.");
+        } finally {
+            triageBtn.disabled = false;
+        }
+    };
+
+    triageBtn.addEventListener("click", runTriage);
+    orderInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            runTriage();
+        }
+    });
+
+    form.appendChild(orderInput);
+    form.appendChild(triageBtn);
+    bar.appendChild(form);
+    return bar;
+}
+
+function buildOrderRiskBox(snapshot, out) {
+    const box = el(
+        "div",
+        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]/60 border border-[#D6D6E2] dark:border-white/10 p-3.5 space-y-2.5"
+    );
+    box.appendChild(
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "COD Risk Signals (Non-PII)")
+    );
+
+    const grid = el("div", "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2");
+    const addMetric = (label, value, ok = null) => {
+        const cell = el("div", "rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 px-2.5 py-2");
+        cell.appendChild(el("div", "text-[10px] text-slate-500 dark:text-[#9E9EB3]", label));
+        const valCls =
+            ok === true
+                ? "text-xs font-bold text-[#0F7650] dark:text-[#2ECC8B] tabular-nums"
+                : ok === false
+                    ? "text-xs font-bold text-[#E05263] tabular-nums"
+                    : "text-xs font-bold text-[#0C0C14] dark:text-white tabular-nums";
+        cell.appendChild(el("div", valCls, value));
+        grid.appendChild(cell);
+    };
+
+    addMetric("COD Total", `₹${snapshot.total ?? "—"}`);
+    addMetric("Items / Qty", `${snapshot.item_count ?? 0} / ${snapshot.total_qty ?? 0}`);
+    addMetric("Pincode", snapshot.has_valid_pin ? "Valid" : "Invalid/Missing", Boolean(snapshot.has_valid_pin));
+    addMetric("Phone", snapshot.has_valid_phone ? "Valid" : "Invalid/Missing", Boolean(snapshot.has_valid_phone));
+    const addrOk = Boolean(snapshot.has_city) && Number(snapshot.street_length || 0) >= 10;
+    addMetric("Address", addrOk ? `${snapshot.city || "OK"} (${snapshot.street_length})` : "Incomplete", addrOk);
+    addMetric("Prior Cancels", `${snapshot.prior_cancelled_count ?? 0} / ${snapshot.prior_order_count ?? 0}`, Number(snapshot.prior_cancelled_count || 0) === 0);
+    box.appendChild(grid);
+
+    const rules = Array.isArray(out.deterministic_rules) ? out.deterministic_rules : [];
+    if (rules.length > 0) {
+        const ruleRow = el("div", "flex flex-wrap items-center gap-1.5");
+        ruleRow.appendChild(el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Rules:"));
+        for (const r of rules) {
+            ruleRow.appendChild(
+                el("span", "px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/10", r)
+            );
+        }
+        box.appendChild(ruleRow);
+    }
+
+    const reasons = Array.isArray(out.reasons) ? out.reasons : [];
+    if (reasons.length > 0) {
+        const list = el("ul", "list-disc list-inside space-y-1 text-xs text-[#0C0C14] dark:text-[#E4E4EC]");
+        for (const reason of reasons) {
+            list.appendChild(el("li", "", reason));
+        }
+        box.appendChild(list);
+    }
+
+    return box;
+}
+
 function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
     const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-3");
 
@@ -402,10 +618,55 @@ function buildTaskCard(task) {
     titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle(task.status)}`, formatStatusLabel(task.status)));
     headLeft.appendChild(titleLine);
 
-    const metaLine = `Product #${task.entity_id ?? "—"} • ${task.input_snapshot?.name || "Untitled"} • ${task.created_at || ""}`;
+    const out = task.output || {};
+    const cur = task.input_snapshot || {};
+    const isOrderRisk = task.skill === "order_risk";
+
+    const metaLine = isOrderRisk
+        ? `Order ${cur.order_id || "—"} • COD ₹${cur.total ?? "—"} • ${task.created_at || ""}`
+        : `Product #${task.entity_id ?? "—"} • ${cur.name || "Untitled"} • ${task.created_at || ""}`;
     headLeft.appendChild(el("div", "text-xs text-slate-500 dark:text-[#9E9EB3] break-words", metaLine));
 
     const headRight = el("div", "flex flex-wrap items-center gap-1.5");
+    const recMeta = recommendedActionMeta(out.recommended_action);
+    if (recMeta) {
+        headRight.appendChild(
+            el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${recMeta.cls}`, recMeta.label)
+        );
+    }
+    if (isOrderRisk) {
+        const modeLabel =
+            out.mode === "borderline_llm"
+                ? "Borderline LLM"
+                : out.mode === "deterministic_fallback"
+                    ? "Fallback"
+                    : "Deterministic";
+        headRight.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+                modeLabel
+            )
+        );
+        if (out.risk_score !== undefined && out.risk_score !== null) {
+            headRight.appendChild(
+                el(
+                    "span",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+                    `Risk Score: ${out.risk_score}/100`
+                )
+            );
+        }
+    }
+    if (out.router?.used_vision_fallback) {
+        headRight.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/25 dark:border-[#D9B06C]/30",
+                "Vision fallback"
+            )
+        );
+    }
     const confLabel = task.confidence !== null && task.confidence !== undefined ? `${Math.round(task.confidence * 100)}% conf` : "No conf";
     headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${confidencePillStyle(task.confidence)}`, confLabel));
     headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${riskBadgeStyle(task.risk_level)}`, `${task.risk_level || "low"} risk`));
@@ -431,7 +692,6 @@ function buildTaskCard(task) {
     }
 
     // Summary / fallback / policy notes (strictly textContent)
-    const out = task.output || {};
     const summaryText = out.seo_summary || out.message || out.notes || "";
     if (summaryText) {
         card.appendChild(el("p", "text-xs text-slate-600 dark:text-[#E4E4EC] leading-relaxed", summaryText));
@@ -447,6 +707,79 @@ function buildTaskCard(task) {
         card.appendChild(violBox);
     }
 
+    const canDecide = DECIDABLE_STATUSES.has(task.status);
+    const demoLocked = isDemoAdminSession() || Boolean(cachedHealth?.demo_admin_lockdown);
+
+    if (isOrderRisk) {
+        card.appendChild(buildOrderRiskBox(cur, out));
+
+        if (!canDecide) {
+            const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9E9EB3] pt-1");
+            const opsDecision = task.applied_patch?.ops_decision ? ` (${formatStatusLabel(task.applied_patch.ops_decision)})` : "";
+            doneLine.textContent = `Decision recorded: ${formatStatusLabel(task.status)}${opsDecision}${task.reviewed_at ? ` at ${task.reviewed_at}` : ""}${task.review_note ? ` — ${task.review_note}` : ""}`;
+            card.appendChild(doneLine);
+            return card;
+        }
+
+        const noteInput = el(
+            "input",
+            "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+        );
+        noteInput.type = "text";
+        noteInput.placeholder = "Optional reviewer note...";
+
+        const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-white/10");
+        actions.appendChild(noteInput);
+
+        const btnRow = el("div", "flex flex-wrap items-center gap-2 shrink-0");
+        const approveDispatchBtn = el(
+            "button",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer",
+            "Approve Dispatch"
+        );
+        approveDispatchBtn.type = "button";
+        approveDispatchBtn.addEventListener("click", () => submitTaskDecision(task.id, "approve", null, noteInput.value.trim()));
+
+        const holdVerifyBtn = el(
+            "button",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#E05263]/40 hover:bg-[#E05263]/10 text-[#E05263] text-xs font-bold cursor-pointer",
+            "Hold & Verify"
+        );
+        holdVerifyBtn.type = "button";
+        holdVerifyBtn.addEventListener("click", () => submitTaskDecision(task.id, "reject", null, noteInput.value.trim()));
+
+        if (demoLocked) {
+            for (const b of [approveDispatchBtn, holdVerifyBtn]) {
+                b.title = "Demo Admin cannot decide AI tasks (HTTP 403).";
+                b.classList.add("opacity-70");
+            }
+        }
+        btnRow.appendChild(approveDispatchBtn);
+        btnRow.appendChild(holdVerifyBtn);
+        actions.appendChild(btnRow);
+        card.appendChild(actions);
+        return card;
+    }
+
+    // Read-only audited product image thumbnails for listing_policy
+    const visionDegraded =
+        Boolean(out.router?.vision_degraded_to_text) ||
+        (Array.isArray(task.flags) && task.flags.includes("vision_unavailable_text_only"));
+    if (task.skill === "listing_policy" && Array.isArray(cur.image_urls)) {
+        const auditedStrip = buildAuditedImagesStrip(cur.image_urls, visionDegraded);
+        if (auditedStrip) {
+            card.appendChild(auditedStrip);
+        } else if (visionDegraded) {
+            card.appendChild(
+                el(
+                    "span",
+                    "inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                    "Text-only fallback — verify image manually"
+                )
+            );
+        }
+    }
+
     // Read-only catalog grounding strip (brand, category, specs, variants)
     const groundingStrip = buildGroundingStrip(task);
     if (groundingStrip) {
@@ -454,7 +787,6 @@ function buildTaskCard(task) {
     }
 
     // Diff view: Current vs Proposed (editable)
-    const cur = task.input_snapshot || {};
     const prop = task.proposed_patch || {};
     const nameRow = buildDiffRow("Title", cur.name || "", prop.name ?? cur.name ?? "", false);
     const descRow = buildDiffRow("Description", cur.description || "", prop.description ?? cur.description ?? "", true);
@@ -462,9 +794,6 @@ function buildTaskCard(task) {
     card.appendChild(nameRow.grid);
     card.appendChild(descRow.grid);
     card.appendChild(tagsRow.grid);
-
-    const canDecide = DECIDABLE_STATUSES.has(task.status);
-    const demoLocked = isDemoAdminSession() || Boolean(cachedHealth?.demo_admin_lockdown);
 
     if (!canDecide) {
         const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9E9EB3] pt-1");
@@ -548,6 +877,7 @@ export async function renderAIReviewQueue(container) {
         clearNode(container);
         const wrapper = el("div", "space-y-4");
         wrapper.appendChild(buildHealthBanner(health));
+        wrapper.appendChild(buildCodTriageBar());
         wrapper.appendChild(buildFiltersBar());
 
         const tasks = Array.isArray(queueData?.tasks) ? queueData.tasks : [];
@@ -561,7 +891,7 @@ export async function renderAIReviewQueue(container) {
                 el(
                     "p",
                     "text-xs text-slate-500 dark:text-[#9E9EB3] mt-1",
-                    "Use \"Draft with AI\" on any product row in Inventory Management to queue an SEO or policy draft."
+                    "Use \"Draft with AI\" or \"Policy Audit\" on any product row in Inventory Management to queue an SEO or multimodal policy review."
                 )
             );
             wrapper.appendChild(empty);
