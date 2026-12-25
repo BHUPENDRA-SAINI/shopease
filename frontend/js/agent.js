@@ -150,8 +150,9 @@ export function switchAdminTab(tab) {
 }
 
 export async function draftProductWithAI(productId, skill = "listing_seo") {
+    const isPolicy = skill === "listing_policy";
     try {
-        showToast("Drafting AI suggestion...");
+        showToast(isPolicy ? "Running multimodal policy audit..." : "Drafting AI SEO suggestion...");
         const data = await api("/api/agent/tasks/draft", {
             method: "POST",
             body: JSON.stringify({
@@ -162,22 +163,22 @@ export async function draftProductWithAI(productId, skill = "listing_seo") {
         });
         const task = data.task;
         if (!task) {
-            showToast("Draft task created.");
+            showToast(isPolicy ? "Policy audit task created." : "Draft task created.");
             return;
         }
         if (task.status === "fallback_manual") {
-            const msg = task.output?.message || "AI fallback recorded — manual review ready.";
+            const msg = task.output?.message || (isPolicy ? "Policy audit fallback recorded — manual review ready." : "AI fallback recorded — manual review ready.");
             showToast(msg);
         } else if (task.status === "escalated") {
-            showToast(`Task #${task.id} escalated for admin review.`);
+            showToast(isPolicy ? `Policy audit #${task.id} escalated for admin review.` : `Task #${task.id} escalated for admin review.`);
         } else {
-            showToast(`AI draft #${task.id} ready for review.`);
+            showToast(isPolicy ? `Policy audit #${task.id} ready for review.` : `AI draft #${task.id} ready for review.`);
         }
         if (state.user?.role === "admin") {
             switchAdminTab("ai");
         }
     } catch (err) {
-        showToast(err.message || "Failed to draft AI suggestion.");
+        showToast(err.message || (isPolicy ? "Failed to run policy audit." : "Failed to draft AI suggestion."));
     }
 }
 
@@ -643,7 +644,7 @@ export async function renderAIReviewQueue(container) {
                 el(
                     "p",
                     "text-xs text-slate-500 dark:text-[#9E9EB3] mt-1",
-                    "Use \"Draft with AI\" on any product row in Inventory Management to queue an SEO or policy draft."
+                    "Use \"Draft with AI\" or \"Policy Audit\" on any product row in Inventory Management to queue an SEO or multimodal policy review."
                 )
             );
             wrapper.appendChild(empty);

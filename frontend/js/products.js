@@ -947,6 +947,7 @@ export async function renderAdminDashboard() {
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-2">
                             <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#642444]/35 border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Draft with AI</button>
+                            <button onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#E5A93B]/20 border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#D9B06C] cursor-pointer">Policy Audit</button>
                             <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
                             <button onclick="deleteProduct(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
                         </div>
