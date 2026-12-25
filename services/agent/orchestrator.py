@@ -6,8 +6,10 @@ Guarantees:
 - PII redaction + random-nonce XML wrapping + prompt-injection heuristics before LLM calls.
 """
 
+import ipaddress
 import json
 import secrets
+from urllib.parse import urlparse
 from config import get_agent_config
 from services.agent import repository
 from services.agent.llm_client import LLMClientError, OpenRouterClient
@@ -19,6 +21,75 @@ from services.agent.schemas import (
     extract_strict_json,
 )
 from services.agent.skills import get_skill
+
+
+def _is_safe_public_https_url(raw_url):
+    """Allow only public https:// image URLs with a non-empty hostname (SSRF guard)."""
+    if not isinstance(raw_url, str):
+        return False
+    url = raw_url.strip()
+    if not url or len(url) > 1000:
+        return False
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    if parsed.scheme.lower() != "https":
+        return False
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return False
+    if host == "localhost" or host.endswith(".localhost") or host in ("0.0.0.0", "::1"):
+        return False
+    if host.startswith(("127.", "10.", "192.168.", "169.254.")):
+        return False
+    try:
+        addr = ipaddress.ip_address(host)
+        if addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_unspecified or addr.is_reserved:
+            return False
+    except ValueError:
+        pass
+    return True
+
+
+def _extract_safe_image_urls(product_row, max_images=2):
+    """Collect up to `max_images` deduplicated safe public https:// image URLs."""
+    keys = product_row.keys()
+    candidates = []
+
+    if "image" in keys and product_row["image"]:
+        candidates.append(product_row["image"])
+
+    raw_images = product_row["images"] if "images" in keys else None
+    if isinstance(raw_images, (list, tuple)):
+        candidates.extend(raw_images)
+    elif isinstance(raw_images, str):
+        stripped = raw_images.strip()
+        if stripped:
+            loaded = None
+            if stripped.startswith("["):
+                try:
+                    loaded = json.loads(stripped)
+                except (TypeError, ValueError):
+                    loaded = None
+            if isinstance(loaded, list):
+                candidates.extend(loaded)
+            else:
+                candidates.extend(part.strip() for part in stripped.split(",") if part.strip())
+
+    safe_urls = []
+    seen = set()
+    for item in candidates:
+        if not isinstance(item, str):
+            continue
+        url = item.strip()
+        if not _is_safe_public_https_url(url) or url in seen:
+            continue
+        seen.add(url)
+        safe_urls.append(url)
+        if len(safe_urls) >= max_images:
+            break
+    return safe_urls
 
 
 def build_product_snapshot(product_row):
@@ -50,6 +121,7 @@ def build_product_snapshot(product_row):
         "description": product_row["description"] or "",
         "specs": specs,
         "variants": variants,
+        "image_urls": _extract_safe_image_urls(product_row, max_images=2),
     }
 
 
@@ -268,22 +340,27 @@ def run_draft_task(
     exec_model = cfg["reasoning_model"] if use_reasoning else cfg["draft_model"]
     exec_stage = "reasoning" if use_reasoning else ("policy" if chosen_skill_name == "listing_policy" else "draft")
 
-    messages = skill.build_messages(snapshot, wrapped_xml, nonce)
-    try:
-        exec_res = client.chat_json(model=exec_model, messages=messages, max_tokens=4000, temperature=0.1)
-    except LLMClientError as exc:
+    image_urls = snapshot.get("image_urls") or []
+    has_images = chosen_skill_name == "listing_policy" and bool(image_urls)
+    used_vision_fallback = False
+    fallback_model = (cfg.get("vision_fallback_model") or "").strip()
+
+    def _record_exec_failure(failed_model, exc):
         err_status = getattr(exc, "status_code", "error")
         err_detail = str(exc)[:300]
         repository.record_run(
             db,
             task_id=task_id,
             stage=exec_stage,
-            model=exec_model,
+            model=failed_model,
             status=err_status if err_status in ("timeout", "rate_limited", "bad_json", "missing_key", "error") else "error",
             latency_ms=int(getattr(exc, "latency_ms", 0) or 0),
             error_code=err_status,
             error_detail=err_detail,
         )
+        return err_status, err_detail
+
+    def _finish_exec_fallback(err_status, err_detail):
         updated = repository.update_task_result(
             db,
             task_id,
@@ -298,6 +375,26 @@ def run_draft_task(
         )
         runs = repository.get_runs_for_task(db, task_id)
         return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 202, False
+
+    messages = skill.build_messages(snapshot, wrapped_xml, nonce)
+    try:
+        exec_res = client.chat_json(model=exec_model, messages=messages, max_tokens=4000, temperature=0.1)
+    except LLMClientError as exc:
+        err_status, err_detail = _record_exec_failure(exec_model, exc)
+        can_try_vision_fallback = (
+            has_images
+            and fallback_model
+            and fallback_model != exec_model
+            and repository.get_daily_cost_usd(db) < cfg["daily_cost_cap_usd"]
+        )
+        if not can_try_vision_fallback:
+            return _finish_exec_fallback(err_status, err_detail)
+        try:
+            exec_res = client.chat_json(model=fallback_model, messages=messages, max_tokens=4000, temperature=0.1)
+            used_vision_fallback = True
+        except LLMClientError as fb_exc:
+            fb_status, fb_detail = _record_exec_failure(fallback_model, fb_exc)
+            return _finish_exec_fallback(fb_status, fb_detail)
 
     try:
         raw_obj = extract_strict_json(exec_res["content"])
@@ -351,6 +448,10 @@ def run_draft_task(
             combined_flags.append(f)
     if route_decision["escalate_to_reasoning"] and use_reasoning and "routed_reasoning" not in combined_flags:
         combined_flags.append("routed_reasoning")
+    if used_vision_fallback and "vision_fallback_used" not in combined_flags:
+        combined_flags.append("vision_fallback_used")
+    if chosen_skill_name == "listing_policy" and not image_urls and "no_product_image" not in combined_flags:
+        combined_flags.append("no_product_image")
 
     risk_level = skill.compute_risk_level(validated, extra_flags=injection_flags)
     final_status = "draft_ready"
@@ -369,6 +470,8 @@ def run_draft_task(
         "reason": route_decision["reason"],
         "used_reasoning_model": use_reasoning,
         "model": exec_res["model"],
+        "images_audited": len(image_urls),
+        "used_vision_fallback": used_vision_fallback,
     }
 
     updated = repository.update_task_result(

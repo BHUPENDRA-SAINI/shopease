@@ -64,6 +64,65 @@ function formatStatusLabel(status) {
     return String(status || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function recommendedActionMeta(action) {
+    if (action === "approve_live") {
+        return {
+            label: "Approve Live",
+            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30"
+        };
+    }
+    if (action === "request_edit") {
+        return {
+            label: "Request Edit",
+            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] border border-[#E5A93B]/30"
+        };
+    }
+    if (action === "hold") {
+        return {
+            label: "Hold",
+            cls: "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30"
+        };
+    }
+    return null;
+}
+
+function isSafeHttpsUrl(raw) {
+    if (typeof raw !== "string") return false;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 1000) return false;
+    try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === "https:" && Boolean(parsed.hostname);
+    } catch {
+        return false;
+    }
+}
+
+function buildAuditedImagesStrip(imageUrls) {
+    const safeUrls = (Array.isArray(imageUrls) ? imageUrls : []).filter(isSafeHttpsUrl).slice(0, 2);
+    if (safeUrls.length === 0) return null;
+
+    const box = el(
+        "div",
+        "rounded-xl bg-[#E4E4EC]/35 dark:bg-[#1E1E2E]/50 border border-[#D6D6E2] dark:border-white/10 p-3 space-y-2"
+    );
+    box.appendChild(
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "Audited Image(s)")
+    );
+    const row = el("div", "flex flex-wrap items-center gap-2");
+    safeUrls.forEach((url, idx) => {
+        const img = document.createElement("img");
+        img.src = url.trim();
+        img.alt = `Audited product image ${idx + 1}`;
+        img.loading = "lazy";
+        img.referrerPolicy = "no-referrer";
+        img.className = "w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-white/15 bg-white dark:bg-[#151522]";
+        row.appendChild(img);
+    });
+    box.appendChild(row);
+    return box;
+}
+
 export function switchAdminTab(tab) {
     activeAdminTab = tab === "ai" ? "ai" : "overview";
     const overviewPanel = document.getElementById("admin-tab-overview");
@@ -405,7 +464,24 @@ function buildTaskCard(task) {
     const metaLine = `Product #${task.entity_id ?? "—"} • ${task.input_snapshot?.name || "Untitled"} • ${task.created_at || ""}`;
     headLeft.appendChild(el("div", "text-xs text-slate-500 dark:text-[#9E9EB3] break-words", metaLine));
 
+    const out = task.output || {};
+    const cur = task.input_snapshot || {};
     const headRight = el("div", "flex flex-wrap items-center gap-1.5");
+    const recMeta = recommendedActionMeta(out.recommended_action);
+    if (recMeta) {
+        headRight.appendChild(
+            el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${recMeta.cls}`, recMeta.label)
+        );
+    }
+    if (out.router?.used_vision_fallback) {
+        headRight.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/25 dark:border-[#D9B06C]/30",
+                "Vision fallback"
+            )
+        );
+    }
     const confLabel = task.confidence !== null && task.confidence !== undefined ? `${Math.round(task.confidence * 100)}% conf` : "No conf";
     headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${confidencePillStyle(task.confidence)}`, confLabel));
     headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${riskBadgeStyle(task.risk_level)}`, `${task.risk_level || "low"} risk`));
@@ -431,7 +507,6 @@ function buildTaskCard(task) {
     }
 
     // Summary / fallback / policy notes (strictly textContent)
-    const out = task.output || {};
     const summaryText = out.seo_summary || out.message || out.notes || "";
     if (summaryText) {
         card.appendChild(el("p", "text-xs text-slate-600 dark:text-[#E4E4EC] leading-relaxed", summaryText));
@@ -447,6 +522,14 @@ function buildTaskCard(task) {
         card.appendChild(violBox);
     }
 
+    // Read-only audited product image thumbnails for listing_policy
+    if (task.skill === "listing_policy" && Array.isArray(cur.image_urls)) {
+        const auditedStrip = buildAuditedImagesStrip(cur.image_urls);
+        if (auditedStrip) {
+            card.appendChild(auditedStrip);
+        }
+    }
+
     // Read-only catalog grounding strip (brand, category, specs, variants)
     const groundingStrip = buildGroundingStrip(task);
     if (groundingStrip) {
@@ -454,7 +537,6 @@ function buildTaskCard(task) {
     }
 
     // Diff view: Current vs Proposed (editable)
-    const cur = task.input_snapshot || {};
     const prop = task.proposed_patch || {};
     const nameRow = buildDiffRow("Title", cur.name || "", prop.name ?? cur.name ?? "", false);
     const descRow = buildDiffRow("Description", cur.description || "", prop.description ?? cur.description ?? "", true);

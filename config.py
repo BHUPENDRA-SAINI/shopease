@@ -147,6 +147,7 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 AGENT_ROUTER_MODEL = "google/gemini-2.0-flash-lite-001"
 AGENT_DRAFT_MODEL = "google/gemini-2.0-flash-001"
 AGENT_REASONING_MODEL = "anthropic/claude-3.5-sonnet"
+AGENT_VISION_FALLBACK_MODEL = "google/gemma-4-26b-a4b-it:free"
 AGENT_DAILY_COST_CAP_USD = 0.50
 AGENT_ROUTER_CONFIDENCE_MIN = 0.70
 AGENT_MAX_REQUESTS_PER_USER_HOUR = 20
@@ -190,6 +191,7 @@ def get_agent_config():
         "router_model": _clean_env("AGENT_ROUTER_MODEL") or AGENT_ROUTER_MODEL,
         "draft_model": _clean_env("AGENT_DRAFT_MODEL") or AGENT_DRAFT_MODEL,
         "reasoning_model": _clean_env("AGENT_REASONING_MODEL") or AGENT_REASONING_MODEL,
+        "vision_fallback_model": os.environ.get("AGENT_VISION_FALLBACK_MODEL", AGENT_VISION_FALLBACK_MODEL).strip(),
         "daily_cost_cap_usd": _parse_float_env("AGENT_DAILY_COST_CAP_USD", AGENT_DAILY_COST_CAP_USD, minimum=0.0),
         "router_confidence_min": _parse_float_env(
             "AGENT_ROUTER_CONFIDENCE_MIN", AGENT_ROUTER_CONFIDENCE_MIN, minimum=0.0, maximum=1.0

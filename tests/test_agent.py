@@ -78,6 +78,7 @@ def _policy_json(**overrides):
     base = {
         "policy_status": "warn",
         "risk_level": "medium",
+        "recommended_action": "request_edit",
         "violations": [
             {
                 "code": "medical_claim",
@@ -385,7 +386,10 @@ def test_prompt_injection_escalates_and_policy_block(app, monkeypatch):
         if json["model"] == "google/gemini-2.0-flash-lite-001":
             return _make_mock_http_response(_router_json(skill="listing_policy", confidence=0.90, escalate=True), model=json["model"])
         assert json["model"] == "anthropic/claude-3.5-sonnet"
-        return _make_mock_http_response(_policy_json(policy_status="block", risk_level="high"), model=json["model"])
+        return _make_mock_http_response(
+            _policy_json(policy_status="block", risk_level="high", recommended_action="hold"),
+            model=json["model"],
+        )
 
     monkeypatch.setattr(requests, "post", fake_post)
 
@@ -396,6 +400,7 @@ def test_prompt_injection_escalates_and_policy_block(app, monkeypatch):
     assert task["risk_level"] == "high"
     assert "prompt_injection_ignore" in task["flags"]
     assert "policy_block" in task["flags"]
+    assert "action_hold" in task["flags"]
 
 
 # ---------------------------------------------------------------------------
@@ -765,6 +770,209 @@ def test_tasks_list_returns_grounding_context_without_pii(app, monkeypatch):
     assert isinstance(rgc["specs"], list) and len(rgc["specs"]) > 0
     assert isinstance(rgc["variants"], list) and len(rgc["variants"]) > 0
     assert set(rgc.keys()) == {"brand", "category", "specs", "variants"}
+
+
+# ---------------------------------------------------------------------------
+# 6. Phase 2A: Multimodal listing_policy Audit & Vision Fallback
+# ---------------------------------------------------------------------------
+
+def test_build_product_snapshot_image_url_filtering_and_ssrf_guards():
+    from services.agent.orchestrator import build_product_snapshot
+
+    overlong_url = "https://cdn.example.com/" + ("a" * 1005)
+    row = {
+        "id": 42,
+        "name": "Test Audio",
+        "category": "Electronics",
+        "brand": "SoundCore",
+        "tags": "Audio",
+        "description": "Nice audio",
+        "specs_json": json.dumps(["BT 5.3"]),
+        "variants_json": json.dumps(["Black"]),
+        "image": "https://cdn.shopease.example/p1.jpg",
+        "images": json.dumps(
+            [
+                "https://cdn.shopease.example/p1.jpg",  # duplicate
+                "http://insecure.example.com/a.jpg",  # http rejected
+                "data:image/png;base64,iVBORw0KGgo=",  # data URI rejected
+                "file:///etc/passwd",  # file URI rejected
+                "https://localhost/secret.png",  # localhost rejected
+                "https://127.0.0.1/img.png",  # loopback rejected
+                "https://10.0.0.5/img.png",  # RFC1918 rejected
+                "https://192.168.1.10/img.png",  # RFC1918 rejected
+                "https://169.254.169.254/latest/meta-data",  # link-local rejected
+                "https://0.0.0.0/img.png",  # unspecified rejected
+                "https://[::1]/img.png",  # IPv6 loopback rejected
+                overlong_url,  # > 1000 chars rejected
+                "https://res.cloudinary.com/demo/image/upload/p2.webp",  # valid #2
+                "https://res.cloudinary.com/demo/image/upload/p3.webp",  # capped out
+            ]
+        ),
+    }
+    snap = build_product_snapshot(row)
+    assert snap["image_urls"] == [
+        "https://cdn.shopease.example/p1.jpg",
+        "https://res.cloudinary.com/demo/image/upload/p2.webp",
+    ]
+
+    # Comma-separated string in `images` also supported
+    row_csv = dict(row, image="", images="https://a.example/1.jpg, http://bad.example/2.jpg, https://b.example/3.jpg")
+    snap_csv = build_product_snapshot(row_csv)
+    assert snap_csv["image_urls"] == ["https://a.example/1.jpg", "https://b.example/3.jpg"]
+
+
+def test_listing_policy_multimodal_messages_and_no_image_flag(app, monkeypatch):
+    from services.agent.skills.listing_policy import ListingPolicySkill
+
+    skill = ListingPolicySkill()
+
+    # With images -> multimodal content array
+    msgs_img = skill.build_messages(
+        {"image_urls": ["https://cdn.example.com/1.jpg", "https://cdn.example.com/2.jpg"]},
+        "<untrusted_data_abc>hi</untrusted_data_abc>",
+        "abc",
+    )
+    user_content = msgs_img[1]["content"]
+    assert isinstance(user_content, list)
+    assert user_content[0]["type"] == "text"
+    assert user_content[1] == {"type": "image_url", "image_url": {"url": "https://cdn.example.com/1.jpg"}}
+    assert user_content[2] == {"type": "image_url", "image_url": {"url": "https://cdn.example.com/2.jpg"}}
+
+    # Without images -> plain string content
+    msgs_txt = skill.build_messages({"image_urls": []}, "<untrusted_data_abc>hi</untrusted_data_abc>", "abc")
+    assert isinstance(msgs_txt[1]["content"], str)
+    assert "No product images were attached" in msgs_txt[1]["content"]
+
+    # Orchestrator appends no_product_image flag when product has no safe https images
+    _enable_agent(monkeypatch)
+    seller_id = _seed_user(app, "noimg_seller@shopease.test", role="seller", name="NoImg Seller")
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    cur = db.execute(
+        """
+        INSERT INTO products
+            (name, category, price, mrp, rating, reviews_count, variants_json, image, images, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock, seller_id)
+        VALUES ('No Img Lamp', 'Home', 799, 999, 4.5, 1, '["Black"]', 'http://insecure.example/x.jpg', '', 'https://placehold.co/400', 'Plain lamp description.', '["LED"]', 1, 'Lumi', 2, '', '', 'Lamp', 5, ?)
+        RETURNING id
+        """,
+        (seller_id,),
+    )
+    pid = cur.fetchone()["id"]
+    db.commit()
+    db.close()
+
+    _seed_user(app, "noimg_admin@shopease.test", role="admin", name="NoImg Admin")
+    admin = _login_client(app, "noimg_admin@shopease.test")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        if json["model"] == "google/gemini-2.0-flash-lite-001":
+            return _make_mock_http_response(_router_json(skill="listing_policy", confidence=0.92, escalate=True), model=json["model"])
+        assert isinstance(json["messages"][1]["content"], str)
+        return _make_mock_http_response(
+            _policy_json(policy_status="pass", risk_level="low", recommended_action="approve_live", violations=[]),
+            model=json["model"],
+        )
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    res = admin.post("/api/agent/tasks/draft", json={"product_id": pid, "skill": "listing_policy"})
+    assert res.status_code == 201
+    task = res.get_json()["task"]
+    assert "no_product_image" in task["flags"]
+    assert task["output"]["router"]["images_audited"] == 0
+    assert task["output"]["router"]["used_vision_fallback"] is False
+
+
+def test_validate_listing_policy_recommended_action():
+    for valid_action in ("approve_live", "request_edit", "hold"):
+        validated = schemas.validate_listing_policy_output(_policy_json(recommended_action=valid_action))
+        assert validated["recommended_action"] == valid_action
+
+    missing = _policy_json()
+    del missing["recommended_action"]
+    with pytest.raises(schemas.SchemaValidationError, match="missing required keys"):
+        schemas.validate_listing_policy_output(missing)
+
+    with pytest.raises(schemas.SchemaValidationError, match="Invalid recommended_action"):
+        schemas.validate_listing_policy_output(_policy_json(recommended_action="auto_delete"))
+
+
+def test_vision_fallback_succeeds_after_primary_error(app, monkeypatch):
+    _enable_agent(monkeypatch, AGENT_VISION_FALLBACK_MODEL="google/gemma-4-26b-a4b-it:free")
+    _seed_user(app, "vf_admin@shopease.test", role="admin", name="VF Admin")
+    admin = _login_client(app, "vf_admin@shopease.test")
+
+    # Add a second https image to product 1
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    db.execute(
+        "UPDATE products SET images = ? WHERE id = 1",
+        (json.dumps(["https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&q=80", "https://res.cloudinary.com/demo/image/upload/angle2.jpg"]),),
+    )
+    db.commit()
+    db.close()
+
+    called_models = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        model = json["model"]
+        called_models.append(model)
+        if model == "google/gemini-2.0-flash-lite-001":
+            return _make_mock_http_response(_router_json(skill="listing_policy", confidence=0.92, escalate=True), model=model)
+        if model == "anthropic/claude-3.5-sonnet":
+            raise requests.Timeout("primary vision model timed out")
+        assert model == "google/gemma-4-26b-a4b-it:free"
+        assert isinstance(json["messages"][1]["content"], list)
+        return _make_mock_http_response(
+            _policy_json(policy_status="warn", risk_level="medium", recommended_action="request_edit"),
+            model=model,
+        )
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_policy"})
+    assert res.status_code == 202
+    task = res.get_json()["task"]
+    assert called_models == [
+        "google/gemini-2.0-flash-lite-001",
+        "anthropic/claude-3.5-sonnet",
+        "google/gemma-4-26b-a4b-it:free",
+    ]
+    assert task["output"]["router"]["used_vision_fallback"] is True
+    assert task["output"]["router"]["images_audited"] == 2
+    assert "vision_fallback_used" in task["flags"]
+    assert "action_request_edit" in task["flags"]
+    # Router + failed primary + succeeded fallback = 3 runs
+    assert len(task["runs"]) == 3
+    assert task["runs"][1]["model"] == "anthropic/claude-3.5-sonnet"
+    assert task["runs"][1]["status"] == "timeout"
+    assert task["runs"][2]["model"] == "google/gemma-4-26b-a4b-it:free"
+    assert task["runs"][2]["status"] == "ok"
+
+
+def test_vision_fallback_double_failure_degrades_to_manual(app, monkeypatch):
+    _enable_agent(monkeypatch, AGENT_VISION_FALLBACK_MODEL="google/gemma-4-26b-a4b-it:free")
+    _seed_user(app, "vf2_admin@shopease.test", role="admin", name="VF2 Admin")
+    admin = _login_client(app, "vf2_admin@shopease.test")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        model = json["model"]
+        if model == "google/gemini-2.0-flash-lite-001":
+            return _make_mock_http_response(_router_json(skill="listing_policy", confidence=0.92, escalate=True), model=model)
+        return _make_mock_http_response({}, status_code=429)
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_policy"})
+    assert res.status_code == 202
+    task = res.get_json()["task"]
+    assert task["status"] == "fallback_manual"
+    # Router (ok) + primary (rate_limited) + fallback (rate_limited) = 3 runs
+    assert len(task["runs"]) == 3
+    assert task["runs"][0]["status"] == "ok"
+    assert task["runs"][1]["model"] == "anthropic/claude-3.5-sonnet"
+    assert task["runs"][1]["status"] == "rate_limited"
+    assert task["runs"][2]["model"] == "google/gemma-4-26b-a4b-it:free"
+    assert task["runs"][2]["status"] == "rate_limited"
+
 
 
 
