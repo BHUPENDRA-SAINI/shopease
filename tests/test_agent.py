@@ -955,15 +955,57 @@ def test_vision_fallback_succeeds_after_primary_error(app, monkeypatch):
     assert task["runs"][1]["status"] == "ok"
 
 
-def test_vision_fallback_double_failure_degrades_to_manual(app, monkeypatch):
+def test_vision_fallback_double_failure_degrades_to_text_only(app, monkeypatch):
     _enable_agent(monkeypatch, AGENT_VISION_FALLBACK_MODEL="google/gemma-4-26b-a4b-it:free")
     _seed_user(app, "vf2_admin@shopease.test", role="admin", name="VF2 Admin")
     admin = _login_client(app, "vf2_admin@shopease.test")
 
+    calls = []
+
     def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append(json)
         model = json["model"]
-        if model == "google/gemini-2.0-flash-lite-001":
-            return _make_mock_http_response(_router_json(skill="listing_policy", confidence=0.92, escalate=True), model=model)
+        user_content = json["messages"][1]["content"]
+        if isinstance(user_content, list):
+            # Both vision attempts fail (primary + vision fallback)
+            return _make_mock_http_response({}, status_code=429)
+        # 3rd call must be text-only on draft_model with plain str content
+        assert model == "google/gemini-2.0-flash-001"
+        assert isinstance(user_content, str)
+        assert "No product images were attached" in user_content
+        return _make_mock_http_response(
+            _policy_json(policy_status="warn", risk_level="medium", recommended_action="request_edit"),
+            model=model,
+        )
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_policy"})
+    assert res.status_code == 202
+    task = res.get_json()["task"]
+    assert task["status"] == "escalated"
+    assert [c["model"] for c in calls] == [
+        "anthropic/claude-3.5-sonnet",
+        "google/gemma-4-26b-a4b-it:free",
+        "google/gemini-2.0-flash-001",
+    ]
+    assert task["output"]["router"]["images_audited"] == 0
+    assert task["output"]["router"]["vision_degraded_to_text"] is True
+    assert "vision_unavailable_text_only" in task["flags"]
+    assert len(task["runs"]) == 3
+    assert task["runs"][0]["status"] == "rate_limited"
+    assert task["runs"][1]["status"] == "rate_limited"
+    assert task["runs"][2]["model"] == "google/gemini-2.0-flash-001"
+    assert task["runs"][2]["stage"] == "policy"
+    assert task["runs"][2]["status"] == "ok"
+
+
+def test_vision_fallback_triple_failure_degrades_to_manual(app, monkeypatch):
+    _enable_agent(monkeypatch, AGENT_VISION_FALLBACK_MODEL="google/gemma-4-26b-a4b-it:free")
+    _seed_user(app, "vf3_admin@shopease.test", role="admin", name="VF3 Admin")
+    admin = _login_client(app, "vf3_admin@shopease.test")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
         return _make_mock_http_response({}, status_code=429)
 
     monkeypatch.setattr(requests, "post", fake_post)
@@ -972,12 +1014,15 @@ def test_vision_fallback_double_failure_degrades_to_manual(app, monkeypatch):
     assert res.status_code == 202
     task = res.get_json()["task"]
     assert task["status"] == "fallback_manual"
-    # Explicit skill bypasses router: primary (rate_limited) + fallback (rate_limited) = 2 runs
-    assert len(task["runs"]) == 2
+    # Primary vision + vision fallback + text-only fallback = 3 failed runs
+    assert len(task["runs"]) == 3
     assert task["runs"][0]["model"] == "anthropic/claude-3.5-sonnet"
     assert task["runs"][0]["status"] == "rate_limited"
     assert task["runs"][1]["model"] == "google/gemma-4-26b-a4b-it:free"
     assert task["runs"][1]["status"] == "rate_limited"
+    assert task["runs"][2]["model"] == "google/gemini-2.0-flash-001"
+    assert task["runs"][2]["stage"] == "policy"
+    assert task["runs"][2]["status"] == "rate_limited"
 
 
 # ---------------------------------------------------------------------------

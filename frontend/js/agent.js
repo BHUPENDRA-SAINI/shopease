@@ -110,7 +110,7 @@ function isSafeHttpsUrl(raw) {
     }
 }
 
-function buildAuditedImagesStrip(imageUrls) {
+function buildAuditedImagesStrip(imageUrls, visionDegraded = false) {
     const safeUrls = (Array.isArray(imageUrls) ? imageUrls : []).filter(isSafeHttpsUrl).slice(0, 2);
     if (safeUrls.length === 0) return null;
 
@@ -118,9 +118,20 @@ function buildAuditedImagesStrip(imageUrls) {
         "div",
         "rounded-xl bg-[#E4E4EC]/35 dark:bg-[#1E1E2E]/50 border border-[#D6D6E2] dark:border-white/10 p-3 space-y-2"
     );
-    box.appendChild(
+    const headerRow = el("div", "flex flex-wrap items-center gap-2");
+    headerRow.appendChild(
         el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "Audited Image(s)")
     );
+    if (visionDegraded) {
+        headerRow.appendChild(
+            el(
+                "span",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                "Text-only fallback — verify image manually"
+            )
+        );
+    }
+    box.appendChild(headerRow);
     const row = el("div", "flex flex-wrap items-center gap-2");
     safeUrls.forEach((url, idx) => {
         const img = document.createElement("img");
@@ -751,10 +762,21 @@ function buildTaskCard(task) {
     }
 
     // Read-only audited product image thumbnails for listing_policy
+    const visionDegraded =
+        Boolean(out.router?.vision_degraded_to_text) ||
+        (Array.isArray(task.flags) && task.flags.includes("vision_unavailable_text_only"));
     if (task.skill === "listing_policy" && Array.isArray(cur.image_urls)) {
-        const auditedStrip = buildAuditedImagesStrip(cur.image_urls);
+        const auditedStrip = buildAuditedImagesStrip(cur.image_urls, visionDegraded);
         if (auditedStrip) {
             card.appendChild(auditedStrip);
+        } else if (visionDegraded) {
+            card.appendChild(
+                el(
+                    "span",
+                    "inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                    "Text-only fallback — verify image manually"
+                )
+            );
         }
     }
 

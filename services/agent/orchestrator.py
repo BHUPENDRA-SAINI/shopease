@@ -355,15 +355,16 @@ def run_draft_task(
     image_urls = snapshot.get("image_urls") or []
     has_images = chosen_skill_name == "listing_policy" and bool(image_urls)
     used_vision_fallback = False
+    vision_degraded_to_text = False
     fallback_model = (cfg.get("vision_fallback_model") or "").strip()
 
-    def _record_exec_failure(failed_model, exc):
+    def _record_exec_failure(failed_model, exc, stage_override=None):
         err_status = getattr(exc, "status_code", "error")
         err_detail = str(exc)[:300]
         repository.record_run(
             db,
             task_id=task_id,
-            stage=exec_stage,
+            stage=stage_override or exec_stage,
             model=failed_model,
             status=err_status if err_status in ("timeout", "rate_limited", "bad_json", "missing_key", "error") else "error",
             latency_ms=int(getattr(exc, "latency_ms", 0) or 0),
@@ -389,24 +390,39 @@ def run_draft_task(
         return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 202, False
 
     messages = skill.build_messages(snapshot, wrapped_xml, nonce)
+    exec_res = None
     try:
         exec_res = client.chat_json(model=exec_model, messages=messages, max_tokens=4000, temperature=0.1)
     except LLMClientError as exc:
-        err_status, err_detail = _record_exec_failure(exec_model, exc)
+        last_status, last_detail = _record_exec_failure(exec_model, exc)
+        if not has_images:
+            return _finish_exec_fallback(last_status, last_detail)
+
         can_try_vision_fallback = (
-            has_images
-            and fallback_model
+            bool(fallback_model)
             and fallback_model != exec_model
             and repository.get_daily_cost_usd(db) < cfg["daily_cost_cap_usd"]
         )
-        if not can_try_vision_fallback:
-            return _finish_exec_fallback(err_status, err_detail)
-        try:
-            exec_res = client.chat_json(model=fallback_model, messages=messages, max_tokens=4000, temperature=0.1)
-            used_vision_fallback = True
-        except LLMClientError as fb_exc:
-            fb_status, fb_detail = _record_exec_failure(fallback_model, fb_exc)
-            return _finish_exec_fallback(fb_status, fb_detail)
+        if can_try_vision_fallback:
+            try:
+                exec_res = client.chat_json(model=fallback_model, messages=messages, max_tokens=4000, temperature=0.1)
+                used_vision_fallback = True
+            except LLMClientError as fb_exc:
+                last_status, last_detail = _record_exec_failure(fallback_model, fb_exc)
+
+        if exec_res is None:
+            if repository.get_daily_cost_usd(db) >= cfg["daily_cost_cap_usd"]:
+                return _finish_exec_fallback(last_status, last_detail)
+            text_only_snapshot = {**snapshot, "image_urls": []}
+            text_only_messages = skill.build_messages(text_only_snapshot, wrapped_xml, nonce)
+            text_model = cfg["draft_model"]
+            exec_stage = "policy"
+            try:
+                exec_res = client.chat_json(model=text_model, messages=text_only_messages, max_tokens=4000, temperature=0.1)
+                vision_degraded_to_text = True
+            except LLMClientError as txt_exc:
+                txt_status, txt_detail = _record_exec_failure(text_model, txt_exc, stage_override="policy")
+                return _finish_exec_fallback(txt_status, txt_detail)
 
     try:
         raw_obj = extract_strict_json(exec_res["content"])
@@ -462,6 +478,8 @@ def run_draft_task(
         combined_flags.append("routed_reasoning")
     if used_vision_fallback and "vision_fallback_used" not in combined_flags:
         combined_flags.append("vision_fallback_used")
+    if vision_degraded_to_text and "vision_unavailable_text_only" not in combined_flags:
+        combined_flags.append("vision_unavailable_text_only")
     if chosen_skill_name == "listing_policy" and not image_urls and "no_product_image" not in combined_flags:
         combined_flags.append("no_product_image")
 
@@ -482,8 +500,9 @@ def run_draft_task(
         "reason": route_decision["reason"],
         "used_reasoning_model": use_reasoning,
         "model": exec_res["model"],
-        "images_audited": len(image_urls),
+        "images_audited": 0 if vision_degraded_to_text else len(image_urls),
         "used_vision_fallback": used_vision_fallback,
+        "vision_degraded_to_text": vision_degraded_to_text,
     }
 
     updated = repository.update_task_result(

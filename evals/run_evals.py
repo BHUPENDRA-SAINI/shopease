@@ -376,6 +376,7 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--delay", type=float, default=None)
     parser.add_argument("--json-out", type=str, default=None)
+    parser.add_argument("--model", type=str, default=None, help="Override OpenRouter model ID for --mode live.")
     parser.add_argument("--cases", type=str, default=DEFAULT_CASES_PATH)
     args = parser.parse_args(argv)
 
@@ -403,7 +404,7 @@ def main(argv=None):
     for idx, case in enumerate(cases):
         if args.mode == "live" and live_calls_made > 0 and delay > 0:
             time.sleep(delay)
-        res = evaluate_case(case, mode=args.mode, llm_client=llm_client)
+        res = evaluate_case(case, mode=args.mode, llm_client=llm_client, model=args.model)
         if args.mode == "live" and res.get("used_llm"):
             live_calls_made += 1
         results.append(res)
