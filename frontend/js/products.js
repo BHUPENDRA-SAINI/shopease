@@ -7,6 +7,10 @@ import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 
 let stageChartInstance = null;
 let topProductsChartInstance = null;
+let adminOverviewSubTab = "overview";
+let adminInvSearch = "";
+let adminInvCategory = "";
+let adminInvStockFilter = "";
 let searchAbortController = null;
 let searchQueryTimer = null;
 let priceInputTimer = null;
@@ -923,7 +927,12 @@ export async function renderAdminDashboard() {
             ? state.products
             : state.products.filter((p) => p.seller_id === state.user.id);
 
-        const rowsHtml = visibleProducts.map((p) => {
+        const inventoryCategories = [...new Set(visibleProducts.map((p) => p.category).filter(Boolean))].sort();
+        if (adminInvCategory && !inventoryCategories.includes(adminInvCategory)) {
+            adminInvCategory = "";
+        }
+
+        const buildProductRowHtml = (p) => {
             const stock = p.stock ?? 15;
             const stockBadge = stock <= 0
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
@@ -937,7 +946,7 @@ export async function renderAdminDashboard() {
                             <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-0.5 shrink-0">
                             <div class="min-w-0">
                                 <div class="font-bold text-[#0C0C14] dark:text-white truncate max-w-[220px]">${escapeHTML(p.name)}</div>
-                                <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.brand || "ShopEase")}</div>
+                                <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.brand || "ShopEase")} • #${p.id}</div>
                             </div>
                         </div>
                     </td>
@@ -953,7 +962,46 @@ export async function renderAdminDashboard() {
                         </div>
                     </td>
                 </tr>`;
-        }).join("");
+        };
+
+        const getFilteredInventory = () => {
+            const q = adminInvSearch.trim().toLowerCase();
+            return visibleProducts.filter((p) => {
+                if (q) {
+                    const hay = `${p.name || ""} ${p.brand || ""} ${p.id || ""}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                if (adminInvCategory && p.category !== adminInvCategory) return false;
+                const stock = p.stock ?? 15;
+                if (adminInvStockFilter === "in" && stock <= 5) return false;
+                if (adminInvStockFilter === "low" && (stock < 1 || stock > 5)) return false;
+                if (adminInvStockFilter === "out" && stock !== 0) return false;
+                return true;
+            });
+        };
+
+        const initialFiltered = getFilteredInventory();
+        const rowsHtml = initialFiltered.length
+            ? initialFiltered.map(buildProductRowHtml).join("")
+            : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
+
+        const pendingAppsCount = isAdminUser ? applications.filter((a) => a.status === "pending").length : 0;
+        const openReturnsCount = returnItems.filter((rr) => rr.status === "requested" || rr.status === "approved").length;
+        const moderationCount = pendingAppsCount + openReturnsCount;
+
+        const subTabBtnClass = (key) =>
+            `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
+                adminOverviewSubTab === key
+                    ? "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/40 dark:border-[#D9B06C]/40"
+                    : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"
+            }`;
+
+        const subTabsHtml = `
+            <div class="flex flex-wrap items-center gap-2 mb-5 pb-3 border-b border-[#D6D6E2] dark:border-white/10">
+                <button type="button" data-admin-subtab="overview" class="${subTabBtnClass("overview")}">Overview &amp; Analytics</button>
+                <button type="button" data-admin-subtab="inventory" class="${subTabBtnClass("inventory")}">Inventory (${visibleProducts.length})</button>
+                <button type="button" data-admin-subtab="moderation" class="${subTabBtnClass("moderation")}">Sellers &amp; Returns ${moderationCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E5A93B]/25 text-[#8A5A12] dark:text-[#D9B06C] tabular-nums">${moderationCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(0)</span>`}</button>
+            </div>`;
 
         const flashCardHtml = isAdminUser ? `
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -1032,125 +1080,151 @@ export async function renderAdminDashboard() {
         el.innerHTML = `
             ${tabBarHtml}
             <div id="admin-tab-overview" class="${currentAdminTab === "overview" ? "" : "hidden"}">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
-                    <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
-                </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
-                    <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
-                </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
-                    <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
-                </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
-                    <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#E5A93B]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
-                </div>
-            </div>
+                ${subTabsHtml}
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
-                    <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
-                </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
-                    <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
-                </div>
-                <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                    <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
-                    <div class="text-lg sm:text-xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
-                </div>
-            </div>
+                <div id="admin-subtab-overview" class="${adminOverviewSubTab === "overview" ? "" : "hidden"}">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
+                            <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#E5A93B]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
+                        </div>
+                    </div>
 
-            ${flashCardHtml}
-            ${appsSectionHtml}
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
+                        </div>
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                        </div>
+                        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                        </div>
+                    </div>
 
-            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
-                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Returns &amp; Refunds (${returnItems.length})</h2>
-                    <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
-                        ${[["", "All"], ["requested", "Requested"], ["approved", "Approved"], ["refunded", "Refunded"], ["rejected", "Rejected"]].map(([val, label]) => `
-                            <button onclick="filterAdminReturns('${val}')" class="px-2.5 py-1 rounded-full cursor-pointer ${adminReturnsFilter === val ? "bg-[#642444] text-white" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#E4E4EC]"}">${label}</button>`).join("")}
+                    ${flashCardHtml}
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
+                            <div class="h-56 relative"><canvas id="chart-orders-stage"></canvas></div>
+                        </div>
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Top Selling Products</h3>
+                            <div class="h-56 relative"><canvas id="chart-top-products"></canvas></div>
+                        </div>
                     </div>
                 </div>
-                <div class="table-scroll-wrap">
-                    <table class="w-full min-w-[680px] text-sm text-left">
-                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
-                            <tr>
-                                <th class="px-4 py-3">Order</th>
-                                <th class="px-4 py-3">Customer</th>
-                                <th class="px-4 py-3">Reason</th>
-                                <th class="px-4 py-3">Amount</th>
-                                <th class="px-4 py-3">Status / Ref</th>
-                                <th class="px-4 py-3 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${returnItems.length === 0
-                                ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No return requests found.</td></tr>`
-                                : returnItems.map((rr) => {
-                                    const badge = rr.status === "refunded"
-                                        ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">Refunded</span>`
-                                        : rr.status === "approved"
-                                            ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] text-[11px] font-bold">Approved</span>`
-                                            : rr.status === "rejected"
-                                                ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Rejected</span>`
-                                                : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Requested</span>`;
-                                    return `
-                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
-                                        <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
-                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.customer_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(rr.customer_email || "")}</div></td>
-                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-slate-500 dark:text-[#9E9EB3] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
-                                        <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
-                                        <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
-                                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                                            <div class="inline-flex items-center gap-1.5">
-                                                ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
-                                                ${rr.status === "approved" && isAdminUser ? `<button onclick="issueRefundRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg btn-wine text-xs font-bold cursor-pointer">Issue Refund</button>` : ""}
-                                            </div>
-                                        </td>
-                                    </tr>`;
-                                }).join("")}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
-                    <div class="h-56 relative"><canvas id="chart-orders-stage"></canvas></div>
+                <div id="admin-subtab-inventory" class="${adminOverviewSubTab === "inventory" ? "" : "hidden"}">
+                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
+                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management</h2>
+                                <span id="admin-inv-count" class="text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums">Showing ${initialFiltered.length} of ${visibleProducts.length} products</span>
+                            </div>
+                            <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
+                        </div>
+                        <div class="px-5 py-3 border-b border-[#D6D6E2] dark:border-white/10 bg-[#E4E4EC]/30 dark:bg-[#1E1E2E]/40 flex flex-wrap items-center gap-2.5">
+                            <input id="admin-inv-search" type="search" value="${escapeHTML(adminInvSearch)}" placeholder="Search by name, brand, or ID..." aria-label="Search inventory" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            <select id="admin-inv-category" aria-label="Filter inventory by category" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                                <option value="">All Categories</option>
+                                ${inventoryCategories.map((c) => `<option value="${escapeHTML(c)}" ${adminInvCategory === c ? "selected" : ""}>${escapeHTML(c)}</option>`).join("")}
+                            </select>
+                            <select id="admin-inv-stock" aria-label="Filter inventory by stock" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                                <option value="" ${adminInvStockFilter === "" ? "selected" : ""}>All Stock</option>
+                                <option value="in" ${adminInvStockFilter === "in" ? "selected" : ""}>In Stock (&gt;5)</option>
+                                <option value="low" ${adminInvStockFilter === "low" ? "selected" : ""}>Low Stock (1-5)</option>
+                                <option value="out" ${adminInvStockFilter === "out" ? "selected" : ""}>Out of Stock (0)</option>
+                            </select>
+                            <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter) ? "" : "hidden"}">Reset Filters</button>
+                        </div>
+                        <div class="table-scroll-wrap">
+                            <table class="w-full min-w-[680px] text-sm text-left">
+                                <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                                    <tr>
+                                        <th class="px-4 py-3">Product</th>
+                                        <th class="px-4 py-3">Category</th>
+                                        <th class="px-4 py-3">Price</th>
+                                        <th class="px-4 py-3">Stock</th>
+                                        <th class="px-4 py-3 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-inv-tbody">${rowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
-                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                    <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Top Selling Products</h3>
-                    <div class="h-56 relative"><canvas id="chart-top-products"></canvas></div>
-                </div>
-            </div>
 
-            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
-                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management (${visibleProducts.length})</h2>
-                    <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
+                <div id="admin-subtab-moderation" class="${adminOverviewSubTab === "moderation" ? "" : "hidden"}">
+                    ${appsSectionHtml}
+
+                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
+                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Returns &amp; Refunds (${returnItems.length})</h2>
+                            <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                                ${[["", "All"], ["requested", "Requested"], ["approved", "Approved"], ["refunded", "Refunded"], ["rejected", "Rejected"]].map(([val, label]) => `
+                                    <button onclick="filterAdminReturns('${val}')" class="px-2.5 py-1 rounded-full cursor-pointer ${adminReturnsFilter === val ? "bg-[#642444] text-white" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#E4E4EC]"}">${label}</button>`).join("")}
+                            </div>
+                        </div>
+                        <div class="table-scroll-wrap">
+                            <table class="w-full min-w-[680px] text-sm text-left">
+                                <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                                    <tr>
+                                        <th class="px-4 py-3">Order</th>
+                                        <th class="px-4 py-3">Customer</th>
+                                        <th class="px-4 py-3">Reason</th>
+                                        <th class="px-4 py-3">Amount</th>
+                                        <th class="px-4 py-3">Status / Ref</th>
+                                        <th class="px-4 py-3 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${returnItems.length === 0
+                                        ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No return requests found.</td></tr>`
+                                        : returnItems.map((rr) => {
+                                            const badge = rr.status === "refunded"
+                                                ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">Refunded</span>`
+                                                : rr.status === "approved"
+                                                    ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] text-[11px] font-bold">Approved</span>`
+                                                    : rr.status === "rejected"
+                                                        ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Rejected</span>`
+                                                        : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Requested</span>`;
+                                            return `
+                                            <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
+                                                <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
+                                                <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.customer_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(rr.customer_email || "")}</div></td>
+                                                <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-slate-500 dark:text-[#9E9EB3] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
+                                                <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
+                                                <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
+                                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                                    <div class="inline-flex items-center gap-1.5">
+                                                        ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
+                                                        ${rr.status === "approved" && isAdminUser ? `<button onclick="issueRefundRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg btn-wine text-xs font-bold cursor-pointer">Issue Refund</button>` : ""}
+                                                    </div>
+                                                </td>
+                                            </tr>`;
+                                        }).join("")}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
-                <div class="table-scroll-wrap">
-                    <table class="w-full min-w-[560px] text-sm text-left">
-                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
-                            <tr>
-                                <th class="px-4 py-3">Product</th>
-                                <th class="px-4 py-3">Category</th>
-                                <th class="px-4 py-3">Price</th>
-                                <th class="px-4 py-3">Stock</th>
-                                <th class="px-4 py-3 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rowsHtml}</tbody>
-                    </table>
-                </div>
-            </div>
             </div>
             ${isAdminUser ? `<div id="admin-tab-ai" class="${currentAdminTab === "ai" ? "" : "hidden"}"></div>` : ""}`;
 
@@ -1158,10 +1232,11 @@ export async function renderAdminDashboard() {
             renderAIReviewQueue(document.getElementById("admin-tab-ai"));
         }
 
-        if (stageChartInstance) { stageChartInstance.destroy(); stageChartInstance = null; }
-        if (topProductsChartInstance) { topProductsChartInstance.destroy(); topProductsChartInstance = null; }
+        const renderAdminCharts = () => {
+            if (stageChartInstance) { stageChartInstance.destroy(); stageChartInstance = null; }
+            if (topProductsChartInstance) { topProductsChartInstance.destroy(); topProductsChartInstance = null; }
 
-        if (typeof Chart !== "undefined") {
+            if (typeof Chart === "undefined") return;
             const isDark = document.documentElement.classList.contains("dark");
             const textColor = isDark ? "#E4E4EC" : "#0C0C14";
             const gridColor = isDark ? "rgba(228,228,236,0.08)" : "rgba(12,12,20,0.08)";
@@ -1237,6 +1312,69 @@ export async function renderAdminDashboard() {
                     }
                 });
             }
+        };
+
+        const applyInventoryFilters = () => {
+            const filtered = getFilteredInventory();
+            const tbody = document.getElementById("admin-inv-tbody");
+            const countEl = document.getElementById("admin-inv-count");
+            const resetBtn = document.getElementById("admin-inv-reset");
+            if (tbody) {
+                tbody.innerHTML = filtered.length
+                    ? filtered.map(buildProductRowHtml).join("")
+                    : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
+            }
+            if (countEl) countEl.textContent = `Showing ${filtered.length} of ${visibleProducts.length} products`;
+            if (resetBtn) resetBtn.classList.toggle("hidden", !(adminInvSearch || adminInvCategory || adminInvStockFilter));
+        };
+
+        el.querySelectorAll("[data-admin-subtab]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const target = btn.dataset.adminSubtab;
+                adminOverviewSubTab = target;
+                ["overview", "inventory", "moderation"].forEach((key) => {
+                    const panel = document.getElementById(`admin-subtab-${key}`);
+                    if (panel) panel.classList.toggle("hidden", key !== target);
+                });
+                el.querySelectorAll("[data-admin-subtab]").forEach((b) => {
+                    const active = b.dataset.adminSubtab === target;
+                    b.className = `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
+                        active
+                            ? "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/40 dark:border-[#D9B06C]/40"
+                            : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"
+                    }`;
+                });
+                if (target === "overview") renderAdminCharts();
+            });
+        });
+
+        document.getElementById("admin-inv-search")?.addEventListener("input", (evt) => {
+            adminInvSearch = evt.target.value;
+            applyInventoryFilters();
+        });
+        document.getElementById("admin-inv-category")?.addEventListener("change", (evt) => {
+            adminInvCategory = evt.target.value;
+            applyInventoryFilters();
+        });
+        document.getElementById("admin-inv-stock")?.addEventListener("change", (evt) => {
+            adminInvStockFilter = evt.target.value;
+            applyInventoryFilters();
+        });
+        document.getElementById("admin-inv-reset")?.addEventListener("click", () => {
+            adminInvSearch = "";
+            adminInvCategory = "";
+            adminInvStockFilter = "";
+            const s = document.getElementById("admin-inv-search");
+            const c = document.getElementById("admin-inv-category");
+            const st = document.getElementById("admin-inv-stock");
+            if (s) s.value = "";
+            if (c) c.value = "";
+            if (st) st.value = "";
+            applyInventoryFilters();
+        });
+
+        if (adminOverviewSubTab === "overview") {
+            renderAdminCharts();
         }
     } catch (err) {
         el.innerHTML = `<div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-6 text-sm text-[#E05263]">${escapeHTML(err.message)}</div>`;
