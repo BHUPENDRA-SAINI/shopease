@@ -225,6 +225,39 @@ async function submitTaskDecision(taskId, action, edits = null, reviewNote = "")
     }
 }
 
+async function deleteSingleTask(taskId) {
+    if (!window.confirm(`Delete Task #${taskId}?`)) return;
+    try {
+        await api(`/api/agent/tasks/${taskId}`, { method: "DELETE" });
+        showToast(`Deleted Task #${taskId}.`);
+        const aiPanel = document.getElementById("admin-tab-ai");
+        if (aiPanel) await renderAIReviewQueue(aiPanel);
+    } catch (err) {
+        showToast(err.message || `Failed to delete Task #${taskId}.`);
+    }
+}
+
+async function clearAgentTasks(scope) {
+    const promptMsg =
+        scope === "all"
+            ? "Delete ALL AI review tasks and run logs?"
+            : "Clear all resolved AI review tasks (approved, rejected, fallback, failed)?";
+    if (!window.confirm(promptMsg)) return;
+    try {
+        const res = await api(`/api/agent/tasks?scope=${encodeURIComponent(scope)}`, { method: "DELETE" });
+        const count = Number(res?.deleted_count || 0);
+        showToast(
+            scope === "all"
+                ? `Cleared ${count} AI task${count === 1 ? "" : "s"}.`
+                : `Cleared ${count} resolved task${count === 1 ? "" : "s"}.`
+        );
+        const aiPanel = document.getElementById("admin-tab-ai");
+        if (aiPanel) await renderAIReviewQueue(aiPanel);
+    } catch (err) {
+        showToast(err.message || "Failed to clear AI tasks.");
+    }
+}
+
 function buildHealthBanner(health) {
     const card = el(
         "div",
@@ -263,7 +296,7 @@ function buildHealthBanner(health) {
     left.appendChild(el("p", "text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums", subtitle));
     card.appendChild(left);
 
-    const right = el("div", "flex items-center gap-2 shrink-0");
+    const right = el("div", "flex flex-wrap items-center gap-2 shrink-0");
     const refreshBtn = el(
         "button",
         "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer",
@@ -275,6 +308,28 @@ function buildHealthBanner(health) {
         if (aiPanel) renderAIReviewQueue(aiPanel);
     });
     right.appendChild(refreshBtn);
+
+    const demoLocked = isDemoAdminSession() || Boolean(health?.demo_admin_lockdown);
+    if (!demoLocked) {
+        const clearResolvedBtn = el(
+            "button",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer",
+            "Clear Resolved"
+        );
+        clearResolvedBtn.type = "button";
+        clearResolvedBtn.addEventListener("click", () => clearAgentTasks("resolved"));
+        right.appendChild(clearResolvedBtn);
+
+        const clearAllBtn = el(
+            "button",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#E05263]/45 hover:bg-[#E05263]/10 text-xs font-bold text-[#E05263] cursor-pointer",
+            "Clear All"
+        );
+        clearAllBtn.type = "button";
+        clearAllBtn.addEventListener("click", () => clearAgentTasks("all"));
+        right.appendChild(clearAllBtn);
+    }
+
     card.appendChild(right);
 
     return card;
@@ -670,6 +725,18 @@ function buildTaskCard(task) {
     const confLabel = task.confidence !== null && task.confidence !== undefined ? `${Math.round(task.confidence * 100)}% conf` : "No conf";
     headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${confidencePillStyle(task.confidence)}`, confLabel));
     headRight.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${riskBadgeStyle(task.risk_level)}`, `${task.risk_level || "low"} risk`));
+
+    const cardDemoLocked = isDemoAdminSession() || Boolean(cachedHealth?.demo_admin_lockdown);
+    if (!cardDemoLocked) {
+        const delBtn = el(
+            "button",
+            "px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#E05263]/35 text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer",
+            "Delete"
+        );
+        delBtn.type = "button";
+        delBtn.addEventListener("click", () => deleteSingleTask(task.id));
+        headRight.appendChild(delBtn);
+    }
 
     header.appendChild(headLeft);
     header.appendChild(headRight);

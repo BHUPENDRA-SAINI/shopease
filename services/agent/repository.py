@@ -288,6 +288,52 @@ def atomic_decide_task(db, *, task_id, new_status, reviewed_by, review_note, app
     return cur.rowcount == 1
 
 
+RESOLVED_STATUSES = ("approved", "edited_approved", "rejected", "fallback_manual", "failed")
+
+
+def delete_task(db, task_id):
+    """Delete a single agent task and its child runs (dual-DB safe).
+
+    Returns True if deleted, False if task did not exist.
+    """
+    existing = db.execute("SELECT id FROM agent_tasks WHERE id = ?", (task_id,)).fetchone()
+    if not existing:
+        return False
+    db.execute("DELETE FROM agent_runs WHERE task_id = ?", (task_id,))
+    db.execute("DELETE FROM agent_tasks WHERE id = ?", (task_id,))
+    db.commit()
+    return True
+
+
+def clear_tasks(db, status_filter=None):
+    """Clear agent tasks and matching child runs (dual-DB safe).
+
+    status_filter:
+      - "resolved": deletes tasks in RESOLVED_STATUSES
+      - None or "all": deletes all tasks and all runs
+    Returns integer count of deleted tasks.
+    """
+    if status_filter == "resolved":
+        placeholders = ", ".join("?" for _ in RESOLVED_STATUSES)
+        db.execute(
+            f"DELETE FROM agent_runs WHERE task_id IN (SELECT id FROM agent_tasks WHERE status IN ({placeholders}))",
+            RESOLVED_STATUSES,
+        )
+        cur = db.execute(
+            f"DELETE FROM agent_tasks WHERE status IN ({placeholders})",
+            RESOLVED_STATUSES,
+        )
+        deleted = int(cur.rowcount or 0)
+    elif status_filter is None or status_filter == "all":
+        db.execute("DELETE FROM agent_runs")
+        cur = db.execute("DELETE FROM agent_tasks")
+        deleted = int(cur.rowcount or 0)
+    else:
+        raise ValueError(f"Invalid status_filter: {status_filter}")
+    db.commit()
+    return deleted
+
+
 def serialize_run(row):
     return {
         "id": row["id"],

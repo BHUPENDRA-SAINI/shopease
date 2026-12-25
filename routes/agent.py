@@ -204,6 +204,38 @@ def get_agent_task(task_id):
     return jsonify({"task": repository.serialize_task(task_row, runs=runs, include_internal=True)})
 
 
+@agent_bp.route("/tasks/<int:task_id>", methods=["DELETE"])
+@require_admin
+def delete_agent_task(task_id):
+    """Admin-only single task delete. Demo Admin receives HTTP 403."""
+    user = get_current_user()
+    if is_demo_admin_user(user):
+        return jsonify({"error": "Demo Admin is read-only and cannot delete AI tasks."}), 403
+
+    db = get_db()
+    deleted = repository.delete_task(db, task_id)
+    if not deleted:
+        return jsonify({"error": "Agent task not found."}), 404
+    return jsonify({"deleted": True, "task_id": task_id}), 200
+
+
+@agent_bp.route("/tasks", methods=["DELETE"])
+@require_admin
+def clear_agent_tasks():
+    """Admin-only bulk clear ('resolved' or 'all'). Demo Admin receives HTTP 403."""
+    user = get_current_user()
+    if is_demo_admin_user(user):
+        return jsonify({"error": "Demo Admin is read-only and cannot delete AI tasks."}), 403
+
+    scope = (request.args.get("scope") or "resolved").strip().lower()
+    if scope not in ("resolved", "all"):
+        return jsonify({"error": "scope must be 'resolved' or 'all'."}), 400
+
+    db = get_db()
+    deleted_count = repository.clear_tasks(db, status_filter=scope)
+    return jsonify({"deleted_count": deleted_count, "scope": scope}), 200
+
+
 @agent_bp.route("/tasks/<int:task_id>/decision", methods=["POST"])
 @require_admin
 def decide_agent_task(task_id):

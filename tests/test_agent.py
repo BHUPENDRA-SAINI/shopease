@@ -1240,6 +1240,135 @@ def test_order_risk_rbac_non_cod_and_decision_decoupling(app, monkeypatch):
     assert ord_row["payment_method"] == "COD"
 
 
+# ---------------------------------------------------------------------------
+# 8. Admin AI Review Queue Delete & Bulk Clear Endpoints
+# ---------------------------------------------------------------------------
+
+def test_delete_single_task_and_child_runs_plus_404(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "deladmin@shopease.test", role="admin", name="Del Admin")
+    admin = _login_client(app, "deladmin@shopease.test")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        return _make_mock_http_response(_seo_json(), model=json["model"])
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    draft = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+    assert draft.status_code == 201
+    task_id = draft.get_json()["task"]["id"]
+
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    assert db.execute("SELECT COUNT(*) AS c FROM agent_runs WHERE task_id = ?", (task_id,)).fetchone()["c"] >= 1
+    db.close()
+
+    del_res = admin.delete(f"/api/agent/tasks/{task_id}")
+    assert del_res.status_code == 200
+    assert del_res.get_json() == {"deleted": True, "task_id": task_id}
+
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    assert db.execute("SELECT COUNT(*) AS c FROM agent_tasks WHERE id = ?", (task_id,)).fetchone()["c"] == 0
+    assert db.execute("SELECT COUNT(*) AS c FROM agent_runs WHERE task_id = ?", (task_id,)).fetchone()["c"] == 0
+    db.close()
+
+    # Second delete returns 404
+    assert admin.delete(f"/api/agent/tasks/{task_id}").status_code == 404
+
+
+def test_clear_tasks_resolved_and_all_scopes(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "clradmin@shopease.test", role="admin", name="Clr Admin")
+    admin = _login_client(app, "clradmin@shopease.test")
+
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    seeded = [
+        ("idem-clr-draft", "draft_ready"),
+        ("idem-clr-esc", "escalated"),
+        ("idem-clr-app", "approved"),
+        ("idem-clr-edit", "edited_approved"),
+        ("idem-clr-rej", "rejected"),
+        ("idem-clr-fb", "fallback_manual"),
+        ("idem-clr-fail", "failed"),
+    ]
+    for idem, st in seeded:
+        cur = db.execute(
+            """
+            INSERT INTO agent_tasks (
+                idempotency_key, entity_type, entity_id, skill, status,
+                requested_by, requested_role, input_snapshot_json,
+                proposed_patch_json, applied_patch_json, output_json, flags_json
+            )
+            VALUES (?, 'product', 1, 'listing_seo', ?, 1, 'admin', '{}', '{}', '{}', '{}', '[]')
+            RETURNING id
+            """,
+            (idem, st),
+        )
+        tid = cur.fetchone()["id"]
+        db.execute(
+            "INSERT INTO agent_runs (task_id, stage, model, status) VALUES (?, 'draft', 'mock', 'ok')",
+            (tid,),
+        )
+    db.commit()
+    db.close()
+
+    # Invalid scope rejected with 400
+    assert admin.delete("/api/agent/tasks?scope=invalid").status_code == 400
+
+    # scope=resolved deletes 5 resolved tasks, keeps draft_ready + escalated
+    res_resolved = admin.delete("/api/agent/tasks?scope=resolved")
+    assert res_resolved.status_code == 200
+    assert res_resolved.get_json() == {"deleted_count": 5, "scope": "resolved"}
+
+    remaining = admin.get("/api/agent/tasks?limit=20").get_json()["tasks"]
+    assert {t["status"] for t in remaining} == {"draft_ready", "escalated"}
+
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    assert db.execute("SELECT COUNT(*) AS c FROM agent_runs").fetchone()["c"] == 2
+    db.close()
+
+    # scope=all deletes everything including child runs
+    res_all = admin.delete("/api/agent/tasks?scope=all")
+    assert res_all.status_code == 200
+    assert res_all.get_json() == {"deleted_count": 2, "scope": "all"}
+
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    assert db.execute("SELECT COUNT(*) AS c FROM agent_tasks").fetchone()["c"] == 0
+    assert db.execute("SELECT COUNT(*) AS c FROM agent_runs").fetchone()["c"] == 0
+    db.close()
+
+
+def test_delete_endpoints_rbac_and_demo_admin_403(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "delrbac_admin@shopease.test", role="admin", name="Del RBAC Admin")
+    _seed_user(app, "delrbac_seller@shopease.test", role="seller", name="Del RBAC Seller")
+    guest = app.test_client()
+    customer = app.test_client()
+    assert customer.post("/api/auth/demo").status_code == 200
+    seller = _login_client(app, "delrbac_seller@shopease.test")
+    demo_admin = app.test_client()
+    assert demo_admin.post("/api/auth/demo-admin").status_code == 200
+    real_admin = _login_client(app, "delrbac_admin@shopease.test")
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        return _make_mock_http_response(_seo_json(), model=json["model"])
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    draft = real_admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+    tid = draft.get_json()["task"]["id"]
+
+    assert guest.delete(f"/api/agent/tasks/{tid}").status_code == 401
+    assert guest.delete("/api/agent/tasks?scope=all").status_code == 401
+    for client in (customer, seller, demo_admin):
+        assert client.delete(f"/api/agent/tasks/{tid}").status_code == 403
+        assert client.delete("/api/agent/tasks?scope=resolved").status_code == 403
+        assert client.delete("/api/agent/tasks?scope=all").status_code == 403
+
+    # Task remains intact after all denied attempts
+    assert real_admin.get(f"/api/agent/tasks/{tid}").status_code == 200
+
+
+
 
 
 
