@@ -39,6 +39,21 @@ class LLMBadResponseError(LLMClientError):
     status_code = "bad_json"
 
 
+def _extract_error_message(response):
+    """Safely extract and sanitize OpenRouter error.message (max 180 chars, no newlines)."""
+    try:
+        err_body = response.json()
+    except (ValueError, TypeError, AttributeError):
+        return ""
+    if not isinstance(err_body, dict):
+        return ""
+    err_obj = err_body.get("error")
+    raw_msg = err_obj.get("message") if isinstance(err_obj, dict) else None
+    if not isinstance(raw_msg, str):
+        return ""
+    return " ".join(raw_msg.split())[:180]
+
+
 def estimate_cost_usd(model, prompt_tokens, completion_tokens, reported_cost=None):
     if isinstance(reported_cost, (int, float)) and not isinstance(reported_cost, bool) and reported_cost >= 0:
         return round(float(reported_cost), 6)
@@ -102,13 +117,17 @@ class OpenRouterClient:
         if response.status_code == 429:
             raise LLMRateLimitError("OpenRouter rate limit exceeded (HTTP 429).", latency_ms=latency_ms)
         if response.status_code >= 500:
+            err_msg = _extract_error_message(response)
+            suffix = f": {err_msg}" if err_msg else "."
             raise LLMBadResponseError(
-                f"OpenRouter upstream error (HTTP {response.status_code}).",
+                f"OpenRouter upstream error (HTTP {response.status_code}){suffix}",
                 latency_ms=latency_ms,
             )
         if response.status_code >= 400:
+            err_msg = _extract_error_message(response)
+            suffix = f": {err_msg}" if err_msg else "."
             raise LLMBadResponseError(
-                f"OpenRouter rejected request (HTTP {response.status_code}).",
+                f"OpenRouter rejected request (HTTP {response.status_code}){suffix}",
                 latency_ms=latency_ms,
             )
 

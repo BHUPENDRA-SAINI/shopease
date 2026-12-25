@@ -6,7 +6,7 @@ from config import get_agent_config
 from db import get_db
 from services.agent import repository
 from services.agent.applier import apply_approved_product_patch
-from services.agent.orchestrator import run_draft_task
+from services.agent.orchestrator import run_draft_task, run_order_risk_task
 from services.agent.schemas import (
     SchemaValidationError,
     VALID_SKILLS,
@@ -110,6 +110,52 @@ def create_draft_task():
     return jsonify({"task": task_payload, "reused": reused}), http_status
 
 
+@agent_bp.route("/orders/<order_id>/triage", methods=["POST"])
+@require_admin
+def triage_cod_order(order_id):
+    """Admin-only deterministic-first COD order risk triage. Never mutates orders or products."""
+    user = get_current_user()
+    is_demo = is_demo_admin_user(user)
+    clean_order_id = str(order_id or "").strip()
+    if not clean_order_id or len(clean_order_id) > 64:
+        return jsonify({"error": "Invalid order_id."}), 400
+
+    db = get_db()
+    order_row = db.execute("SELECT * FROM orders WHERE order_id = ?", (clean_order_id,)).fetchone()
+    if not order_row:
+        return jsonify({"error": "Order not found."}), 404
+
+    payment_method = str(order_row["payment_method"] or "").strip().lower()
+    if payment_method != "cod":
+        return jsonify(
+            {"error": "Order risk triage is only supported for Cash on Delivery (COD) orders."}
+        ), 400
+
+    cfg = get_agent_config()
+    if not is_demo:
+        recent_count = repository.count_user_requests_last_hour(db, user["id"])
+        if recent_count >= cfg["max_requests_per_user_hour"]:
+            return jsonify(
+                {
+                    "error": f"Hourly AI draft limit reached ({cfg['max_requests_per_user_hour']}/hour). Try again later."
+                }
+            ), 429
+
+    body = request.get_json(silent=True) or {}
+    idem_key = (request.headers.get("Idempotency-Key") or (body.get("idempotency_key") if isinstance(body, dict) else "") or "").strip()
+    if len(idem_key) > 128:
+        return jsonify({"error": "idempotency_key exceeds 128 characters."}), 400
+
+    task_payload, http_status, reused = run_order_risk_task(
+        db,
+        user=user,
+        order_row=order_row,
+        idempotency_key=idem_key or None,
+        allow_llm=not is_demo,
+    )
+    return jsonify({"task": task_payload, "reused": reused}), http_status
+
+
 @agent_bp.route("/tasks", methods=["GET"])
 @require_admin
 def list_agent_tasks():
@@ -189,7 +235,49 @@ def decide_agent_task(task_id):
         ), 409
 
     action = decision["action"]
-    if action == "reject":
+    is_order_task = task_row["entity_type"] == "order" or task_row["skill"] == "order_risk"
+
+    if is_order_task:
+        if action == "edit_and_approve":
+            return jsonify({"error": "edit_and_approve is not supported for order_risk tasks."}), 400
+        if action == "approve":
+            new_status = "approved"
+            ops_decision = "approve_dispatch"
+        else:
+            new_status = "rejected"
+            ops_decision = "hold_and_verify"
+        snapshot = repository._json_loads(task_row["input_snapshot_json"], {})
+        applied_patch = {
+            "order_id": snapshot.get("order_id"),
+            "ops_decision": ops_decision,
+        }
+        try:
+            transitioned = repository.atomic_decide_task(
+                db,
+                task_id=task_id,
+                new_status=new_status,
+                reviewed_by=user["id"],
+                review_note=decision["review_note"],
+                applied_patch=applied_patch,
+            )
+            if not transitioned:
+                db.rollback()
+                return jsonify({"error": "Task was already decided by another request."}), 409
+            db.commit()
+            repository.record_run(
+                db,
+                task_id=task_id,
+                stage="decision",
+                model="",
+                provider="human",
+                status="ok",
+                error_code=ops_decision,
+                error_detail=decision["review_note"][:200] or f"Order decision: {ops_decision}",
+            )
+        except Exception:
+            db.rollback()
+            raise
+    elif action == "reject":
         new_status = "rejected"
         applied_patch = {}
         try:

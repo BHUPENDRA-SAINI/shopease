@@ -314,15 +314,15 @@ def test_hero_routing_draft_and_low_confidence_escalation(app, monkeypatch):
 
     monkeypatch.setattr(requests, "post", fake_post)
 
+    # Explicit skill bypasses HERO router (1 LLM call directly to draft model)
     res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo", "idempotency_key": "idem-hero-1"})
     assert res.status_code == 201
     task = res.get_json()["task"]
     assert task["status"] == "draft_ready"
     assert task["skill"] == "listing_seo"
     assert task["output"]["router"]["used_reasoning_model"] is False
-    assert len(calls) == 2
-    assert calls[0]["model"] == "google/gemini-2.0-flash-lite-001"
-    assert calls[1]["model"] == "google/gemini-2.0-flash-001"
+    assert len(calls) == 1
+    assert calls[0]["model"] == "google/gemini-2.0-flash-001"
 
     # ZERO autonomous catalog mutations!
     after_product = _get_product_row(app, 1)
@@ -334,7 +334,15 @@ def test_hero_routing_draft_and_low_confidence_escalation(app, monkeypatch):
     res_dup = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo", "idempotency_key": "idem-hero-1"})
     assert res_dup.status_code == 200
     assert res_dup.get_json()["reused"] is True
+    assert len(calls) == 1
+
+    # skill="auto" uses HERO router + draft model (2 LLM calls)
+    calls.clear()
+    res_auto = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "auto", "idempotency_key": "idem-hero-auto"})
+    assert res_auto.status_code == 201
     assert len(calls) == 2
+    assert calls[0]["model"] == "google/gemini-2.0-flash-lite-001"
+    assert calls[1]["model"] == "google/gemini-2.0-flash-001"
 
     # Low router confidence escalates to reasoning model
     calls.clear()
@@ -359,14 +367,14 @@ def test_hero_routing_draft_and_low_confidence_escalation(app, monkeypatch):
 
     def fake_post_unknown(url, headers=None, json=None, timeout=None):
         calls.append(json)
-        return _make_mock_http_response(_router_json(skill="order_risk", confidence=0.82, escalate=True, reason="Order risk query"), model=json["model"])
+        return _make_mock_http_response(_router_json(skill="seller_triage", confidence=0.82, escalate=True, reason="Seller triage query"), model=json["model"])
 
     monkeypatch.setattr(requests, "post", fake_post_unknown)
 
     res_unk = admin.post("/api/agent/tasks/draft", json={"product_id": 2, "skill": "auto", "idempotency_key": "idem-hero-unk"})
     assert res_unk.status_code == 202
     assert res_unk.get_json()["task"]["status"] == "escalated"
-    assert res_unk.get_json()["task"]["skill"] == "order_risk"
+    assert res_unk.get_json()["task"]["skill"] == "seller_triage"
     assert len(calls) == 1
 
 
@@ -634,7 +642,7 @@ def test_empty_content_diagnostics_and_router_max_tokens(app, monkeypatch):
 
     monkeypatch.setattr(requests, "post", fake_empty_content)
 
-    res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+    res = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "auto"})
     assert res.status_code == 202
     task = res.get_json()["task"]
     assert task["status"] == "fallback_manual"
@@ -670,7 +678,7 @@ def test_exec_max_tokens_and_optional_reasoning_effort(app, monkeypatch):
 
     # When AGENT_REASONING_EFFORT is unset, `reasoning` must be omitted completely
     monkeypatch.delenv("AGENT_REASONING_EFFORT", raising=False)
-    res_unset = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+    res_unset = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "auto"})
     assert res_unset.status_code == 201
     assert len(recorded) == 2
     assert recorded[0]["max_tokens"] == 1000
@@ -682,7 +690,7 @@ def test_exec_max_tokens_and_optional_reasoning_effort(app, monkeypatch):
     # When AGENT_REASONING_EFFORT="low", `reasoning` must be {"effort": "low"}
     recorded.clear()
     monkeypatch.setenv("AGENT_REASONING_EFFORT", "low")
-    res_low = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+    res_low = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "auto"})
     assert res_low.status_code == 201
     assert len(recorded) == 2
     assert recorded[0]["reasoning"] == {"effort": "low"}
@@ -693,7 +701,7 @@ def test_exec_max_tokens_and_optional_reasoning_effort(app, monkeypatch):
     for off_val in ("off", "false", "disabled"):
         recorded.clear()
         monkeypatch.setenv("AGENT_REASONING_EFFORT", off_val)
-        res_off = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "listing_seo"})
+        res_off = admin.post("/api/agent/tasks/draft", json={"product_id": 1, "skill": "auto"})
         assert res_off.status_code == 201
         assert len(recorded) == 2
         assert recorded[0]["reasoning"] == {"enabled": False}
@@ -932,7 +940,6 @@ def test_vision_fallback_succeeds_after_primary_error(app, monkeypatch):
     assert res.status_code == 202
     task = res.get_json()["task"]
     assert called_models == [
-        "google/gemini-2.0-flash-lite-001",
         "anthropic/claude-3.5-sonnet",
         "google/gemma-4-26b-a4b-it:free",
     ]
@@ -940,12 +947,12 @@ def test_vision_fallback_succeeds_after_primary_error(app, monkeypatch):
     assert task["output"]["router"]["images_audited"] == 2
     assert "vision_fallback_used" in task["flags"]
     assert "action_request_edit" in task["flags"]
-    # Router + failed primary + succeeded fallback = 3 runs
-    assert len(task["runs"]) == 3
-    assert task["runs"][1]["model"] == "anthropic/claude-3.5-sonnet"
-    assert task["runs"][1]["status"] == "timeout"
-    assert task["runs"][2]["model"] == "google/gemma-4-26b-a4b-it:free"
-    assert task["runs"][2]["status"] == "ok"
+    # Explicit skill bypasses router: failed primary + succeeded fallback = 2 runs
+    assert len(task["runs"]) == 2
+    assert task["runs"][0]["model"] == "anthropic/claude-3.5-sonnet"
+    assert task["runs"][0]["status"] == "timeout"
+    assert task["runs"][1]["model"] == "google/gemma-4-26b-a4b-it:free"
+    assert task["runs"][1]["status"] == "ok"
 
 
 def test_vision_fallback_double_failure_degrades_to_manual(app, monkeypatch):
@@ -965,13 +972,228 @@ def test_vision_fallback_double_failure_degrades_to_manual(app, monkeypatch):
     assert res.status_code == 202
     task = res.get_json()["task"]
     assert task["status"] == "fallback_manual"
-    # Router (ok) + primary (rate_limited) + fallback (rate_limited) = 3 runs
-    assert len(task["runs"]) == 3
-    assert task["runs"][0]["status"] == "ok"
-    assert task["runs"][1]["model"] == "anthropic/claude-3.5-sonnet"
+    # Explicit skill bypasses router: primary (rate_limited) + fallback (rate_limited) = 2 runs
+    assert len(task["runs"]) == 2
+    assert task["runs"][0]["model"] == "anthropic/claude-3.5-sonnet"
+    assert task["runs"][0]["status"] == "rate_limited"
+    assert task["runs"][1]["model"] == "google/gemma-4-26b-a4b-it:free"
     assert task["runs"][1]["status"] == "rate_limited"
-    assert task["runs"][2]["model"] == "google/gemma-4-26b-a4b-it:free"
-    assert task["runs"][2]["status"] == "rate_limited"
+
+
+# ---------------------------------------------------------------------------
+# 7. Phase 2B: llm_client 4xx Diagnostics & order_risk COD Triage
+# ---------------------------------------------------------------------------
+
+def _insert_test_order(
+    app,
+    order_id,
+    *,
+    user_id=None,
+    total=1200,
+    payment_method="COD",
+    status="Confirmed",
+    address=None,
+    items=None,
+):
+    addr = address if address is not None else {
+        "name": "Priya Nair",
+        "phone": "9876543210",
+        "street": "42 MG Road Indiranagar",
+        "city": "Bengaluru",
+        "pin": "560038",
+        "email": "priya.secret@example.com",
+    }
+    item_list = items if items is not None else [{"id": 1, "qty": 1, "price": total}]
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    db.execute(
+        """
+        INSERT INTO orders (
+            order_id, user_id, payment_id, date, items_json, total,
+            payment_method, stage_index, status, address_json, payment_status
+        )
+        VALUES (?, ?, '', '2026-12-25', ?, ?, ?, 0, ?, ?, 'pending')
+        """,
+        (order_id, user_id, json.dumps(item_list), total, payment_method, status, json.dumps(addr)),
+    )
+    db.commit()
+    db.close()
+
+
+def test_llm_client_surfaces_sanitized_4xx_error_message(monkeypatch):
+    from services.agent.llm_client import LLMBadResponseError, OpenRouterClient
+
+    resp = MagicMock()
+    resp.status_code = 404
+    resp.json.return_value = {"error": {"message": "Model not found:\nplease check slug."}}
+    monkeypatch.setattr(requests, "post", MagicMock(return_value=resp))
+
+    client = OpenRouterClient(api_key="sk-or-never-leak-this")
+    with pytest.raises(LLMBadResponseError) as exc_info:
+        client.chat_json(model="bad/model", messages=[{"role": "user", "content": "hi"}])
+    msg = str(exc_info.value)
+    assert "HTTP 404" in msg
+    assert "Model not found: please check slug." in msg
+    assert "\n" not in msg
+    assert "sk-or-never-leak-this" not in msg
+
+
+def test_order_risk_deterministic_clear_low_and_clear_high(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "codadmin@shopease.test", role="admin", name="COD Admin")
+    buyer_id = _seed_user(app, "codbuyer@shopease.test", role="customer", name="COD Buyer")
+    admin = _login_client(app, "codadmin@shopease.test")
+
+    # LLM must NEVER be called for clear_low or clear_high orders
+    monkeypatch.setattr(requests, "post", MagicMock(side_effect=AssertionError("LLM must not be called")))
+
+    # Clear low COD order
+    _insert_test_order(app, "SE-COD-LOW", user_id=buyer_id, total=1499, payment_method="COD")
+    res_low = admin.post("/api/agent/orders/SE-COD-LOW/triage")
+    assert res_low.status_code == 201
+    low_task = res_low.get_json()["task"]
+    assert low_task["skill"] == "order_risk"
+    assert low_task["status"] == "draft_ready"
+    assert low_task["output"]["mode"] == "deterministic"
+    assert low_task["output"]["recommended_action"] == "approve_dispatch"
+    assert low_task["output"]["risk_score"] < 25
+    assert low_task["entity_id"] is None
+    assert low_task["runs"][0]["model"] == "deterministic_rules"
+    assert low_task["runs"][0]["estimated_cost_usd"] == 0.0
+
+    # Seed 2 prior cancelled orders + high total + bad pin/phone -> clear_high
+    _insert_test_order(app, "SE-COD-C1", user_id=buyer_id, total=800, status="Cancelled")
+    _insert_test_order(app, "SE-COD-C2", user_id=buyer_id, total=900, status="Cancelled")
+    _insert_test_order(
+        app,
+        "SE-COD-HIGH",
+        user_id=buyer_id,
+        total=6500,
+        payment_method="COD",
+        address={"name": "", "phone": "123", "street": "ab", "city": "", "pin": "00000"},
+    )
+    res_high = admin.post("/api/agent/orders/SE-COD-HIGH/triage")
+    assert res_high.status_code == 202
+    high_task = res_high.get_json()["task"]
+    assert high_task["status"] == "escalated"
+    assert high_task["risk_level"] == "high"
+    assert high_task["output"]["mode"] == "deterministic"
+    assert high_task["output"]["recommended_action"] == "hold_and_verify"
+    assert high_task["output"]["risk_score"] >= 65
+    assert "repeat_cancellations_2plus" in high_task["flags"]
+    assert "high_cod_total_5000" in high_task["flags"]
+    assert high_task["entity_id"] is None
+
+
+def test_order_risk_borderline_invokes_llm_once_without_pii(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "codbadmin@shopease.test", role="admin", name="COD B Admin")
+    admin = _login_client(app, "codbadmin@shopease.test")
+
+    # Borderline score: elevated total 3000 (+20) + bulk qty 5 (+15) = 35
+    _insert_test_order(
+        app,
+        "SE-COD-MID",
+        total=3000,
+        payment_method="COD",
+        items=[{"id": 1, "qty": 5, "price": 600}],
+        address={
+            "name": "Secret Customer Name",
+            "phone": "9876543210",
+            "street": "99 Secret Street Apt 12B",
+            "city": "Pune",
+            "pin": "411001",
+            "email": "secret.buyer@example.com",
+        },
+    )
+
+    llm_calls = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        llm_calls.append(json)
+        return _make_mock_http_response(
+            {
+                "risk_level": "medium",
+                "recommended_action": "hold_and_verify",
+                "risk_score": 48,
+                "reasons": ["Elevated COD total with bulk quantity merits quick confirmation."],
+                "confidence": 0.84,
+                "notes": "Confirm delivery availability before dispatch.",
+            },
+            model=json["model"],
+        )
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    res = admin.post("/api/agent/orders/SE-COD-MID/triage")
+    assert res.status_code == 202
+    task = res.get_json()["task"]
+    assert len(llm_calls) == 1
+    assert task["entity_type"] == "order"
+    assert task["entity_id"] is None
+    assert task["output"]["mode"] == "borderline_llm"
+    assert task["output"]["recommended_action"] == "hold_and_verify"
+    assert task["output"]["risk_score"] == 48
+
+    # Zero PII stored in input_snapshot_json or sent to LLM
+    snap_dump = json.dumps(task["input_snapshot"])
+    prompt_dump = json.dumps(llm_calls[0]["messages"])
+    for pii in ("Secret Customer Name", "9876543210", "99 Secret Street Apt 12B", "secret.buyer@example.com"):
+        assert pii not in snap_dump
+        assert pii not in prompt_dump
+
+
+def test_order_risk_rbac_non_cod_and_decision_decoupling(app, monkeypatch):
+    _enable_agent(monkeypatch)
+    _seed_user(app, "codrbac_admin@shopease.test", role="admin", name="COD RBAC Admin")
+    _seed_user(app, "codrbac_seller@shopease.test", role="seller", name="COD RBAC Seller")
+    customer = app.test_client()
+    assert customer.post("/api/auth/demo").status_code == 200
+    seller = _login_client(app, "codrbac_seller@shopease.test")
+    admin = _login_client(app, "codrbac_admin@shopease.test")
+
+    _insert_test_order(app, "SE-RZP-1", total=1999, payment_method="Razorpay")
+    _insert_test_order(app, "SE-COD-DEC", total=1299, payment_method="COD")
+
+    # Customer & seller denied (403)
+    assert customer.post("/api/agent/orders/SE-COD-DEC/triage").status_code == 403
+    assert seller.post("/api/agent/orders/SE-COD-DEC/triage").status_code == 403
+
+    # Non-COD order rejected (400)
+    non_cod = admin.post("/api/agent/orders/SE-RZP-1/triage")
+    assert non_cod.status_code == 400
+    assert "Cash on Delivery" in non_cod.get_json()["error"]
+
+    # Triage COD order and decide approve_dispatch (and hold_and_verify on a second task)
+    before_prod = _get_product_row(app, 1)
+    t1 = admin.post("/api/agent/orders/SE-COD-DEC/triage", json={"idempotency_key": "idem-dec-1"})
+    assert t1.status_code == 201
+    t1_id = t1.get_json()["task"]["id"]
+
+    # edit_and_approve rejected for order_risk tasks
+    assert admin.post(f"/api/agent/tasks/{t1_id}/decision", json={"action": "edit_and_approve", "edits": {"name": "Nope"}}).status_code == 400
+
+    dec1 = admin.post(f"/api/agent/tasks/{t1_id}/decision", json={"action": "approve", "review_note": "Verified ok"})
+    assert dec1.status_code == 200
+    assert dec1.get_json()["task"]["status"] == "approved"
+    assert dec1.get_json()["applied_patch"] == {"order_id": "SE-COD-DEC", "ops_decision": "approve_dispatch"}
+
+    t2 = admin.post("/api/agent/orders/SE-COD-DEC/triage", json={"idempotency_key": "idem-dec-2"})
+    t2_id = t2.get_json()["task"]["id"]
+    dec2 = admin.post(f"/api/agent/tasks/{t2_id}/decision", json={"action": "reject", "review_note": "Call buyer first"})
+    assert dec2.status_code == 200
+    assert dec2.get_json()["task"]["status"] == "rejected"
+    assert dec2.get_json()["applied_patch"] == {"order_id": "SE-COD-DEC", "ops_decision": "hold_and_verify"}
+
+    # Repeat decision returns 409; products and orders remain untouched
+    assert admin.post(f"/api/agent/tasks/{t1_id}/decision", json={"action": "reject"}).status_code == 409
+    assert _get_product_row(app, 1) == before_prod
+    db = _connect(db_path=app.config["DB_PATH"], database_url=app.config["DATABASE_URL"])
+    ord_row = db.execute("SELECT status, payment_status, payment_method FROM orders WHERE order_id = 'SE-COD-DEC'").fetchone()
+    db.close()
+    assert ord_row["status"] == "Confirmed"
+    assert ord_row["payment_status"] == "pending"
+    assert ord_row["payment_method"] == "COD"
+
 
 
 

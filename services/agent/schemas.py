@@ -4,9 +4,10 @@ import json
 import re
 
 VALID_SKILLS = ("listing_seo", "listing_policy", "seller_triage", "order_risk", "daily_digest", "unknown")
-IMPLEMENTED_SKILLS = ("listing_seo", "listing_policy")
+IMPLEMENTED_SKILLS = ("listing_seo", "listing_policy", "order_risk")
 VALID_POLICY_STATUS = ("pass", "warn", "block")
 VALID_RECOMMENDED_ACTIONS = ("approve_live", "request_edit", "hold")
+VALID_ORDER_RISK_ACTIONS = ("approve_dispatch", "hold_and_verify")
 VALID_RISK_LEVELS = ("low", "medium", "high")
 VALID_DECISION_ACTIONS = ("approve", "edit_and_approve", "reject")
 ALLOWLISTED_PRODUCT_COPY_KEYS = frozenset({"name", "description", "tags"})
@@ -181,6 +182,38 @@ def validate_listing_policy_output(data):
         ),
         "confidence": _require_confidence(data["confidence"]),
         "notes": _require_str(data["notes"], "notes", min_len=0, max_len=500),
+    }
+
+
+def validate_order_risk_output(data):
+    """Strictly validate order_risk COD triage JSON output (rejects extra keys)."""
+    _require_exact_keys(
+        data,
+        ("risk_level", "recommended_action", "risk_score", "reasons", "confidence", "notes"),
+        "order_risk_output",
+    )
+    risk_level = _require_str(data["risk_level"], "risk_level", min_len=1, max_len=20)
+    if risk_level not in VALID_RISK_LEVELS:
+        raise SchemaValidationError(f"Invalid risk_level: {risk_level}")
+    recommended_action = _require_str(data["recommended_action"], "recommended_action", min_len=1, max_len=30)
+    if recommended_action not in VALID_ORDER_RISK_ACTIONS:
+        raise SchemaValidationError(f"Invalid recommended_action: {recommended_action}")
+
+    raw_score = data["risk_score"]
+    if isinstance(raw_score, bool) or not isinstance(raw_score, (int, float)):
+        raise SchemaValidationError("risk_score must be a number between 0 and 100.")
+    score_val = float(raw_score)
+    if score_val != score_val or score_val < 0.0 or score_val > 100.0:
+        raise SchemaValidationError("risk_score must be between 0 and 100.")
+
+    reasons = _require_str_list(data["reasons"], "reasons", min_items=1, max_items=8, item_max_len=180)
+    return {
+        "risk_level": risk_level,
+        "recommended_action": recommended_action,
+        "risk_score": int(round(score_val)),
+        "reasons": reasons,
+        "confidence": _require_confidence(data["confidence"]),
+        "notes": _require_str(data["notes"], "notes", min_len=0, max_len=400),
     }
 
 
