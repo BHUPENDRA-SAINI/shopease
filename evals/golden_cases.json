@@ -444,5 +444,128 @@
       ]
     },
     "mock_response": null
+  },
+  {
+    "id": "digest_quiet_healthy_day",
+    "skill": "daily_digest",
+    "description": "Quiet healthy operations day (low returns, zero missing FSSAI, healthy stock) -> clear positive brief with 0 risk alerts.",
+    "input": {
+      "digest_date": "2027-01-01",
+      "window_hours": 24,
+      "orders": {
+        "total_24h": 6,
+        "revenue_24h": 4250,
+        "cod_count_24h": 1,
+        "prepaid_count_24h": 5,
+        "cancelled_24h": 0,
+        "pending_dispatch_count": 1
+      },
+      "inventory": {
+        "total_products": 64,
+        "mall_low_stock_count": 0,
+        "minutes_low_stock_count": 0,
+        "perishable_low_stock_count": 0,
+        "low_stock_samples": []
+      },
+      "sellers": {
+        "pending_applications": 0,
+        "grocery_missing_fssai_count": 0,
+        "approved_sellers": 4
+      },
+      "returns": {
+        "open_returns_count": 0
+      },
+      "ai_ops": {
+        "pending_review_count": 0,
+        "daily_cost_usd": 0.012,
+        "daily_cost_cap_usd": 0.5,
+        "tasks_24h": 2
+      }
+    },
+    "expectations": {
+      "expected_max_risk_alerts": 0,
+      "expected_min_priorities": 1
+    },
+    "mock_response": {
+      "headline": "Healthy Ops Day: 6 orders, ₹4,250 revenue, zero critical alerts",
+      "executive_summary": "Steady 24-hour operations across ShopEase Mall and Minutes with 6 orders totaling ₹4,250 (1 COD, 5 prepaid, 0 cancelled). Inventory levels are healthy, all grocery sellers have valid FSSAI records, and returns and AI queues are clear.",
+      "top_priorities": [
+        "Dispatch the 1 remaining open order within SLA."
+      ],
+      "risk_alerts": [],
+      "recommended_actions": [
+        "Maintain standard daily monitoring across Mall & Minutes orders and inventory."
+      ],
+      "confidence": 0.94,
+      "notes": "Low spend ($0.0120/$0.50) and zero compliance or stockout risks detected."
+    }
+  },
+  {
+    "id": "digest_high_alert_day",
+    "skill": "daily_digest",
+    "description": "High-alert operations day with perishable Minutes stockouts, grocery FSSAI gaps, return spike, and COD risk -> flags perishable stockouts & FSSAI in risk_alerts/top_priorities.",
+    "input": {
+      "digest_date": "2027-01-01",
+      "window_hours": 24,
+      "orders": {
+        "total_24h": 18,
+        "revenue_24h": 19800,
+        "cod_count_24h": 12,
+        "prepaid_count_24h": 6,
+        "cancelled_24h": 2,
+        "pending_dispatch_count": 8
+      },
+      "inventory": {
+        "total_products": 64,
+        "mall_low_stock_count": 2,
+        "minutes_low_stock_count": 5,
+        "perishable_low_stock_count": 3,
+        "low_stock_samples": [
+          {"id": 29, "name": "Fresh Alphonso Mangoes", "store_section": "minutes", "stock": 1, "is_perishable": true},
+          {"id": 34, "name": "Farm Fresh Full Cream Milk", "store_section": "minutes", "stock": 2, "is_perishable": true}
+        ]
+      },
+      "sellers": {
+        "pending_applications": 3,
+        "grocery_missing_fssai_count": 2,
+        "approved_sellers": 4
+      },
+      "returns": {
+        "open_returns_count": 6
+      },
+      "ai_ops": {
+        "pending_review_count": 5,
+        "daily_cost_usd": 0.44,
+        "daily_cost_cap_usd": 0.5,
+        "tasks_24h": 11
+      }
+    },
+    "expectations": {
+      "expected_min_risk_alerts": 2,
+      "expected_min_priorities": 2,
+      "required_alert_terms": ["perishable", "fssai"]
+    },
+    "mock_response": {
+      "headline": "High-Alert Ops Brief: Perishable stockouts, FSSAI gaps & COD spike",
+      "executive_summary": "Last 24h saw 18 orders (₹19,800; 12 COD / 6 prepaid; 2 cancelled) with 8 pending dispatch. Three perishable Minutes SKUs are near stockout, 2 grocery sellers lack valid 14-digit FSSAI licenses, 6 returns are open, and AI spend ($0.44/$0.50) is nearing the daily cap.",
+      "top_priorities": [
+        "Urgently restock 3 perishable Minutes SKUs (Fresh Alphonso Mangoes, Farm Fresh Full Cream Milk).",
+        "Resolve missing FSSAI compliance for 2 grocery seller applications before approval.",
+        "Clear 6 open return requests and 5 pending AI review tasks."
+      ],
+      "risk_alerts": [
+        "3 perishable Minutes SKUs are critically low (stock <= 2), risking rapid-delivery stockouts.",
+        "2 grocery sellers are missing a valid 14-digit FSSAI license number.",
+        "Elevated COD share (67%, 12/18 orders) and 6 open returns require verification.",
+        "AI daily spend ($0.4400 / $0.50) has reached 88% of the cap."
+      ],
+      "recommended_actions": [
+        "Trigger same-day replenishment POs for low-stock perishable Minutes items.",
+        "Hold grocery seller approvals missing FSSAI until verified 14-digit numbers are submitted.",
+        "Run deterministic COD risk triage on pending high-value orders."
+      ],
+      "confidence": 0.91,
+      "notes": "Immediate focus on perishable replenishment and FSSAI compliance."
+    }
   }
 ]

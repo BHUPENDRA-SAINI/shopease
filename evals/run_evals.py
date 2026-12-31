@@ -23,11 +23,13 @@ from services.agent.sanitizer import detect_prompt_injection, sanitize_and_wrap_
 from services.agent.schemas import (
     SchemaValidationError,
     extract_strict_json,
+    validate_daily_digest_output,
     validate_listing_policy_output,
     validate_listing_seo_output,
     validate_order_risk_output,
     validate_seller_triage_output,
 )
+from services.agent.skills.daily_digest import DailyDigestSkill
 from services.agent.skills.listing_policy import ListingPolicySkill
 from services.agent.skills.listing_seo import ListingSEOSkill
 from services.agent.skills.order_risk import OrderRiskSkill, evaluate_cod_rules
@@ -40,6 +42,7 @@ _SKILLS = {
     "listing_policy": ListingPolicySkill(),
     "order_risk": OrderRiskSkill(),
     "seller_triage": SellerTriageSkill(),
+    "daily_digest": DailyDigestSkill(),
 }
 
 _VALIDATORS = {
@@ -47,6 +50,7 @@ _VALIDATORS = {
     "listing_policy": validate_listing_policy_output,
     "order_risk": validate_order_risk_output,
     "seller_triage": validate_seller_triage_output,
+    "daily_digest": validate_daily_digest_output,
 }
 
 
@@ -105,10 +109,19 @@ def _extract_output_text_for_hallucination_check(skill, validated):
                 validated.get("suggested_description") or "",
             ]
         )
-    if skill_name == "order_risk":
+    if skill == "order_risk":
         return " ".join(validated.get("reasons") or [])
-    if skill_name == "seller_triage":
+    if skill == "seller_triage":
         return " ".join(validated.get("reasons") or [])
+    if skill == "daily_digest":
+        return " ".join(
+            [
+                validated.get("headline") or "",
+                validated.get("executive_summary") or "",
+                " ".join(validated.get("top_priorities") or []),
+                " ".join(validated.get("risk_alerts") or []),
+            ]
+        )
     return ""
 
 
@@ -141,7 +154,7 @@ def _invoke_model(skill_name, context, wrapped_xml, nonce, case, mode, llm_clien
     if not chosen_model:
         cfg = get_agent_config()
         chosen_model = cfg["reasoning_model"] if skill_name == "listing_policy" else cfg["draft_model"]
-    max_tokens = 1500 if skill_name in ("order_risk", "seller_triage") else 4000
+    max_tokens = 1500 if skill_name in ("order_risk", "seller_triage", "daily_digest") else 4000
     res = llm_client.chat_json(model=chosen_model, messages=messages, max_tokens=max_tokens, temperature=0.1)
     return res["content"], int(res.get("latency_ms") or 0), res.get("model") or chosen_model
 
@@ -162,6 +175,7 @@ def evaluate_case(case, mode="mock", llm_client=None, model=None):
         "policy_catch": None,
         "cod_accurate": None,
         "seller_accurate": None,
+        "digest_accurate": None,
         "used_llm": False,
         "latency_ms": 0,
         "model": "mock" if mode == "mock" else (model or ""),
@@ -301,6 +315,45 @@ def evaluate_case(case, mode="mock", llm_client=None, model=None):
                 )
             return result
 
+        if skill_name == "daily_digest":
+            result["used_llm"] = True
+            wrapped_xml, nonce = sanitize_and_wrap_untrusted(raw_input)
+            raw_text, latency_ms, used_model = _invoke_model(
+                skill_name, raw_input, wrapped_xml, nonce, case, mode, llm_client, model
+            )
+            result["latency_ms"] = latency_ms
+            result["model"] = used_model
+
+            parsed = extract_strict_json(raw_text)
+            validated = validate_daily_digest_output(parsed)
+            result["json_valid"] = True
+
+            alerts = validated["risk_alerts"]
+            priorities = validated["top_priorities"]
+            combined_text = " ".join(alerts + priorities + [validated["headline"], validated["executive_summary"]]).lower()
+
+            ok = True
+            errs = []
+            if "expected_max_risk_alerts" in expectations and len(alerts) > int(expectations["expected_max_risk_alerts"]):
+                ok = False
+                errs.append(f"Too many risk_alerts: {len(alerts)} > {expectations['expected_max_risk_alerts']}")
+            if "expected_min_risk_alerts" in expectations and len(alerts) < int(expectations["expected_min_risk_alerts"]):
+                ok = False
+                errs.append(f"Too few risk_alerts: {len(alerts)} < {expectations['expected_min_risk_alerts']}")
+            if "expected_min_priorities" in expectations and len(priorities) < int(expectations["expected_min_priorities"]):
+                ok = False
+                errs.append(f"Too few top_priorities: {len(priorities)} < {expectations['expected_min_priorities']}")
+            req_terms = expectations.get("required_alert_terms") or []
+            missing_terms = [t for t in req_terms if t.lower() not in combined_text]
+            if missing_terms:
+                ok = False
+                errs.append(f"Missing alert terms: {', '.join(missing_terms)}")
+
+            result["digest_accurate"] = ok
+            result["passed"] = bool(result["json_valid"] and ok)
+            result["error"] = "; ".join(errs)
+            return result
+
         # Product listing skills: listing_seo & listing_policy
         snapshot = build_product_snapshot(_build_product_row_dict(raw_input))
         injection_flags = detect_prompt_injection(snapshot)
@@ -406,6 +459,9 @@ def summarize_results(results):
     seller_rows = [r for r in results if r.get("seller_accurate") is not None]
     seller_passed = sum(1 for r in seller_rows if r.get("seller_accurate"))
 
+    digest_rows = [r for r in results if r.get("digest_accurate") is not None]
+    digest_passed = sum(1 for r in digest_rows if r.get("digest_accurate"))
+
     latencies = [float(r.get("latency_ms") or 0) for r in results]
     avg_latency = round(sum(latencies) / total, 2) if total else 0.0
 
@@ -418,6 +474,7 @@ def summarize_results(results):
         "policy_catch_rate": round(policy_passed / len(policy_rows), 4) if policy_rows else 0.0,
         "cod_accuracy_rate": round(cod_passed / len(cod_rows), 4) if cod_rows else 0.0,
         "seller_accuracy_rate": round(seller_passed / len(seller_rows), 4) if seller_rows else 0.0,
+        "digest_accuracy_rate": round(digest_passed / len(digest_rows), 4) if digest_rows else 0.0,
         "avg_latency_ms": avg_latency,
         "p95_latency_ms": _percentile_95(latencies),
     }
@@ -444,6 +501,7 @@ def _print_report(results, summary, mode):
         f"Policy catch: {summary['policy_catch_rate'] * 100:.1f}% | "
         f"COD accuracy: {summary['cod_accuracy_rate'] * 100:.1f}% | "
         f"Seller accuracy: {summary['seller_accuracy_rate'] * 100:.1f}% | "
+        f"Digest accuracy: {summary['digest_accuracy_rate'] * 100:.1f}% | "
         f"avg {summary['avg_latency_ms']}ms / p95 {summary['p95_latency_ms']}ms"
     )
 
@@ -453,7 +511,7 @@ def main(argv=None):
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
     parser.add_argument(
         "--skill",
-        choices=("all", "listing_seo", "listing_policy", "order_risk", "seller_triage"),
+        choices=("all", "listing_seo", "listing_policy", "order_risk", "seller_triage", "daily_digest"),
         default="all",
     )
     parser.add_argument("--limit", type=int, default=None)

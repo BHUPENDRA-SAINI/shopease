@@ -200,4 +200,6 @@ def get_agent_config():
             "AGENT_MAX_REQUESTS_PER_USER_HOUR", AGENT_MAX_REQUESTS_PER_USER_HOUR, minimum=1, maximum=1000
         ),
         "timeout_seconds": _parse_float_env("AGENT_TIMEOUT_SECONDS", 20.0, minimum=1.0, maximum=60.0),
+        "digest_cron_secret": _clean_env("OPS_DIGEST_CRON_SECRET"),
+        "digest_recipient_email": _clean_env("OPS_DIGEST_RECIPIENT_EMAIL") or _clean_env("ADMIN_EMAIL").lower(),
     }

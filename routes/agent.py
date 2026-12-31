@@ -1,12 +1,19 @@
 """HTTP routes for ShopEase Ops Desk AI Agent (Phase 1)."""
 
+import hmac
+
 from flask import Blueprint, jsonify, request, session
 from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import get_agent_config
 from db import get_db
 from services.agent import repository
 from services.agent.applier import apply_approved_product_patch, apply_approved_seller_decision
-from services.agent.orchestrator import run_draft_task, run_order_risk_task, run_seller_triage_task
+from services.agent.orchestrator import (
+    run_daily_digest_task,
+    run_draft_task,
+    run_order_risk_task,
+    run_seller_triage_task,
+)
 from services.agent.schemas import (
     SchemaValidationError,
     VALID_SKILLS,
@@ -175,6 +182,102 @@ def _attach_seller_context(task_dict):
     return task_dict
 
 
+def _attach_digest_context(task_dict):
+    """Attach safe, non-PII digest_metrics to serialized daily_digest tasks."""
+    if not isinstance(task_dict, dict):
+        return task_dict
+    if task_dict.get("skill") != "daily_digest" and task_dict.get("entity_type") != "digest":
+        return task_dict
+    snap = task_dict.get("input_snapshot") if isinstance(task_dict.get("input_snapshot"), dict) else {}
+    task_dict["digest_metrics"] = snap
+    return task_dict
+
+
+def _enrich_task_payload(task_dict):
+    return _attach_digest_context(_attach_seller_context(task_dict))
+
+
+def _parse_digest_window_hours(raw_value):
+    if raw_value is None or raw_value == "":
+        return 24
+    try:
+        parsed = int(raw_value)
+    except (TypeError, ValueError):
+        return 24
+    return max(1, min(168, parsed))
+
+
+@agent_bp.route("/digest/run", methods=["POST"])
+@require_admin
+def run_digest_admin():
+    """Admin-only Daily Ops Digest trigger (Demo Admin -> HTTP 403)."""
+    user = get_current_user()
+    if is_demo_admin_user(user):
+        return jsonify({"error": "Demo Admin lockdown: daily digest runs are disabled on the demo account."}), 403
+
+    cfg = get_agent_config()
+    if not cfg.get("enabled"):
+        return jsonify({"error": "AI Agent is disabled (AGENT_ENABLED=false)."}), 503
+
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        body = {}
+    send_email = bool(body.get("send_email", False))
+    force_refresh = bool(body.get("force_refresh", False))
+    window_hours = _parse_digest_window_hours(body.get("window_hours", 24))
+
+    db = get_db()
+    task_payload, http_status, reused, email_delivery = run_daily_digest_task(
+        db,
+        llm_client=None,
+        config=cfg,
+        requested_by=user["id"],
+        requested_role=user["role"] or "admin",
+        force_refresh=force_refresh,
+        send_email=send_email,
+        window_hours=window_hours,
+    )
+    _enrich_task_payload(task_payload)
+    return jsonify({"task": task_payload, "reused": reused, "email_delivery": email_delivery}), http_status
+
+
+@agent_bp.route("/digest/cron", methods=["POST"])
+def run_digest_cron():
+    """Server-to-server cron/n8n webhook authenticated via X-Cron-Secret header."""
+    cfg = get_agent_config()
+    configured_secret = cfg.get("digest_cron_secret") or ""
+    if not configured_secret:
+        return jsonify({"error": "OPS_DIGEST_CRON_SECRET is not configured."}), 503
+
+    provided_secret = (request.headers.get("X-Cron-Secret") or "").strip()
+    if not provided_secret or not hmac.compare_digest(provided_secret, configured_secret):
+        return jsonify({"error": "Invalid or missing X-Cron-Secret header."}), 401
+
+    if not cfg.get("enabled"):
+        return jsonify({"error": "AI Agent is disabled (AGENT_ENABLED=false)."}), 503
+
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        body = {}
+    send_email = bool(body.get("send_email", True))
+    force_refresh = bool(body.get("force_refresh", False))
+    window_hours = _parse_digest_window_hours(body.get("window_hours", 24))
+
+    db = get_db()
+    task_payload, http_status, reused, email_delivery = run_daily_digest_task(
+        db,
+        llm_client=None,
+        config=cfg,
+        requested_by=None,
+        requested_role="system",
+        force_refresh=force_refresh,
+        send_email=send_email,
+        window_hours=window_hours,
+    )
+    _enrich_task_payload(task_payload)
+    return jsonify({"task": task_payload, "reused": reused, "email_delivery": email_delivery}), http_status
+
+
 @agent_bp.route("/sellers/<int:profile_id>/triage", methods=["POST"])
 @require_admin
 def triage_seller_application(profile_id):
@@ -237,7 +340,7 @@ def list_agent_tasks():
 
     db = get_db()
     rows, total = repository.list_tasks(db, status=status or None, skill=skill or None, limit=limit, offset=offset)
-    tasks = [_attach_seller_context(repository.serialize_task(r, include_internal=True)) for r in rows]
+    tasks = [_enrich_task_payload(repository.serialize_task(r, include_internal=True)) for r in rows]
     return jsonify({"tasks": tasks, "total": total, "limit": limit, "offset": offset})
 
 
@@ -259,7 +362,7 @@ def get_agent_task(task_id):
         return jsonify({"task": repository.serialize_task(task_row, include_internal=False)})
 
     runs = repository.get_runs_for_task(db, task_id)
-    payload = _attach_seller_context(repository.serialize_task(task_row, runs=runs, include_internal=True))
+    payload = _enrich_task_payload(repository.serialize_task(task_row, runs=runs, include_internal=True))
     return jsonify({"task": payload})
 
 
@@ -528,7 +631,7 @@ def decide_agent_task(task_id):
     runs = repository.get_runs_for_task(db, task_id)
     return jsonify(
         {
-            "task": _attach_seller_context(repository.serialize_task(updated, runs=runs, include_internal=True)),
+            "task": _enrich_task_payload(repository.serialize_task(updated, runs=runs, include_internal=True)),
             "applied_patch": applied_patch,
         }
     ), 200

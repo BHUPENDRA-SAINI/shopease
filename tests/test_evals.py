@@ -10,12 +10,13 @@ from evals.run_evals import (
 
 def test_golden_cases_cover_all_implemented_skills():
     cases = load_golden_cases()
-    assert len(cases) == 13
+    assert len(cases) == 15
     skills = [c["skill"] for c in cases]
     assert skills.count("listing_seo") == 3
     assert skills.count("listing_policy") == 4
     assert skills.count("order_risk") == 3
     assert skills.count("seller_triage") == 3
+    assert skills.count("daily_digest") == 2
 
 
 def test_full_eval_suite_passes_100_percent_in_mock_mode():
@@ -23,14 +24,15 @@ def test_full_eval_suite_passes_100_percent_in_mock_mode():
     results = [evaluate_case(c, mode="mock") for c in cases]
     summary = summarize_results(results)
 
-    assert summary["total_cases"] == 13
-    assert summary["passed_cases"] == 13
+    assert summary["total_cases"] == 15
+    assert summary["passed_cases"] == 15
     assert summary["pass_rate"] == 1.0
     assert summary["json_validity_rate"] == 1.0
     assert summary["zero_hallucination_rate"] == 1.0
     assert summary["policy_catch_rate"] == 1.0
     assert summary["cod_accuracy_rate"] == 1.0
     assert summary["seller_accuracy_rate"] == 1.0
+    assert summary["digest_accuracy_rate"] == 1.0
 
     # Clear low/high COD and seller cases must NOT use LLM
     by_id = {r["id"]: r for r in results}

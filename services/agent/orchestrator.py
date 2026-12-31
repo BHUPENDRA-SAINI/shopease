@@ -10,6 +10,7 @@ import ipaddress
 import json
 import re
 import secrets
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 from config import get_agent_config
 from services.agent import repository
@@ -22,8 +23,10 @@ from services.agent.schemas import (
     extract_strict_json,
 )
 from services.agent.skills import get_skill
+from services.agent.skills.daily_digest import build_deterministic_digest_output
 from services.agent.skills.order_risk import evaluate_cod_rules
 from services.agent.skills.seller_triage import evaluate_seller_rules
+from services.email_service import render_ops_digest_email, send_ops_digest_email
 
 
 def _is_safe_public_https_url(raw_url):
@@ -1281,3 +1284,354 @@ def run_seller_triage_task(
     )
     runs = repository.get_runs_for_task(db, task_id)
     return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 201, False
+
+
+_DIGEST_FSSAI_RE = re.compile(r"^\d{14}$")
+
+
+def _window_cutoff_clause(db, column, window_hours):
+    """Return dual-DB safe (sql_expr, param) matching repository.count_user_requests_last_hour."""
+    cutoff_dt = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+    cutoff_iso = cutoff_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    if db.is_postgres:
+        return f"{column} >= ?", cutoff_iso
+    cutoff_space = cutoff_iso.replace("T", " ").rstrip("Z")
+    return f"replace(substr({column}, 1, 19), 'T', ' ') >= ?", cutoff_space
+
+
+def collect_daily_ops_metrics(db, config=None, window_hours=24):
+    """Collect strictly non-PII aggregate Mall + Minutes metrics for the daily ops digest."""
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    safe_hours = max(1, min(168, int(window_hours or 24)))
+    digest_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    ord_clause, ord_cutoff = _window_cutoff_clause(db, "created_at", safe_hours)
+    ord_rows = db.execute(
+        f"""
+        SELECT total, payment_method, status
+        FROM orders
+        WHERE {ord_clause}
+        """,
+        (ord_cutoff,),
+    ).fetchall()
+
+    total_24h = len(ord_rows)
+    revenue_24h = 0
+    cod_count_24h = 0
+    prepaid_count_24h = 0
+    cancelled_24h = 0
+    for r in ord_rows:
+        status_lower = str(r["status"] or "").strip().lower()
+        pm_lower = str(r["payment_method"] or "").strip().lower()
+        if status_lower == "cancelled":
+            cancelled_24h += 1
+        else:
+            revenue_24h += int(r["total"] or 0)
+        if pm_lower == "cod":
+            cod_count_24h += 1
+        else:
+            prepaid_count_24h += 1
+
+    pd_row = db.execute(
+        "SELECT COUNT(*) AS cnt FROM orders WHERE LOWER(COALESCE(status, '')) NOT IN ('delivered', 'cancelled')"
+    ).fetchone()
+    pending_dispatch_count = int(pd_row["cnt"] if pd_row else 0)
+
+    inv_row = db.execute(
+        """
+        SELECT
+            COUNT(*) AS total_products,
+            SUM(CASE WHEN COALESCE(store_section, 'mall') != 'minutes' AND COALESCE(stock, 0) <= 5 THEN 1 ELSE 0 END) AS mall_low,
+            SUM(CASE WHEN COALESCE(store_section, 'mall') = 'minutes' AND COALESCE(stock, 0) <= 5 THEN 1 ELSE 0 END) AS minutes_low,
+            SUM(CASE WHEN COALESCE(is_perishable, 0) = 1 AND COALESCE(stock, 0) <= 5 THEN 1 ELSE 0 END) AS perish_low
+        FROM products
+        """
+    ).fetchone()
+
+    sample_rows = db.execute(
+        """
+        SELECT id, name, store_section, stock, is_perishable
+        FROM products
+        WHERE COALESCE(stock, 0) <= 5
+        ORDER BY COALESCE(is_perishable, 0) DESC, COALESCE(stock, 0) ASC, id ASC
+        LIMIT 6
+        """
+    ).fetchall()
+    low_stock_samples = [
+        {
+            "id": int(r["id"]),
+            "name": str(r["name"] or "")[:80],
+            "store_section": str(r["store_section"] or "mall"),
+            "stock": int(r["stock"] or 0),
+            "is_perishable": bool(r["is_perishable"]),
+        }
+        for r in sample_rows
+    ]
+
+    seller_rows = db.execute(
+        "SELECT status, sells_groceries, fssai_number FROM seller_profiles"
+    ).fetchall()
+    pending_applications = 0
+    approved_sellers = 0
+    grocery_missing_fssai_count = 0
+    for sr in seller_rows:
+        st = str(sr["status"] or "").strip().lower()
+        if st == "pending":
+            pending_applications += 1
+        elif st == "approved":
+            approved_sellers += 1
+        if bool(sr["sells_groceries"]) and st in ("pending", "approved"):
+            cleaned_fssai = re.sub(r"[\s\-]+", "", str(sr["fssai_number"] or ""))
+            if not _DIGEST_FSSAI_RE.match(cleaned_fssai):
+                grocery_missing_fssai_count += 1
+
+    ret_row = db.execute(
+        "SELECT COUNT(*) AS cnt FROM return_requests WHERE LOWER(COALESCE(status, '')) IN ('requested', 'approved')"
+    ).fetchone()
+    open_returns_count = int(ret_row["cnt"] if ret_row else 0)
+
+    task_clause, task_cutoff = _window_cutoff_clause(db, "created_at", safe_hours)
+    tasks_row = db.execute(
+        f"SELECT COUNT(*) AS cnt FROM agent_tasks WHERE {task_clause}",
+        (task_cutoff,),
+    ).fetchone()
+
+    return {
+        "digest_date": digest_date,
+        "window_hours": safe_hours,
+        "orders": {
+            "total_24h": total_24h,
+            "revenue_24h": revenue_24h,
+            "cod_count_24h": cod_count_24h,
+            "prepaid_count_24h": prepaid_count_24h,
+            "cancelled_24h": cancelled_24h,
+            "pending_dispatch_count": pending_dispatch_count,
+        },
+        "inventory": {
+            "total_products": int(inv_row["total_products"] or 0) if inv_row else 0,
+            "mall_low_stock_count": int(inv_row["mall_low"] or 0) if inv_row else 0,
+            "minutes_low_stock_count": int(inv_row["minutes_low"] or 0) if inv_row else 0,
+            "perishable_low_stock_count": int(inv_row["perish_low"] or 0) if inv_row else 0,
+            "low_stock_samples": low_stock_samples,
+        },
+        "sellers": {
+            "pending_applications": pending_applications,
+            "grocery_missing_fssai_count": grocery_missing_fssai_count,
+            "approved_sellers": approved_sellers,
+        },
+        "returns": {
+            "open_returns_count": open_returns_count,
+        },
+        "ai_ops": {
+            "pending_review_count": repository.count_pending_review(db),
+            "daily_cost_usd": repository.get_daily_cost_usd(db),
+            "daily_cost_cap_usd": float(cfg.get("daily_cost_cap_usd", 0.5)),
+            "tasks_24h": int(tasks_row["cnt"] if tasks_row else 0),
+        },
+    }
+
+
+def _deliver_digest_email(metrics, output_payload, target_email):
+    mode_label = "AI Brief" if output_payload.get("mode") == "ai_brief" else "Deterministic Brief"
+    digest_date = str(metrics.get("digest_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    subject, html_body, text_body = render_ops_digest_email(
+        digest_date, metrics, output_payload, mode_label=mode_label
+    )
+    ok, err_msg, status_code = send_ops_digest_email(target_email, subject, html_body, text_body)
+    return {
+        "requested": True,
+        "sent": bool(ok),
+        "status_code": status_code,
+        "error": err_msg or "",
+    }
+
+
+def run_daily_digest_task(
+    db,
+    llm_client=None,
+    config=None,
+    requested_by=None,
+    requested_role="admin",
+    force_refresh=False,
+    send_email=False,
+    window_hours=24,
+    recipient_email=None,
+):
+    """Generate (or reuse) a non-PII daily Mall + Minutes ops digest and optionally email it.
+
+    Returns tuple: (task_dict, http_status_code, reused_bool, email_delivery_dict)
+    """
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    safe_hours = max(1, min(168, int(window_hours or 24)))
+    digest_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    entity_id = int(digest_date.replace("-", ""))
+    base_idem_key = f"daily_digest:{digest_date}:w{safe_hours}"
+    is_admin_view = (requested_role or "admin") in ("admin", "system")
+    target_email = (recipient_email or cfg.get("digest_recipient_email") or "").strip()
+
+    if not force_refresh:
+        existing = repository.get_task_by_idempotency_key(db, base_idem_key)
+        if existing:
+            serialized = repository.serialize_task(
+                existing, runs=repository.get_runs_for_task(db, existing["id"]), include_internal=is_admin_view
+            )
+            email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
+            if send_email:
+                email_delivery = _deliver_digest_email(
+                    serialized.get("input_snapshot") or {},
+                    serialized.get("output") or {},
+                    target_email,
+                )
+            return serialized, 200, True, email_delivery
+
+    idem_key = f"{base_idem_key}:{secrets.token_hex(4)}" if force_refresh else base_idem_key
+    metrics = collect_daily_ops_metrics(db, cfg, window_hours=safe_hours)
+    det_output = build_deterministic_digest_output(metrics)
+    skill = get_skill("daily_digest")
+
+    task_row = repository.create_task(
+        db,
+        idempotency_key=idem_key,
+        entity_type="digest",
+        entity_id=entity_id,
+        skill="daily_digest",
+        requested_by=requested_by,
+        requested_role=requested_role or "admin",
+        input_snapshot=metrics,
+        status="pending",
+    )
+    task_id = task_row["id"]
+
+    def _finish_fallback(run_status, error_code, detail, model="", latency_ms=0, p_tok=0, c_tok=0, cost=0.0):
+        repository.record_run(
+            db,
+            task_id=task_id,
+            stage="fallback",
+            model=model,
+            provider="deterministic" if not model else "openrouter",
+            status=run_status,
+            prompt_tokens=p_tok,
+            completion_tokens=c_tok,
+            estimated_cost_usd=cost,
+            latency_ms=latency_ms,
+            error_code=error_code,
+            error_detail=detail,
+        )
+        out = dict(det_output)
+        out["mode"] = "deterministic_fallback"
+        out["fallback_reason"] = error_code
+        flags = list(skill.extract_flags(det_output))
+        if "deterministic_fallback" not in flags:
+            flags.append("deterministic_fallback")
+        risk_level = skill.compute_risk_level(det_output)
+        updated = repository.update_task_result(
+            db,
+            task_id,
+            skill="daily_digest",
+            status="fallback_manual",
+            confidence=det_output["confidence"],
+            risk_level=risk_level,
+            proposed_patch={"digest_date": digest_date, "window_hours": safe_hours},
+            output=out,
+            flags=flags,
+            error_message=detail,
+        )
+        serialized = repository.serialize_task(
+            updated, runs=repository.get_runs_for_task(db, task_id), include_internal=is_admin_view
+        )
+        email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
+        if send_email:
+            email_delivery = _deliver_digest_email(metrics, out, target_email)
+        return serialized, 201, False, email_delivery
+
+    if not cfg.get("enabled"):
+        return _finish_fallback(
+            "disabled",
+            "agent_disabled",
+            "AI Agent is disabled; generated deterministic daily digest.",
+        )
+    if not cfg.get("openrouter_api_key"):
+        return _finish_fallback(
+            "missing_key",
+            "missing_api_key",
+            "OPENROUTER_API_KEY is not configured; generated deterministic daily digest.",
+        )
+    daily_cost = repository.get_daily_cost_usd(db)
+    if daily_cost >= float(cfg.get("daily_cost_cap_usd", 0.5)):
+        return _finish_fallback(
+            "budget_exceeded",
+            "daily_budget_exceeded",
+            f"Daily AI spend cap reached (${daily_cost:.4f} / ${float(cfg.get('daily_cost_cap_usd', 0.5)):.2f}).",
+        )
+
+    client = llm_client or OpenRouterClient(
+        api_key=cfg["openrouter_api_key"],
+        base_url=cfg["openrouter_base_url"],
+        timeout_seconds=cfg["timeout_seconds"],
+    )
+    wrapped_xml, nonce = sanitize_and_wrap_untrusted(metrics)
+    messages = skill.build_messages(metrics, wrapped_xml, nonce)
+    exec_model = cfg["draft_model"]
+
+    try:
+        exec_res = client.chat_json(model=exec_model, messages=messages, max_tokens=1500, temperature=0.1)
+    except LLMClientError as exc:
+        err_status = getattr(exc, "status_code", "error")
+        return _finish_fallback(
+            err_status if err_status in ("timeout", "rate_limited", "bad_json", "missing_key", "error") else "error",
+            err_status,
+            str(exc)[:300],
+            latency_ms=int(getattr(exc, "latency_ms", 0) or 0),
+        )
+
+    try:
+        raw_obj = extract_strict_json(exec_res["content"])
+        validated = skill.validate_output(raw_obj)
+    except SchemaValidationError as exc:
+        return _finish_fallback(
+            "bad_json",
+            "schema_validation_failed",
+            str(exc)[:300],
+            model=exec_res.get("model", ""),
+            latency_ms=exec_res.get("latency_ms", 0),
+            p_tok=exec_res.get("prompt_tokens", 0),
+            c_tok=exec_res.get("completion_tokens", 0),
+            cost=exec_res.get("estimated_cost_usd", 0.0),
+        )
+
+    repository.record_run(
+        db,
+        task_id=task_id,
+        stage="draft",
+        model=exec_res["model"],
+        status="ok",
+        prompt_tokens=exec_res["prompt_tokens"],
+        completion_tokens=exec_res["completion_tokens"],
+        estimated_cost_usd=exec_res["estimated_cost_usd"],
+        latency_ms=exec_res["latency_ms"],
+    )
+
+    output_payload = dict(validated)
+    output_payload["mode"] = "ai_brief"
+    output_payload["router"] = {"skill": "daily_digest", "model": exec_res["model"]}
+    flags = skill.extract_flags(validated)
+    risk_level = skill.compute_risk_level(validated)
+
+    updated = repository.update_task_result(
+        db,
+        task_id,
+        skill="daily_digest",
+        status="draft_ready",
+        confidence=validated["confidence"],
+        risk_level=risk_level,
+        proposed_patch={"digest_date": digest_date, "window_hours": safe_hours},
+        output=output_payload,
+        flags=flags,
+    )
+    serialized = repository.serialize_task(
+        updated, runs=repository.get_runs_for_task(db, task_id), include_internal=is_admin_view
+    )
+    email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
+    if send_email:
+        email_delivery = _deliver_digest_email(metrics, output_payload, target_email)
+    return serialized, 201, False, email_delivery

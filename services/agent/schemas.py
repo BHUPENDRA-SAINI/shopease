@@ -4,7 +4,7 @@ import json
 import re
 
 VALID_SKILLS = ("listing_seo", "listing_policy", "seller_triage", "order_risk", "daily_digest", "unknown")
-IMPLEMENTED_SKILLS = ("listing_seo", "listing_policy", "order_risk", "seller_triage")
+IMPLEMENTED_SKILLS = ("listing_seo", "listing_policy", "order_risk", "seller_triage", "daily_digest")
 VALID_POLICY_STATUS = ("pass", "warn", "block")
 VALID_RECOMMENDED_ACTIONS = ("approve_live", "request_edit", "hold")
 VALID_ORDER_RISK_ACTIONS = ("approve_dispatch", "hold_and_verify")
@@ -249,6 +249,34 @@ def validate_seller_triage_output(data):
         "risk_score": int(round(score_val)),
         "reasons": reasons,
         "compliance_flags": compliance_flags,
+        "confidence": _require_confidence(data["confidence"]),
+        "notes": _require_str(data["notes"], "notes", min_len=0, max_len=400),
+    }
+
+
+def validate_daily_digest_output(data):
+    """Strictly validate daily_digest JSON output (exact 7 keys, zero extra keys)."""
+    _require_exact_keys(
+        data,
+        (
+            "headline",
+            "executive_summary",
+            "top_priorities",
+            "risk_alerts",
+            "recommended_actions",
+            "confidence",
+            "notes",
+        ),
+        "daily_digest_output",
+    )
+    return {
+        "headline": _require_str(data["headline"], "headline", min_len=5, max_len=160),
+        "executive_summary": _require_str(data["executive_summary"], "executive_summary", min_len=15, max_len=800),
+        "top_priorities": _require_str_list(data["top_priorities"], "top_priorities", min_items=1, max_items=5, item_max_len=180),
+        "risk_alerts": _require_str_list(data["risk_alerts"], "risk_alerts", min_items=0, max_items=5, item_max_len=180),
+        "recommended_actions": _require_str_list(
+            data["recommended_actions"], "recommended_actions", min_items=1, max_items=5, item_max_len=180
+        ),
         "confidence": _require_confidence(data["confidence"]),
         "notes": _require_str(data["notes"], "notes", min_len=0, max_len=400),
     }
