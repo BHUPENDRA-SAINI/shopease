@@ -207,12 +207,12 @@ function renderPagination() {
 
     el.classList.remove("hidden");
     el.innerHTML = `
-        <button type="button" ${page <= 1 ? "disabled" : ""} onclick="setPage(${page - 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-[#2D2D2A] bg-white dark:bg-[#1C1C1A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] ${page <= 1 ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">← Previous</button>
+        <button type="button" ${page <= 1 ? "disabled" : ""} onclick="setPage(${page - 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-[#2D2D2A] bg-white dark:bg-[#1A1A18] text-xs font-semibold text-[#0C0C14] dark:text-[#9B9890] ${page <= 1 ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] dark:hover:bg-[#262623] dark:hover:text-[#F1EFEA] cursor-pointer"}">← Previous</button>
         ${pages.map((p) => p === "..."
             ? `<span class="px-1.5 text-xs text-slate-500 dark:text-[#9B9890]">…</span>`
-            : `<button type="button" onclick="setPage(${p})" aria-current="${p === page ? "page" : "false"}" class="pagination-btn min-w-[36px] px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${p === page ? "bg-[#642444] border-[#642444] text-white shadow-sm" : "bg-white dark:bg-[#1C1C1A] border-[#D5D5E0] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#F1EFEA] hover:border-[#642444]"}">${p}</button>`
+            : `<button type="button" onclick="setPage(${p})" aria-current="${p === page ? "page" : "false"}" class="pagination-btn min-w-[36px] px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${p === page ? "bg-[#642444] border-[#642444] text-white dark:bg-[#383834] dark:border-[#5C5C56] dark:text-[#FAF8F5] dark:font-semibold shadow-sm" : "bg-white dark:bg-[#1A1A18] border-[#D5D5E0] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#9B9890] hover:border-[#642444] dark:hover:bg-[#262623] dark:hover:text-[#F1EFEA]"}">${p}</button>`
         ).join("")}
-        <button type="button" ${page >= totalPages ? "disabled" : ""} onclick="setPage(${page + 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-[#2D2D2A] bg-white dark:bg-[#1C1C1A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] ${page >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">Next →</button>
+        <button type="button" ${page >= totalPages ? "disabled" : ""} onclick="setPage(${page + 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-[#2D2D2A] bg-white dark:bg-[#1A1A18] text-xs font-semibold text-[#0C0C14] dark:text-[#9B9890] ${page >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] dark:hover:bg-[#262623] dark:hover:text-[#F1EFEA] cursor-pointer"}">Next →</button>
     `;
 }
 
@@ -343,7 +343,7 @@ export function renderRecentlyViewed() {
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                     </div>
                     <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate">${escapeHTML(p.name)}</div>
-                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#9B9890] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
+                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#F1EFEA] dark:font-semibold mt-0.5 tabular-nums">${formatINR(p.price)}</div>
                 </div>`).join("")}
         </div>`;
 }
@@ -1554,7 +1554,7 @@ export function renderSearchDropdown(apiMatches = null) {
                     <div class="text-sm font-semibold text-[#0C0C14] dark:text-[#F1EFEA] truncate">${escapeHTML(title)}</div>
                     <div class="text-xs text-slate-500 dark:text-[#9B9890]">${escapeHTML(p.category)}${p.seller_store_name ? ` · ${escapeHTML(p.seller_store_name)}` : ""}</div>
                 </div>
-                <div class="text-sm font-bold text-[#642444] dark:text-[#9B9890] tabular-nums">${formatINR(p.price)}</div>
+                <div class="text-sm font-bold text-[#642444] dark:text-[#F1EFEA] dark:font-semibold tabular-nums">${formatINR(p.price)}</div>
             </button>`;
         }).join("") + `
             <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#9B9890] hover:bg-[#44142C]/10 dark:hover:bg-[#383834] text-center transition cursor-pointer">

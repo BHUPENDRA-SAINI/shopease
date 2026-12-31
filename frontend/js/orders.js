@@ -174,7 +174,7 @@ export function renderOrders() {
                         ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#9B9890] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890]"}">${o.status}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263] dark:bg-[#2B1B1B] dark:border dark:border-[#4A2828] dark:text-[#E08282] dark:font-semibold" : (delivered || o.status === "Confirmed") ? (delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B] dark:bg-[#1D261A] dark:border dark:border-[#2F402A] dark:text-[#98B884] dark:font-semibold" : "bg-[#642444]/15 text-[#642444] dark:bg-[#1D261A] dark:border dark:border-[#2F402A] dark:text-[#98B884] dark:font-semibold") : "bg-[#642444]/15 text-[#642444] dark:bg-[#22252A] dark:border dark:border-[#353B45] dark:text-[#B8C7DC] dark:font-semibold"}">${o.status}</span>
                         ${returnBadge}
                         ${canRequestReturn ? `<button onclick="openReturnModal('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#E5A93B]/60 text-[#8A5A12] dark:text-[#E6E4DF] hover:bg-[#E5A93B]/10 text-xs font-bold cursor-pointer">Request Return</button>` : ""}
                         <button onclick="downloadOrderInvoice('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-[#3A3834] text-slate-700 dark:text-[#F1EFEA] hover:border-[#642444] text-xs font-semibold cursor-pointer">Download Invoice</button>
@@ -189,8 +189,8 @@ export function renderOrders() {
                     <div class="grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
                         ${config.orderStages.map((stage, i) => `
                             <div>
-                                <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#2ECC8B]" : "bg-[#642444]") : "bg-[#D6D6E2] dark:bg-white/10"}"></div>
-                                <span class="${i <= idx ? (delivered ? "text-[#0F7650] dark:text-[#8DA67A]" : "text-[#642444] dark:text-[#9B9890]") : "text-slate-500 dark:text-[#9B9890]"}">${stage}</span>
+                                <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#2ECC8B] dark:bg-[#E6E3DC]" : "bg-[#642444] dark:bg-[#E6E3DC]") : "bg-[#D6D6E2] dark:bg-[#2D2D2A]"}"></div>
+                                <span class="${i <= idx ? (delivered ? "text-[#0F7650] dark:text-[#F1EFEA] dark:font-semibold" : "text-[#642444] dark:text-[#F1EFEA] dark:font-semibold") : "text-slate-500 dark:text-[#737069]"}">${stage}</span>
                             </div>`).join("")}
                     </div>
                 </div>` : ""}

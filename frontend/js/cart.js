@@ -238,7 +238,7 @@ export function renderCartDrawer() {
 
     bodyEl.innerHTML = `
         <div class="bg-[#E4E4EC]/60 dark:bg-[#262623] p-3 rounded-xl border border-[#D6D6E2] dark:border-[#2D2D2A]">
-            <div class="text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] mb-1.5">${shippingMsg}</div>
+            <div class="text-xs font-semibold ${subtotal >= threshold ? "text-[#0F7650] dark:text-[#8DA67A]" : "text-[#0C0C14] dark:text-[#F1EFEA]"} mb-1.5">${shippingMsg}</div>
             <div class="w-full h-1.5 bg-[#D6D6E2] dark:bg-white/10 rounded-full overflow-hidden">
                 <div class="h-full transition-all duration-300 ${subtotal >= threshold ? "bg-[#2ECC8B]" : "bg-[#642444]"}" style="width: ${pct}%"></div>
             </div>
@@ -534,7 +534,7 @@ export function renderCheckoutSummary() {
         <div class="space-y-1.5 pt-3 border-t border-[#D6D6E2] dark:border-[#2D2D2A] text-xs tabular-nums">
             <div class="flex justify-between text-slate-600 dark:text-[#9B9890]"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
             ${discount > 0 ? `<div class="flex justify-between text-[#2ECC8B] font-semibold"><span>Discount (${escapeHTML(state.coupon)})</span><span>−${formatINR(discount)}</span></div>` : ""}
-            <div class="flex justify-between text-slate-600 dark:text-[#9B9890]"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
+            <div class="flex justify-between text-slate-600 dark:text-[#9B9890]"><span>Shipping</span><span class="${shipping === 0 ? "dark:text-[#8DA67A] dark:font-semibold" : ""}">${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
             <div class="flex justify-between text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] pt-2 border-t border-[#D6D6E2] dark:border-[#2D2D2A]"><span>Total</span><span>${formatINR(total)}</span></div>
         </div>`;
 }
