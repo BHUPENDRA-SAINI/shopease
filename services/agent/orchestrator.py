@@ -13,6 +13,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 from config import get_agent_config
+from db import _connect
 from services.agent import repository
 from services.agent.llm_client import LLMClientError, OpenRouterClient
 from services.agent.router import route_task, safe_extract_router_error
@@ -140,59 +141,20 @@ def _fallback_manual_patch(snapshot):
     }
 
 
-def run_draft_task(
+def _execute_draft_pipeline(
     db,
     *,
-    user,
-    product_row,
-    requested_skill="listing_seo",
-    instruction="",
-    idempotency_key=None,
+    task_id,
+    snapshot,
+    normalized_requested,
+    injection_flags,
+    untrusted_fields,
+    is_admin,
+    cfg,
     llm_client=None,
     allow_llm=True,
 ):
-    """Create and execute a draft-only agent task.
-
-    Returns tuple: (task_dict, http_status_code, reused_bool)
-    """
-    idem_key = (idempotency_key or "").strip() or f"draft-{product_row['id']}-{secrets.token_hex(8)}"
-    existing = repository.get_task_by_idempotency_key(db, idem_key)
-    if existing:
-        runs = repository.get_runs_for_task(db, existing["id"])
-        is_admin = (user["role"] or "customer") == "admin"
-        http_code = 200 if existing["status"] == "draft_ready" else 202
-        return repository.serialize_task(existing, runs=runs, include_internal=is_admin), http_code, True
-
-    normalized_requested = (requested_skill or "listing_seo").strip()
-    if normalized_requested not in ("listing_seo", "listing_policy", "auto"):
-        normalized_requested = "listing_seo"
-
-    initial_skill = normalized_requested if normalized_requested in IMPLEMENTED_SKILLS else "listing_seo"
-    snapshot = build_product_snapshot(product_row)
-    user_role = (user["role"] or "customer")
-    is_admin = user_role == "admin"
-
-    task_row = repository.create_task(
-        db,
-        idempotency_key=idem_key,
-        entity_type="product",
-        entity_id=product_row["id"],
-        skill=initial_skill,
-        requested_by=user["id"],
-        requested_role=user_role,
-        input_snapshot=snapshot,
-        status="pending",
-    )
-    task_id = task_row["id"]
-
-    # Detect potential prompt injection early on untrusted product text & caller instruction
-    untrusted_fields = dict(snapshot)
-    if instruction:
-        untrusted_fields["caller_instruction"] = str(instruction)[:400]
-    injection_flags = detect_prompt_injection(untrusted_fields)
-
-    cfg = get_agent_config()
-
+    """Shared draft/policy execution pipeline used by both sync and async runners."""
     def _finish_fallback(run_stage, run_status, error_code, detail, task_status="fallback_manual", flags=None):
         repository.record_run(
             db,
@@ -523,6 +485,233 @@ def run_draft_task(
     runs = repository.get_runs_for_task(db, task_id)
     http_code = 201 if final_status == "draft_ready" else 202
     return repository.serialize_task(updated, runs=runs, include_internal=is_admin), http_code, False
+
+
+def _mark_worker_task_failed(db, task_id, exc):
+    """Safely transition a crashed background task out of 'pending' without leaking secrets."""
+    safe_msg = "Background worker failed while executing AI task. Please retry."
+    try:
+        db.rollback()
+    except Exception:
+        pass
+    try:
+        row = repository.get_task_by_id(db, task_id)
+        if not row or row["status"] != "pending":
+            return
+        flags = repository._json_loads(row["flags_json"], [])
+        if not isinstance(flags, list):
+            flags = []
+        if "worker_error" not in flags:
+            flags.append("worker_error")
+        repository.update_task_result(
+            db,
+            task_id,
+            status="failed",
+            confidence=None,
+            risk_level=row["risk_level"] or "medium",
+            proposed_patch=repository._json_loads(row["proposed_patch_json"], {}),
+            output={"error": safe_msg, "error_type": type(exc).__name__},
+            flags=flags,
+            error_message=safe_msg,
+        )
+    except Exception:
+        pass
+
+
+def prepare_async_draft_task(
+    db,
+    config,
+    product_row,
+    requested_skill,
+    requested_by,
+    requested_role,
+    force_refresh=False,
+    instruction="",
+    idempotency_key=None,
+):
+    """Create or reuse a 'pending' draft task for background execution."""
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    repository.reap_stale_pending_tasks(db, stale_after_seconds=cfg.get("stale_pending_seconds", 120))
+
+    normalized_requested = (requested_skill or "listing_seo").strip()
+    if normalized_requested not in ("listing_seo", "listing_policy", "auto"):
+        normalized_requested = "listing_seo"
+    initial_skill = normalized_requested if normalized_requested in IMPLEMENTED_SKILLS else "listing_seo"
+    product_id = int(product_row["id"])
+    is_admin = (requested_role or "customer") == "admin"
+
+    clean_idem = (idempotency_key or "").strip()
+    base_idem = clean_idem or f"async-draft:{product_id}:{normalized_requested}"
+
+    if not force_refresh:
+        existing = repository.get_task_by_idempotency_key(db, base_idem)
+        if existing and existing["status"] in ("pending", "draft_ready", "escalated", "fallback_manual"):
+            runs = repository.get_runs_for_task(db, existing["id"])
+            return {
+                "task": repository.serialize_task(existing, runs=runs, include_internal=is_admin),
+                "reused": True,
+                "needs_dispatch": False,
+            }
+        if not clean_idem:
+            active_row = db.execute(
+                """
+                SELECT * FROM agent_tasks
+                WHERE entity_type = 'product' AND entity_id = ? AND skill = ?
+                  AND status IN ('pending', 'draft_ready', 'escalated', 'fallback_manual')
+                ORDER BY id DESC LIMIT 1
+                """,
+                (product_id, initial_skill),
+            ).fetchone()
+            if active_row:
+                runs = repository.get_runs_for_task(db, active_row["id"])
+                return {
+                    "task": repository.serialize_task(active_row, runs=runs, include_internal=is_admin),
+                    "reused": True,
+                    "needs_dispatch": False,
+                }
+
+    idem_key = f"{base_idem}:{secrets.token_hex(4)}" if force_refresh else base_idem
+    if repository.get_task_by_idempotency_key(db, idem_key):
+        idem_key = f"{base_idem}:{secrets.token_hex(6)}"
+
+    snapshot = build_product_snapshot(product_row)
+    task_row = repository.create_task(
+        db,
+        idempotency_key=idem_key,
+        entity_type="product",
+        entity_id=product_id,
+        skill=initial_skill,
+        requested_by=requested_by,
+        requested_role=requested_role or "admin",
+        input_snapshot=snapshot,
+        status="pending",
+    )
+    return {
+        "task": repository.serialize_task(task_row, runs=[], include_internal=is_admin),
+        "reused": False,
+        "needs_dispatch": True,
+        "task_id": task_row["id"],
+        "snapshot": snapshot,
+    }
+
+
+def execute_queued_draft_task(
+    db_path,
+    database_url,
+    config,
+    task_id,
+    product_id,
+    requested_skill,
+    instruction="",
+    requested_role="admin",
+    llm_client=None,
+):
+    """Background worker entrypoint for draft/policy tasks. Always opens & closes its own DB connection."""
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    db = _connect(db_path=db_path, database_url=database_url)
+    try:
+        task_row = repository.get_task_by_id(db, task_id)
+        if not task_row or task_row["status"] != "pending":
+            return None
+        product_row = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+        if not product_row:
+            raise LookupError(f"Product #{product_id} not found for queued task #{task_id}.")
+
+        normalized_requested = (requested_skill or "listing_seo").strip()
+        if normalized_requested not in ("listing_seo", "listing_policy", "auto"):
+            normalized_requested = "listing_seo"
+
+        snapshot = repository._json_loads(task_row["input_snapshot_json"], None)
+        if not isinstance(snapshot, dict) or not snapshot:
+            snapshot = build_product_snapshot(product_row)
+
+        untrusted_fields = dict(snapshot)
+        if instruction:
+            untrusted_fields["caller_instruction"] = str(instruction)[:400]
+        injection_flags = detect_prompt_injection(untrusted_fields)
+
+        return _execute_draft_pipeline(
+            db,
+            task_id=task_id,
+            snapshot=snapshot,
+            normalized_requested=normalized_requested,
+            injection_flags=injection_flags,
+            untrusted_fields=untrusted_fields,
+            is_admin=(requested_role or "customer") == "admin",
+            cfg=cfg,
+            llm_client=llm_client,
+            allow_llm=True,
+        )
+    except Exception as exc:
+        _mark_worker_task_failed(db, task_id, exc)
+        return None
+    finally:
+        db.close()
+
+
+def run_draft_task(
+    db,
+    *,
+    user,
+    product_row,
+    requested_skill="listing_seo",
+    instruction="",
+    idempotency_key=None,
+    llm_client=None,
+    allow_llm=True,
+):
+    """Create and execute a draft-only agent task synchronously.
+
+    Returns tuple: (task_dict, http_status_code, reused_bool)
+    """
+    idem_key = (idempotency_key or "").strip() or f"draft-{product_row['id']}-{secrets.token_hex(8)}"
+    existing = repository.get_task_by_idempotency_key(db, idem_key)
+    if existing:
+        runs = repository.get_runs_for_task(db, existing["id"])
+        is_admin = (user["role"] or "customer") == "admin"
+        http_code = 200 if existing["status"] == "draft_ready" else 202
+        return repository.serialize_task(existing, runs=runs, include_internal=is_admin), http_code, True
+
+    normalized_requested = (requested_skill or "listing_seo").strip()
+    if normalized_requested not in ("listing_seo", "listing_policy", "auto"):
+        normalized_requested = "listing_seo"
+
+    initial_skill = normalized_requested if normalized_requested in IMPLEMENTED_SKILLS else "listing_seo"
+    snapshot = build_product_snapshot(product_row)
+    user_role = (user["role"] or "customer")
+    is_admin = user_role == "admin"
+
+    task_row = repository.create_task(
+        db,
+        idempotency_key=idem_key,
+        entity_type="product",
+        entity_id=product_row["id"],
+        skill=initial_skill,
+        requested_by=user["id"],
+        requested_role=user_role,
+        input_snapshot=snapshot,
+        status="pending",
+    )
+    task_id = task_row["id"]
+
+    # Detect potential prompt injection early on untrusted product text & caller instruction
+    untrusted_fields = dict(snapshot)
+    if instruction:
+        untrusted_fields["caller_instruction"] = str(instruction)[:400]
+    injection_flags = detect_prompt_injection(untrusted_fields)
+
+    return _execute_draft_pipeline(
+        db,
+        task_id=task_id,
+        snapshot=snapshot,
+        normalized_requested=normalized_requested,
+        injection_flags=injection_flags,
+        untrusted_fields=untrusted_fields,
+        is_admin=is_admin,
+        cfg=get_agent_config(),
+        llm_client=llm_client,
+        allow_llm=allow_llm,
+    )
 
 
 _IN_PIN_RE = re.compile(r"^[1-9]\d{5}$")
@@ -1446,61 +1635,38 @@ def _deliver_digest_email(metrics, output_payload, target_email):
     }
 
 
-def run_daily_digest_task(
+def _store_digest_email_delivery(db, task_id, email_delivery):
+    """Persist non-PII email_delivery status inside applied_patch_json (dual-DB safe)."""
+    row = repository.get_task_by_id(db, task_id)
+    if not row:
+        return
+    patch = repository._json_loads(row["applied_patch_json"], {})
+    if not isinstance(patch, dict):
+        patch = {}
+    patch["email_delivery"] = email_delivery
+    db.execute(
+        "UPDATE agent_tasks SET applied_patch_json = ?, updated_at = ? WHERE id = ?",
+        (repository._json_dumps(patch), repository.now_utc_iso(), task_id),
+    )
+    db.commit()
+
+
+def _execute_daily_digest_pipeline(
     db,
+    *,
+    task_id,
+    metrics,
+    digest_date,
+    safe_hours,
+    is_admin_view,
+    cfg,
     llm_client=None,
-    config=None,
-    requested_by=None,
-    requested_role="admin",
-    force_refresh=False,
     send_email=False,
-    window_hours=24,
-    recipient_email=None,
+    target_email="",
 ):
-    """Generate (or reuse) a non-PII daily Mall + Minutes ops digest and optionally email it.
-
-    Returns tuple: (task_dict, http_status_code, reused_bool, email_delivery_dict)
-    """
-    cfg = config if isinstance(config, dict) else get_agent_config()
-    safe_hours = max(1, min(168, int(window_hours or 24)))
-    digest_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    entity_id = int(digest_date.replace("-", ""))
-    base_idem_key = f"daily_digest:{digest_date}:w{safe_hours}"
-    is_admin_view = (requested_role or "admin") in ("admin", "system")
-    target_email = (recipient_email or cfg.get("digest_recipient_email") or "").strip()
-
-    if not force_refresh:
-        existing = repository.get_task_by_idempotency_key(db, base_idem_key)
-        if existing:
-            serialized = repository.serialize_task(
-                existing, runs=repository.get_runs_for_task(db, existing["id"]), include_internal=is_admin_view
-            )
-            email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
-            if send_email:
-                email_delivery = _deliver_digest_email(
-                    serialized.get("input_snapshot") or {},
-                    serialized.get("output") or {},
-                    target_email,
-                )
-            return serialized, 200, True, email_delivery
-
-    idem_key = f"{base_idem_key}:{secrets.token_hex(4)}" if force_refresh else base_idem_key
-    metrics = collect_daily_ops_metrics(db, cfg, window_hours=safe_hours)
+    """Shared daily_digest execution pipeline used by both sync and async runners."""
     det_output = build_deterministic_digest_output(metrics)
     skill = get_skill("daily_digest")
-
-    task_row = repository.create_task(
-        db,
-        idempotency_key=idem_key,
-        entity_type="digest",
-        entity_id=entity_id,
-        skill="daily_digest",
-        requested_by=requested_by,
-        requested_role=requested_role or "admin",
-        input_snapshot=metrics,
-        status="pending",
-    )
-    task_id = task_row["id"]
 
     def _finish_fallback(run_status, error_code, detail, model="", latency_ms=0, p_tok=0, c_tok=0, cost=0.0):
         repository.record_run(
@@ -1536,12 +1702,14 @@ def run_daily_digest_task(
             flags=flags,
             error_message=detail,
         )
-        serialized = repository.serialize_task(
-            updated, runs=repository.get_runs_for_task(db, task_id), include_internal=is_admin_view
-        )
         email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
         if send_email:
             email_delivery = _deliver_digest_email(metrics, out, target_email)
+            _store_digest_email_delivery(db, task_id, email_delivery)
+            updated = repository.get_task_by_id(db, task_id)
+        serialized = repository.serialize_task(
+            updated, runs=repository.get_runs_for_task(db, task_id), include_internal=is_admin_view
+        )
         return serialized, 201, False, email_delivery
 
     if not cfg.get("enabled"):
@@ -1628,10 +1796,173 @@ def run_daily_digest_task(
         output=output_payload,
         flags=flags,
     )
-    serialized = repository.serialize_task(
-        updated, runs=repository.get_runs_for_task(db, task_id), include_internal=is_admin_view
-    )
     email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
     if send_email:
         email_delivery = _deliver_digest_email(metrics, output_payload, target_email)
+        _store_digest_email_delivery(db, task_id, email_delivery)
+        updated = repository.get_task_by_id(db, task_id)
+    serialized = repository.serialize_task(
+        updated, runs=repository.get_runs_for_task(db, task_id), include_internal=is_admin_view
+    )
     return serialized, 201, False, email_delivery
+
+
+def prepare_async_daily_digest_task(
+    db,
+    config,
+    requested_by,
+    requested_role,
+    force_refresh=False,
+    send_email=False,
+    window_hours=24,
+    recipient_email=None,
+):
+    """Create or reuse a 'pending' daily_digest task for background execution."""
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    repository.reap_stale_pending_tasks(db, stale_after_seconds=cfg.get("stale_pending_seconds", 120))
+
+    safe_hours = max(1, min(168, int(window_hours or 24)))
+    digest_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    entity_id = int(digest_date.replace("-", ""))
+    base_idem_key = f"daily_digest:{digest_date}:w{safe_hours}"
+    is_admin_view = (requested_role or "admin") in ("admin", "system")
+
+    if not force_refresh:
+        existing = repository.get_task_by_idempotency_key(db, base_idem_key)
+        if existing and existing["status"] in ("pending", "draft_ready", "fallback_manual"):
+            serialized = repository.serialize_task(
+                existing, runs=repository.get_runs_for_task(db, existing["id"]), include_internal=is_admin_view
+            )
+            return {"task": serialized, "reused": True, "needs_dispatch": False}
+
+    idem_key = f"{base_idem_key}:{secrets.token_hex(4)}" if force_refresh else base_idem_key
+    if repository.get_task_by_idempotency_key(db, idem_key):
+        idem_key = f"{base_idem_key}:{secrets.token_hex(6)}"
+
+    metrics = collect_daily_ops_metrics(db, cfg, window_hours=safe_hours)
+    task_row = repository.create_task(
+        db,
+        idempotency_key=idem_key,
+        entity_type="digest",
+        entity_id=entity_id,
+        skill="daily_digest",
+        requested_by=requested_by,
+        requested_role=requested_role or "admin",
+        input_snapshot=metrics,
+        status="pending",
+    )
+    return {
+        "task": repository.serialize_task(task_row, runs=[], include_internal=is_admin_view),
+        "reused": False,
+        "needs_dispatch": True,
+        "task_id": task_row["id"],
+        "metrics": metrics,
+    }
+
+
+def execute_queued_daily_digest_task(
+    db_path,
+    database_url,
+    config,
+    task_id,
+    send_email=False,
+    window_hours=24,
+    recipient_email=None,
+    llm_client=None,
+):
+    """Background worker entrypoint for daily_digest tasks. Always opens & closes its own DB connection."""
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    safe_hours = max(1, min(168, int(window_hours or 24)))
+    target_email = (recipient_email or cfg.get("digest_recipient_email") or "").strip()
+    db = _connect(db_path=db_path, database_url=database_url)
+    try:
+        task_row = repository.get_task_by_id(db, task_id)
+        if not task_row or task_row["status"] != "pending":
+            return None
+        metrics = repository._json_loads(task_row["input_snapshot_json"], None)
+        if not isinstance(metrics, dict) or not metrics:
+            metrics = collect_daily_ops_metrics(db, cfg, window_hours=safe_hours)
+        digest_date = str(metrics.get("digest_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+        return _execute_daily_digest_pipeline(
+            db,
+            task_id=task_id,
+            metrics=metrics,
+            digest_date=digest_date,
+            safe_hours=safe_hours,
+            is_admin_view=True,
+            cfg=cfg,
+            llm_client=llm_client,
+            send_email=bool(send_email),
+            target_email=target_email,
+        )
+    except Exception as exc:
+        _mark_worker_task_failed(db, task_id, exc)
+        return None
+    finally:
+        db.close()
+
+
+def run_daily_digest_task(
+    db,
+    llm_client=None,
+    config=None,
+    requested_by=None,
+    requested_role="admin",
+    force_refresh=False,
+    send_email=False,
+    window_hours=24,
+    recipient_email=None,
+):
+    """Generate (or reuse) a non-PII daily Mall + Minutes ops digest synchronously and optionally email it.
+
+    Returns tuple: (task_dict, http_status_code, reused_bool, email_delivery_dict)
+    """
+    cfg = config if isinstance(config, dict) else get_agent_config()
+    safe_hours = max(1, min(168, int(window_hours or 24)))
+    digest_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    entity_id = int(digest_date.replace("-", ""))
+    base_idem_key = f"daily_digest:{digest_date}:w{safe_hours}"
+    is_admin_view = (requested_role or "admin") in ("admin", "system")
+    target_email = (recipient_email or cfg.get("digest_recipient_email") or "").strip()
+
+    if not force_refresh:
+        existing = repository.get_task_by_idempotency_key(db, base_idem_key)
+        if existing:
+            serialized = repository.serialize_task(
+                existing, runs=repository.get_runs_for_task(db, existing["id"]), include_internal=is_admin_view
+            )
+            email_delivery = {"requested": False, "sent": False, "status_code": None, "error": ""}
+            if send_email:
+                email_delivery = _deliver_digest_email(
+                    serialized.get("input_snapshot") or {},
+                    serialized.get("output") or {},
+                    target_email,
+                )
+            return serialized, 200, True, email_delivery
+
+    idem_key = f"{base_idem_key}:{secrets.token_hex(4)}" if force_refresh else base_idem_key
+    metrics = collect_daily_ops_metrics(db, cfg, window_hours=safe_hours)
+
+    task_row = repository.create_task(
+        db,
+        idempotency_key=idem_key,
+        entity_type="digest",
+        entity_id=entity_id,
+        skill="daily_digest",
+        requested_by=requested_by,
+        requested_role=requested_role or "admin",
+        input_snapshot=metrics,
+        status="pending",
+    )
+    return _execute_daily_digest_pipeline(
+        db,
+        task_id=task_row["id"],
+        metrics=metrics,
+        digest_date=digest_date,
+        safe_hours=safe_hours,
+        is_admin_view=is_admin_view,
+        cfg=cfg,
+        llm_client=llm_client,
+        send_email=send_email,
+        target_email=target_email,
+    )

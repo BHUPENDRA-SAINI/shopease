@@ -7,6 +7,19 @@ let queueStatusFilter = "";
 let queueSkillFilter = "";
 let selectedDigestWindowHours = 24;
 let cachedHealth = null;
+let _pollTimer = null;
+let _pollCount = 0;
+const _MAX_POLLS = 48;
+const _POLL_INTERVAL_MS = 2500;
+const _trackedPendingIds = new Map();
+
+export function stopQueuePolling() {
+    if (_pollTimer !== null) {
+        clearTimeout(_pollTimer);
+        _pollTimer = null;
+    }
+    _pollCount = 0;
+}
 
 const DECIDABLE_STATUSES = new Set(["draft_ready", "escalated", "fallback_manual"]);
 const DEMO_ADMIN_EMAIL = "admin@shopease.demo";
@@ -38,6 +51,9 @@ function statusBadgeStyle(status) {
         return "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]";
     }
     if (status === "escalated" || status === "fallback_manual") {
+        return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+    }
+    if (status === "pending") {
         return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
     }
     if (status === "rejected" || status === "failed") {
@@ -188,18 +204,21 @@ export function switchAdminTab(tab) {
 
     if (activeAdminTab === "ai" && aiPanel) {
         renderAIReviewQueue(aiPanel);
+    } else {
+        stopQueuePolling();
     }
 }
 
 export async function draftProductWithAI(productId, skill = "listing_seo") {
     const isPolicy = skill === "listing_policy";
     try {
-        showToast(isPolicy ? "Running multimodal policy audit..." : "Drafting AI SEO suggestion...");
+        showToast(isPolicy ? "Queuing multimodal policy audit..." : "Queuing AI SEO draft...");
         const data = await api("/api/agent/tasks/draft", {
             method: "POST",
             body: JSON.stringify({
                 product_id: Number(productId),
                 skill,
+                async: true,
                 idempotency_key: `ui-${productId}-${skill}-${Date.now()}`
             })
         });
@@ -208,7 +227,10 @@ export async function draftProductWithAI(productId, skill = "listing_seo") {
             showToast(isPolicy ? "Policy audit task created." : "Draft task created.");
             return;
         }
-        if (task.status === "fallback_manual") {
+        if (task.status === "pending") {
+            _trackedPendingIds.set(Number(task.id), { sendEmail: false });
+            showToast(`Queued ${isPolicy ? "Policy Audit" : "SEO Draft"} #${task.id} — processing in background...`);
+        } else if (task.status === "fallback_manual") {
             const msg = task.output?.message || (isPolicy ? "Policy audit fallback recorded — manual review ready." : "AI fallback recorded — manual review ready.");
             showToast(msg);
         } else if (task.status === "escalated") {
@@ -258,10 +280,19 @@ export async function runDailyDigestWithAI({ sendEmail = false, forceRefresh = f
             body: JSON.stringify({
                 send_email: Boolean(sendEmail),
                 force_refresh: Boolean(forceRefresh),
-                window_hours: hours
+                window_hours: hours,
+                async: true
             })
         });
-        if (sendEmail && data?.email_delivery?.sent) {
+        const task = data?.task;
+        if (task?.status === "pending") {
+            _trackedPendingIds.set(Number(task.id), { sendEmail: Boolean(sendEmail) });
+            showToast(
+                sendEmail
+                    ? "Generating Daily Ops Digest & emailing via Brevo in background..."
+                    : "Generating Daily Ops Digest in background..."
+            );
+        } else if (sendEmail && data?.email_delivery?.sent) {
             showToast("Daily Ops Digest ready & emailed via Brevo.");
         } else if (sendEmail && !data?.email_delivery?.sent) {
             showToast("Digest ready, but email not sent: " + (data?.email_delivery?.error || "Email not configured"));
@@ -371,7 +402,10 @@ function buildHealthBanner(health) {
     const spend = Number(health?.daily_cost_usd || 0).toFixed(4);
     const cap = Number(health?.daily_cost_cap_usd || 0).toFixed(2);
     const pending = Number(health?.pending_review_count || 0);
-    const subtitle = `Daily spend: $${spend} / $${cap} • Pending review: ${pending} • DB: ${health?.database || "sqlite"}`;
+    const workersPart = health?.async_workers
+        ? ` • Workers: ${Number(health.async_workers.in_flight || 0)}/${Number(health.async_workers.max_workers || 0)}`
+        : "";
+    const subtitle = `Daily spend: $${spend} / $${cap} • Pending review: ${pending} • DB: ${health?.database || "sqlite"}${workersPart}`;
     left.appendChild(el("p", "text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums", subtitle));
     card.appendChild(left);
 
@@ -420,12 +454,14 @@ function buildFiltersBar() {
     const statusWrap = el("div", "flex flex-wrap gap-1.5");
     const statuses = [
         ["", "All"],
+        ["pending", "Processing"],
         ["draft_ready", "Draft Ready"],
         ["escalated", "Escalated"],
         ["fallback_manual", "Fallback"],
         ["approved", "Approved"],
         ["edited_approved", "Edited"],
-        ["rejected", "Rejected"]
+        ["rejected", "Rejected"],
+        ["failed", "Failed"]
     ];
     for (const [val, label] of statuses) {
         const active = queueStatusFilter === val;
@@ -1074,7 +1110,19 @@ function buildTaskCard(task) {
             isSellerTriage ? "Seller Triage" : isDailyDigest ? "Daily Ops Digest" : task.skill
         )
     );
-    titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle(task.status)}`, formatStatusLabel(task.status)));
+    if (task.status === "pending") {
+        const procBadge = el(
+            "span",
+            `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle("pending")}`
+        );
+        procBadge.appendChild(el("span", "w-1.5 h-1.5 rounded-full bg-[#E5A93B] animate-pulse"));
+        procBadge.appendChild(el("span", "", "Processing"));
+        titleLine.appendChild(procBadge);
+    } else if (task.status === "failed") {
+        titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle("failed")}`, "Failed"));
+    } else {
+        titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle(task.status)}`, formatStatusLabel(task.status)));
+    }
     headLeft.appendChild(titleLine);
 
     const metaLine = isOrderRisk
@@ -1112,6 +1160,27 @@ function buildTaskCard(task) {
                     "Deterministic Fallback"
                 )
             );
+        }
+        if (task.status !== "pending" && task.email_delivery?.requested) {
+            if (task.email_delivery.sent) {
+                headRight.appendChild(
+                    el(
+                        "span",
+                        "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30",
+                        "📧 Emailed via Brevo"
+                    )
+                );
+            } else {
+                const emailWarn = el(
+                    "span",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                    "Email not sent"
+                );
+                if (task.email_delivery.error) {
+                    emailWarn.title = String(task.email_delivery.error);
+                }
+                headRight.appendChild(emailWarn);
+            }
         }
     }
     const recMeta = recommendedActionMeta(out.recommended_action);
@@ -1175,6 +1244,58 @@ function buildTaskCard(task) {
     header.appendChild(headRight);
     card.appendChild(header);
 
+    const demoLocked = isDemoAdminSession() || Boolean(cachedHealth?.demo_admin_lockdown);
+
+    if (task.status === "pending") {
+        const procBox = el(
+            "div",
+            "rounded-xl bg-[#E5A93B]/10 dark:bg-[#1E1E2E]/70 border border-[#E5A93B]/30 px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-[#8A5A12] dark:text-[#D9B06C]"
+        );
+        procBox.appendChild(el("span", "w-2 h-2 rounded-full bg-[#E5A93B] animate-pulse shrink-0"));
+        procBox.appendChild(el("span", "", "AI worker is running in the background — this card updates automatically."));
+        card.appendChild(procBox);
+        return card;
+    }
+
+    if (task.status === "failed") {
+        const errText = out.error || task.error_message || "Background task failed. Please retry.";
+        const failBox = el(
+            "div",
+            "rounded-xl bg-[#E05263]/10 border border-[#E05263]/35 px-4 py-3 space-y-1"
+        );
+        failBox.appendChild(el("div", "text-[11px] font-bold text-[#E05263]", "Task Failed"));
+        failBox.appendChild(el("div", "text-xs text-[#0C0C14] dark:text-[#E4E4EC] break-words", errText));
+        card.appendChild(failBox);
+
+        if (isDailyDigest || task.entity_type === "product") {
+            const actions = el("div", "flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#D6D6E2] dark:border-white/10");
+            const retryBtn = el(
+                "button",
+                "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#642444] hover:bg-[#822F59] text-white text-xs font-bold cursor-pointer",
+                "🔄 Retry"
+            );
+            retryBtn.type = "button";
+            if (demoLocked) {
+                retryBtn.disabled = true;
+                retryBtn.title = "Demo Admin cannot run or decide AI tasks (HTTP 403).";
+                retryBtn.classList.add("opacity-60", "cursor-not-allowed");
+            } else {
+                retryBtn.addEventListener("click", async () => {
+                    retryBtn.disabled = true;
+                    if (isDailyDigest) {
+                        await runDailyDigestWithAI({ forceRefresh: true });
+                    } else {
+                        await draftProductWithAI(task.entity_id, task.skill);
+                    }
+                    if (retryBtn.isConnected) retryBtn.disabled = false;
+                });
+            }
+            actions.appendChild(retryBtn);
+            card.appendChild(actions);
+        }
+        return card;
+    }
+
     // Flags / violations badges
     const flags = Array.isArray(task.flags) ? task.flags : [];
     if (flags.length > 0) {
@@ -1208,7 +1329,6 @@ function buildTaskCard(task) {
     }
 
     const canDecide = DECIDABLE_STATUSES.has(task.status);
-    const demoLocked = isDemoAdminSession() || Boolean(cachedHealth?.demo_admin_lockdown);
 
     if (isOrderRisk) {
         card.appendChild(buildOrderRiskBox(cur, out));
@@ -1493,10 +1613,107 @@ function buildTaskCard(task) {
     return card;
 }
 
-export async function renderAIReviewQueue(container) {
+function _toastTaskCompletion(task, meta) {
+    if (!task) return;
+    if (task.status === "failed") {
+        showToast(`Task #${task.id} failed: ${task.output?.error || "Please retry."}`);
+        return;
+    }
+    if (task.skill === "daily_digest" && (meta?.sendEmail || task.email_delivery?.requested)) {
+        if (task.email_delivery?.sent) {
+            showToast("Daily Ops Digest ready & emailed via Brevo.");
+        } else {
+            showToast("Digest ready, but email not sent: " + (task.email_delivery?.error || "Email not configured"));
+        }
+        return;
+    }
+    showToast(`Task #${task.id} is ready for review.`);
+}
+
+function _scheduleQueuePoll(container) {
+    if (_pollTimer !== null) {
+        clearTimeout(_pollTimer);
+        _pollTimer = null;
+    }
+    if (!container || !container.isConnected || getActiveAdminTab() !== "ai" || _pollCount >= _MAX_POLLS) {
+        return;
+    }
+    _pollTimer = setTimeout(async () => {
+        _pollTimer = null;
+        if (!container.isConnected || getActiveAdminTab() !== "ai" || _pollCount >= _MAX_POLLS) {
+            return;
+        }
+        _pollCount += 1;
+        let shouldRerender = false;
+        let hasPending = false;
+
+        try {
+            if (_trackedPendingIds.size > 0) {
+                const trackedEntries = Array.from(_trackedPendingIds.entries());
+                const results = await Promise.allSettled(
+                    trackedEntries.map(([id]) => api(`/api/agent/tasks/${encodeURIComponent(id)}`))
+                );
+                results.forEach((res, idx) => {
+                    const [id, meta] = trackedEntries[idx];
+                    if (res.status === "fulfilled") {
+                        const t = res.value?.task;
+                        if (t && t.status !== "pending") {
+                            _trackedPendingIds.delete(id);
+                            _toastTaskCompletion(t, meta);
+                            shouldRerender = true;
+                        } else if (t) {
+                            hasPending = true;
+                        } else {
+                            _trackedPendingIds.delete(id);
+                            shouldRerender = true;
+                        }
+                    } else {
+                        hasPending = true;
+                    }
+                });
+            }
+
+            if (shouldRerender) {
+                if (container.isConnected && getActiveAdminTab() === "ai") {
+                    await renderAIReviewQueue(container, { preservePollCount: true });
+                }
+                return;
+            }
+
+            if (!hasPending) {
+                // Queue had untracked pending task(s); re-fetch cleanly to refresh statuses
+                if (container.isConnected && getActiveAdminTab() === "ai") {
+                    await renderAIReviewQueue(container, { preservePollCount: true, silent: true });
+                }
+                return;
+            }
+
+            _scheduleQueuePoll(container);
+        } catch {
+            if (container.isConnected && getActiveAdminTab() === "ai" && _pollCount < _MAX_POLLS) {
+                _scheduleQueuePoll(container);
+            }
+        }
+    }, _POLL_INTERVAL_MS);
+}
+
+export async function renderAIReviewQueue(container, options = {}) {
     if (!container) return;
-    clearNode(container);
-    container.appendChild(el("div", "text-sm text-slate-500 dark:text-[#9E9EB3] py-6", "Loading AI Review Queue..."));
+    const preservePollCount = Boolean(options?.preservePollCount);
+    const silent = Boolean(options?.silent);
+
+    if (_pollTimer !== null) {
+        clearTimeout(_pollTimer);
+        _pollTimer = null;
+    }
+    if (!preservePollCount) {
+        _pollCount = 0;
+    }
+
+    if (!silent) {
+        clearNode(container);
+        container.appendChild(el("div", "text-sm text-slate-500 dark:text-[#9E9EB3] py-6", "Loading AI Review Queue..."));
+    }
 
     try {
         const params = new URLSearchParams();
@@ -1509,6 +1726,9 @@ export async function renderAIReviewQueue(container) {
             api("/api/agent/health"),
             api(`/api/agent/tasks${qs ? `?${qs}` : ""}`)
         ]);
+        if (!container.isConnected || getActiveAdminTab() !== "ai") {
+            return;
+        }
         cachedHealth = health;
 
         clearNode(container);
@@ -1543,7 +1763,16 @@ export async function renderAIReviewQueue(container) {
             wrapper.appendChild(list);
         }
         container.appendChild(wrapper);
+
+        const anyPending = tasks.some((t) => t.status === "pending");
+        if (anyPending || _trackedPendingIds.size > 0) {
+            _scheduleQueuePoll(container);
+        } else {
+            stopQueuePolling();
+        }
     } catch (err) {
+        stopQueuePolling();
+        if (!container.isConnected) return;
         clearNode(container);
         const errCard = el(
             "div",

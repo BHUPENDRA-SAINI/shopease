@@ -262,6 +262,60 @@ def count_pending_review(db):
     return int(row["cnt"] if row else 0)
 
 
+def reap_stale_pending_tasks(db, stale_after_seconds=120):
+    """Recover agent_tasks stuck in 'pending' beyond stale_after_seconds (dual-DB safe).
+
+    Transitions stale rows to status='failed' with flag 'worker_interrupted' so
+    clients see a clean retryable failure after a worker restart or timeout.
+    Returns count of reaped tasks.
+    """
+    safe_seconds = max(1, int(stale_after_seconds or 120))
+    cutoff_iso = (datetime.now(timezone.utc) - timedelta(seconds=safe_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if db.is_postgres:
+        stale_rows = db.execute(
+            "SELECT id, flags_json FROM agent_tasks WHERE status = 'pending' AND created_at < ?",
+            (cutoff_iso,),
+        ).fetchall()
+    else:
+        cutoff_space = cutoff_iso.replace("T", " ").rstrip("Z")
+        stale_rows = db.execute(
+            "SELECT id, flags_json FROM agent_tasks WHERE status = 'pending' AND replace(substr(created_at, 1, 19), 'T', ' ') < ?",
+            (cutoff_space,),
+        ).fetchall()
+
+    if not stale_rows:
+        return 0
+
+    msg = "Background worker timed out or restarted before completion. Please retry."
+    ts = now_utc_iso()
+    reaped = 0
+    for row in stale_rows:
+        flags = _json_loads(row["flags_json"], [])
+        if not isinstance(flags, list):
+            flags = []
+        if "worker_interrupted" not in flags:
+            flags.append("worker_interrupted")
+        cur = db.execute(
+            """
+            UPDATE agent_tasks
+            SET status = 'failed', flags_json = ?, output_json = ?, error_message = ?, updated_at = ?
+            WHERE id = ? AND status = 'pending'
+            """,
+            (
+                _json_dumps(flags),
+                _json_dumps({"error": msg}),
+                msg,
+                ts,
+                row["id"],
+            ),
+        )
+        if getattr(cur, "rowcount", 0) == 1:
+            reaped += 1
+    if reaped > 0:
+        db.commit()
+    return reaped
+
+
 def atomic_decide_task(db, *, task_id, new_status, reviewed_by, review_note, applied_patch):
     """Atomically transition a task out of decidable state without committing yet.
 

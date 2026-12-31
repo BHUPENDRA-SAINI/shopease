@@ -2,18 +2,23 @@
 
 import hmac
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, session
 from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import get_agent_config
-from db import get_db
+from db import DEFAULT_DB_PATH, get_db
 from services.agent import repository
 from services.agent.applier import apply_approved_product_patch, apply_approved_seller_decision
 from services.agent.orchestrator import (
+    execute_queued_daily_digest_task,
+    execute_queued_draft_task,
+    prepare_async_daily_digest_task,
+    prepare_async_draft_task,
     run_daily_digest_task,
     run_draft_task,
     run_order_risk_task,
     run_seller_triage_task,
 )
+from services.agent.worker import get_worker_stats, submit_agent_job
 from services.agent.schemas import (
     SchemaValidationError,
     VALID_SKILLS,
@@ -105,6 +110,51 @@ def create_draft_task():
     if len(idem_key) > 128:
         return jsonify({"error": "idempotency_key exceeds 128 characters."}), 400
 
+    use_async = data["async"] if isinstance(data.get("async"), bool) else bool(cfg.get("async_default", False))
+    if use_async:
+        if is_demo:
+            return jsonify({"error": "Demo Admin lockdown: async AI drafts are disabled on the demo account."}), 403
+        if not cfg.get("enabled"):
+            return jsonify({"error": "AI Agent is disabled (AGENT_ENABLED=false)."}), 503
+        force_refresh = bool(data.get("force_refresh", False))
+        prep = prepare_async_draft_task(
+            db,
+            config=cfg,
+            product_row=product,
+            requested_skill=requested_skill,
+            requested_by=user["id"],
+            requested_role=role,
+            force_refresh=force_refresh,
+            instruction=instruction[:400],
+            idempotency_key=idem_key or None,
+        )
+        task_payload = prep["task"]
+        if prep["needs_dispatch"]:
+            db_path = current_app.config.get("DB_PATH", DEFAULT_DB_PATH)
+            database_url = current_app.config.get("DATABASE_URL", "")
+            submit_agent_job(
+                prep["task_id"],
+                execute_queued_draft_task,
+                db_path,
+                database_url,
+                cfg,
+                prep["task_id"],
+                product_id,
+                requested_skill,
+                instruction[:400],
+                role,
+                max_workers=cfg.get("async_max_workers", 2),
+            )
+        http_code = 200 if prep["reused"] and task_payload.get("status") != "pending" else 202
+        return jsonify(
+            {
+                "task": task_payload,
+                "reused": prep["reused"],
+                "async": True,
+                "poll_url": f"/api/agent/tasks/{task_payload['id']}",
+            }
+        ), http_code
+
     task_payload, http_status, reused = run_draft_task(
         db,
         user=user,
@@ -190,6 +240,9 @@ def _attach_digest_context(task_dict):
         return task_dict
     snap = task_dict.get("input_snapshot") if isinstance(task_dict.get("input_snapshot"), dict) else {}
     task_dict["digest_metrics"] = snap
+    applied = task_dict.get("applied_patch") if isinstance(task_dict.get("applied_patch"), dict) else {}
+    if isinstance(applied.get("email_delivery"), dict):
+        task_dict["email_delivery"] = applied["email_delivery"]
     return task_dict
 
 
@@ -227,6 +280,43 @@ def run_digest_admin():
     window_hours = _parse_digest_window_hours(body.get("window_hours", 24))
 
     db = get_db()
+    use_async = body["async"] if isinstance(body.get("async"), bool) else bool(cfg.get("async_default", False))
+    if use_async:
+        prep = prepare_async_daily_digest_task(
+            db,
+            config=cfg,
+            requested_by=user["id"],
+            requested_role=user["role"] or "admin",
+            force_refresh=force_refresh,
+            send_email=send_email,
+            window_hours=window_hours,
+        )
+        task_payload = _enrich_task_payload(prep["task"])
+        if prep["needs_dispatch"]:
+            db_path = current_app.config.get("DB_PATH", DEFAULT_DB_PATH)
+            database_url = current_app.config.get("DATABASE_URL", "")
+            submit_agent_job(
+                prep["task_id"],
+                execute_queued_daily_digest_task,
+                db_path,
+                database_url,
+                cfg,
+                prep["task_id"],
+                send_email,
+                window_hours,
+                None,
+                max_workers=cfg.get("async_max_workers", 2),
+            )
+        http_code = 200 if prep["reused"] and task_payload.get("status") != "pending" else 202
+        return jsonify(
+            {
+                "task": task_payload,
+                "reused": prep["reused"],
+                "async": True,
+                "poll_url": f"/api/agent/tasks/{task_payload['id']}",
+            }
+        ), http_code
+
     task_payload, http_status, reused, email_delivery = run_daily_digest_task(
         db,
         llm_client=None,
@@ -339,6 +429,7 @@ def list_agent_tasks():
         return jsonify({"error": "offset must be an integer."}), 400
 
     db = get_db()
+    repository.reap_stale_pending_tasks(db, stale_after_seconds=get_agent_config().get("stale_pending_seconds", 120))
     rows, total = repository.list_tasks(db, status=status or None, skill=skill or None, limit=limit, offset=offset)
     tasks = [_enrich_task_payload(repository.serialize_task(r, include_internal=True)) for r in rows]
     return jsonify({"tasks": tasks, "total": total, "limit": limit, "offset": offset})
@@ -351,6 +442,7 @@ def get_agent_task(task_id):
     user = get_current_user()
     is_admin = (user["role"] or "customer") == "admin"
     db = get_db()
+    repository.reap_stale_pending_tasks(db, stale_after_seconds=get_agent_config().get("stale_pending_seconds", 120))
 
     task_row = repository.get_task_by_id(db, task_id)
     if not task_row:
@@ -684,5 +776,7 @@ def agent_health():
             "tables_ready": tables_ready,
             "pending_review_count": pending_review_count,
             "demo_admin_lockdown": is_demo_admin_user(get_current_user()),
+            "async_workers": get_worker_stats(),
+            "async_default": bool(cfg.get("async_default", False)),
         }
     )

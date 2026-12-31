@@ -202,4 +202,7 @@ def get_agent_config():
         "timeout_seconds": _parse_float_env("AGENT_TIMEOUT_SECONDS", 20.0, minimum=1.0, maximum=60.0),
         "digest_cron_secret": _clean_env("OPS_DIGEST_CRON_SECRET"),
         "digest_recipient_email": _clean_env("OPS_DIGEST_RECIPIENT_EMAIL") or _clean_env("ADMIN_EMAIL").lower(),
+        "async_default": _clean_env("AGENT_ASYNC_DEFAULT").lower() in ("1", "true", "yes", "on"),
+        "async_max_workers": _parse_int_env("AGENT_ASYNC_MAX_WORKERS", 2, minimum=1, maximum=4),
+        "stale_pending_seconds": _parse_int_env("AGENT_STALE_PENDING_SECONDS", 120, minimum=15, maximum=900),
     }
