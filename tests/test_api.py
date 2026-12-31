@@ -57,7 +57,7 @@ def test_products_and_reviews(app, client):
     res = client.get("/api/products")
     assert res.status_code == 200
     products = res.get_json()
-    assert len(products) == 28
+    assert len(products) == 64
 
     # Guest cannot create product (401)
     guest_create = client.post(
@@ -431,7 +431,7 @@ def test_admin_product_update_delete_and_stats(app, client):
     assert stats["totalRevenue"] == ord_total
     assert stats["totalOrders"] == 1
     assert stats["pendingOrders"] == 1
-    assert stats["totalProducts"] == 29
+    assert stats["totalProducts"] == 65
     assert stats["lowStockCount"] >= 1
 
     # Admin deletes product
@@ -1303,9 +1303,9 @@ def test_smart_search_suggestions_facets_filters_and_sorting(app, client):
     assert p_title["id"] in ids and p_desc["id"] in ids
     assert ids.index(p_title["id"]) < ids.index(p_desc["id"])
 
-    # Partial prefix match ("sho" -> "shoes")
-    prefix = client.get("/api/products?q=sho").get_json()
-    assert any("shoe" in p["name"].lower() for p in prefix)
+    # Partial prefix match ("man" -> "mangoes")
+    prefix = client.get("/api/products?q=man").get_json()
+    assert any("mango" in p["name"].lower() for p in prefix)
 
     # 2. Faceted filters individually and combined
     in_stock_only = client.get("/api/products?q=nebula&in_stock=1").get_json()

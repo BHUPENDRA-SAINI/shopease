@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { getActiveAdminTab, renderAIReviewQueue } from "./agent.js";
 import { addToCart } from "./cart.js";
-import { config, getProduct, saveLocalState, state } from "./state.js";
+import { MALL_CATEGORIES, MINUTES_CATEGORIES, config, getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast, syncFlashTimer } from "./ui.js";
 import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
 
@@ -15,8 +15,167 @@ let searchAbortController = null;
 let searchQueryTimer = null;
 let priceInputTimer = null;
 
+function getSectionProducts() {
+    if (Array.isArray(state.sectionProducts) && state.sectionProducts.length > 0) {
+        return state.sectionProducts;
+    }
+    const sec = state.storeSection === "minutes" ? "minutes" : "mall";
+    return state.products.filter((p) => (p.store_section || "mall") === sec);
+}
+
+function getSectionCategories(section = state.storeSection) {
+    return section === "minutes" ? MINUTES_CATEGORIES : MALL_CATEGORIES;
+}
+
+function inferStoreSectionFromCategory(category) {
+    return MINUTES_CATEGORIES.includes(String(category || "").trim()) ? "minutes" : "mall";
+}
+
+export function syncAdmGroceryFieldsVisibility(section) {
+    const wrap = document.getElementById("adm-grocery-fields");
+    if (!wrap) return;
+    wrap.classList.toggle("hidden", section !== "minutes");
+}
+
+function renderStoreSwitcherUI() {
+    const isMinutes = state.storeSection === "minutes";
+    const mallTab = document.getElementById("store-tab-mall");
+    const minTab = document.getElementById("store-tab-minutes");
+    if (mallTab) {
+        mallTab.setAttribute("aria-pressed", String(!isMinutes));
+        mallTab.className = !isMinutes
+            ? "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#642444] text-white shadow-sm"
+            : "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white";
+    }
+    if (minTab) {
+        minTab.setAttribute("aria-pressed", String(isMinutes));
+        minTab.className = isMinutes
+            ? "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#2ECC8B] text-[#0C0C14] shadow-sm"
+            : "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white";
+    }
+
+    const searchIn = document.getElementById("search-input");
+    if (searchIn) {
+        searchIn.placeholder = isMinutes
+            ? "Search groceries, fruits, chips, dairy, drinks..."
+            : "Search electronics, wearables, footwear, home...";
+    }
+
+    const heroTitle = document.getElementById("hero-title");
+    const heroSubtitle = document.getElementById("hero-subtitle");
+    if (heroTitle) {
+        heroTitle.innerHTML = isMinutes
+            ? `Groceries &amp; Snacks in <span class="font-editorial text-[#2ECC8B]">15–20</span> Mins.`
+            : `Elevated Tech &amp; <span class="font-editorial text-[#D9B06C]">Everyday</span> Essentials.`;
+    }
+    if (heroSubtitle) {
+        heroSubtitle.innerHTML = isMinutes
+            ? `Fresh produce, dairy, chips &amp; drinks at everyday prices — or switch to <button onclick="setStoreSection('mall')" class="underline font-bold text-[#D9B06C] cursor-pointer">ShopEase Mall</button> for tech &amp; fashion.`
+            : `Curated electronics, wearables, and home gear — or switch to <button onclick="setStoreSection('minutes')" class="underline font-bold text-[#2ECC8B] cursor-pointer">⚡ Minutes</button> for groceries in 15–20 mins.`;
+    }
+
+    const cats = getSectionCategories(state.storeSection);
+    const subnavCats = document.getElementById("subnav-category-buttons");
+    if (subnavCats) {
+        subnavCats.innerHTML = cats.map((cat) =>
+            `<button type="button" data-subnav-cat="${escapeHTML(cat)}" class="subnav-cat-btn px-2.5 py-1 rounded-md border border-transparent hover:border-white/30 whitespace-nowrap cursor-pointer">${escapeHTML(cat)}</button>`
+        ).join("");
+    }
+
+    const headerSel = document.getElementById("header-cat-select");
+    if (headerSel) {
+        const cur = state.categories?.length === 1 ? state.categories[0] : "All";
+        headerSel.innerHTML = `<option value="All">All</option>` + cats
+            .map((cat) => `<option value="${escapeHTML(cat)}">${escapeHTML(cat)}</option>`)
+            .join("");
+        headerSel.value = cats.includes(cur) ? cur : "All";
+    }
+
+    const bracketsWrap = document.getElementById("sidebar-price-brackets");
+    if (bracketsWrap) {
+        bracketsWrap.innerHTML = isMinutes
+            ? `
+                <button onclick="setPriceBracket(0, 50)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">Under ₹50</button>
+                <button onclick="setPriceBracket(50, 150)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹50 – ₹150</button>
+                <button onclick="setPriceBracket(150, 300)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹150 – ₹300</button>
+                <button onclick="setPriceBracket(300, state.catalogMaxPrice)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹300+</button>`
+            : `
+                <button onclick="setPriceBracket(0, 999)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">Under ₹999</button>
+                <button onclick="setPriceBracket(1000, 2999)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹1,000 – ₹2,999</button>
+                <button onclick="setPriceBracket(3000, state.catalogMaxPrice)" class="block text-left py-0.5 hover:text-[#642444] dark:hover:text-white cursor-pointer">₹3,000+</button>`;
+    }
+}
+
+export async function setStoreSection(section, options = {}) {
+    const next = section === "minutes" ? "minutes" : "mall";
+    const { navigateHome = true } = options;
+    state.storeSection = next;
+    try {
+        localStorage.setItem("shopease_store_section", next);
+    } catch {
+        // ignore storage errors
+    }
+
+    // Reset active filters so switching sections never strands the user on empty results
+    clearTimeout(searchDebounceTimer);
+    clearTimeout(searchQueryTimer);
+    clearTimeout(priceInputTimer);
+    state.searchQuery = "";
+    state.category = "All";
+    state.categories = [];
+    state.selectedBrands = [];
+    state.showAllBrands = false;
+    state.narrowTag = null;
+    state.minPrice = 0;
+    state.minPriceSet = false;
+    state.maxPriceSet = false;
+    state.minRating = 0;
+    state.minDiscount = 0;
+    state.maxDeliveryDays = null;
+    state.freeShippingOnly = false;
+    state.inStockOnly = false;
+    state.sellerId = null;
+    state.sellerStoreName = "";
+    state.sort = "newest";
+    state.page = 1;
+
+    const searchIn = document.getElementById("search-input");
+    if (searchIn) searchIn.value = "";
+    document.getElementById("clear-search-btn")?.classList.add("hidden");
+    hideSearchDropdown();
+    const minIn = document.getElementById("min-price-input");
+    const maxIn = document.getElementById("max-price-input");
+    if (minIn) minIn.value = "";
+    if (maxIn) maxIn.value = "";
+    const sortEl = document.getElementById("sort-select");
+    if (sortEl) sortEl.value = "newest";
+    const freeEl = document.getElementById("filter-freeship");
+    const inStockEl = document.getElementById("filter-instock");
+    if (freeEl) freeEl.checked = false;
+    if (inStockEl) inStockEl.checked = false;
+    document.querySelectorAll(".discount-filter-btn").forEach((b) => b.classList.remove("bg-[#642444]", "text-white", "font-bold"));
+
+    renderStoreSwitcherUI();
+    try {
+        state.sectionProducts = await api(`/api/products?store_section=${encodeURIComponent(next)}`);
+    } catch {
+        state.sectionProducts = state.products.filter((p) => (p.store_section || "mall") === next);
+    }
+    syncPriceRangeBounds(true);
+    loadFacets();
+    renderCategories();
+    renderBrandFilters();
+    renderHeroFeatured();
+    if (navigateHome && typeof window.navigate === "function" && state.currentView !== "home") {
+        window.navigate("home");
+    }
+    syncSearchUrl(true);
+    await fetchSearchResults();
+}
+
 function buildSearchApiParams() {
     const params = new URLSearchParams();
+    params.set("store_section", state.storeSection === "minutes" ? "minutes" : "mall");
     if (state.searchQuery) params.set("q", state.searchQuery);
     if (state.categories && state.categories.length > 0) {
         params.set("category", state.categories.join(","));
@@ -216,20 +375,32 @@ function renderPagination() {
     `;
 }
 
-function syncPriceRangeBounds() {
-    const maxCatalog = state.products.length
-        ? Math.max(6000, ...state.products.map((p) => Number(p.price) || 0))
-        : 25000;
-    const roundedMax = Math.ceil(maxCatalog / 1000) * 1000;
+function syncPriceRangeBounds(forceResetMax = false) {
+    const isMinutes = state.storeSection === "minutes";
+    const sectionList = getSectionProducts();
+    let roundedMax;
+    if (isMinutes) {
+        const maxCatalog = sectionList.length
+            ? Math.max(1000, ...sectionList.map((p) => Number(p.price) || 0))
+            : 1000;
+        roundedMax = Math.ceil(maxCatalog / 100) * 100;
+    } else {
+        const maxCatalog = sectionList.length
+            ? Math.max(6000, ...sectionList.map((p) => Number(p.price) || 0))
+            : 25000;
+        roundedMax = Math.ceil(maxCatalog / 1000) * 1000;
+    }
     const prevMax = state.catalogMaxPrice;
     state.catalogMaxPrice = roundedMax;
-    if (state.maxPrice >= prevMax || state.maxPrice < 0) {
+    if (forceResetMax || !state.maxPriceSet || state.maxPrice >= prevMax || state.maxPrice < 0) {
         state.maxPrice = roundedMax;
     }
     const rangeEl = document.getElementById("price-range");
     const labelEl = document.getElementById("price-range-label");
     if (rangeEl) {
+        rangeEl.min = isMinutes ? "10" : "500";
         rangeEl.max = String(roundedMax);
+        rangeEl.step = isMinutes ? "10" : "100";
         rangeEl.value = String(Math.min(roundedMax, state.maxPrice));
     }
     if (labelEl) labelEl.textContent = formatINR(state.maxPrice);
@@ -242,14 +413,22 @@ function renderStars(rating) {
 
 export async function loadProducts() {
     renderSkeletons(false);
+    renderStoreSwitcherUI();
     const wakeTimer = setTimeout(() => {
         renderSkeletons(true);
     }, 3000);
 
     try {
-        state.products = await api("/api/products");
+        const sec = state.storeSection === "minutes" ? "minutes" : "mall";
+        const [allItems, secItems] = await Promise.all([
+            api("/api/products"),
+            api(`/api/products?store_section=${encodeURIComponent(sec)}`)
+        ]);
+        state.products = allItems;
+        state.sectionProducts = secItems;
         clearTimeout(wakeTimer);
-        syncPriceRangeBounds();
+        renderStoreSwitcherUI();
+        syncPriceRangeBounds(false);
         loadFacets();
         renderCategories();
         renderBrandFilters();
@@ -297,10 +476,14 @@ function renderSkeletons(showWakeMessage = false) {
 
 function renderHeroFeatured() {
     const el = document.getElementById("hero-featured-card");
-    if (!el || state.products.length === 0) return;
-    const p = [...state.products].sort((a, b) => b.rating - a.rating)[0];
+    const pool = getSectionProducts();
+    if (!el || pool.length === 0) return;
+    const p = [...pool].sort((a, b) => b.rating - a.rating)[0];
     const discountPct = p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
     const specLine = (p.specs && p.specs.length) ? p.specs.slice(0, 2).join(" • ") : p.category;
+    const deliveryHint = p.store_section === "minutes"
+        ? "⚡ 15–20 mins delivery"
+        : (p.price >= 499 ? "FREE Delivery" : "Fast Dispatch");
     el.innerHTML = `
         <div class="flex items-center justify-between mb-1.5 md:mb-2">
             <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A6B16] dark:text-[#D9B06C]">✦ ShopEase Pick</span>
@@ -318,7 +501,7 @@ function renderHeroFeatured() {
                     <span class="text-base font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
                     ${discountPct > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#642444] text-white">${discountPct}% OFF</span>` : ""}
                 </div>
-                <div class="text-[11px] text-[#0F7650] dark:text-[#2ECC8B] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
+                <div class="text-[11px] text-[#0F7650] dark:text-[#2ECC8B] font-semibold mt-0.5">${deliveryHint}</div>
             </div>
         </div>
         <button onclick="addToCart(${p.id})" class="mt-2 md:mt-3 w-full btn-wine text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
@@ -346,6 +529,30 @@ export function renderRecentlyViewed() {
                     <div class="text-xs font-extrabold text-[#642444] dark:text-[#D9B06C] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
                 </div>`).join("")}
         </div>`;
+}
+
+const DEFAULT_PRODUCT_CATEGORY = "Fruits & Vegetables";
+
+function renderDietaryBadge(dietaryType) {
+    const dt = String(dietaryType || "").trim().toLowerCase();
+    if (dt === "veg") {
+        return `<span title="Vegetarian" aria-label="Vegetarian" class="inline-flex items-center justify-center w-3.5 h-3.5 border border-[#16a34a] rounded-[3px] shrink-0 bg-white dark:bg-[#141420]"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span></span>`;
+    }
+    if (dt === "non_veg") {
+        return `<span title="Non-Vegetarian" aria-label="Non-Vegetarian" class="inline-flex items-center justify-center w-3.5 h-3.5 border border-[#dc2626] rounded-[3px] shrink-0 bg-white dark:bg-[#141420]"><span class="w-1.5 h-1.5 rounded-full bg-[#dc2626]"></span></span>`;
+    }
+    return "";
+}
+
+function renderUnitBadge(unitLabel) {
+    const label = String(unitLabel || "").trim();
+    if (!label) return "";
+    return `<span class="inline-block px-1.5 py-0.5 rounded bg-[#E4E4EC] dark:bg-white/10 text-[10px] font-semibold text-slate-600 dark:text-[#E4E4EC] whitespace-nowrap">${escapeHTML(label)}</span>`;
+}
+
+function renderFreshBadge(isPerishable) {
+    if (!isPerishable) return "";
+    return `<span class="inline-block px-1.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[10px] font-bold whitespace-nowrap">Fresh</span>`;
 }
 
 function getStockBadge(stock) {
@@ -695,15 +902,30 @@ export function openAdminModal() {
     admModalMode = "create";
     dismissAdminUploadError();
     const idEl = document.getElementById("adm-product-id");
+    const sectionEl = document.getElementById("adm-store-section");
+    const catEl = document.getElementById("adm-category");
     const stockEl = document.getElementById("adm-stock");
     const deliveryEl = document.getElementById("adm-delivery");
+    const unitEl = document.getElementById("adm-unit-label");
+    const dietEl = document.getElementById("adm-dietary-type");
+    const shelfEl = document.getElementById("adm-shelf-life-days");
+    const perishEl = document.getElementById("adm-is-perishable");
     const titleEl = document.getElementById("adm-modal-title");
     const subEl = document.getElementById("adm-modal-subtitle");
+    const defaultSection = state.storeSection === "minutes" ? "minutes" : "mall";
+    const defaultCat = defaultSection === "minutes" ? MINUTES_CATEGORIES[0] : MALL_CATEGORIES[0];
     if (idEl) idEl.value = "";
+    if (sectionEl) sectionEl.value = defaultSection;
+    if (catEl) catEl.value = defaultCat;
     if (stockEl) stockEl.value = "15";
-    if (deliveryEl) deliveryEl.value = "3";
+    if (deliveryEl) deliveryEl.value = defaultSection === "minutes" ? "1" : "2";
+    if (unitEl) unitEl.value = "";
+    if (dietEl) dietEl.value = "";
+    if (shelfEl) shelfEl.value = "";
+    if (perishEl) perishEl.checked = false;
+    syncAdmGroceryFieldsVisibility(defaultSection);
     if (titleEl) titleEl.textContent = "Add New Product";
-    if (subEl) subEl.textContent = "List a custom item directly into the ShopEase catalog.";
+    if (subEl) subEl.textContent = "List a Mall or Minutes item directly into the ShopEase catalog.";
     renderAdminImagesGrid();
     document.getElementById("admin-modal")?.classList.remove("hidden");
 }
@@ -730,11 +952,23 @@ export function openEditProductModal(id) {
     document.getElementById("adm-product-id").value = String(p.id);
     document.getElementById("adm-name").value = p.name || "";
     document.getElementById("adm-brand").value = p.brand || "";
-    document.getElementById("adm-category").value = p.category || "Electronics";
+    const itemSection = p.store_section || inferStoreSectionFromCategory(p.category);
+    const sectionEl = document.getElementById("adm-store-section");
+    if (sectionEl) sectionEl.value = itemSection;
+    document.getElementById("adm-category").value = p.category || (itemSection === "minutes" ? MINUTES_CATEGORIES[0] : MALL_CATEGORIES[0]);
+    syncAdmGroceryFieldsVisibility(itemSection);
     document.getElementById("adm-price").value = p.price ?? "";
     document.getElementById("adm-mrp").value = p.mrp ?? p.price ?? "";
     document.getElementById("adm-stock").value = p.stock ?? 15;
-    document.getElementById("adm-delivery").value = p.deliveryDays ?? 3;
+    document.getElementById("adm-delivery").value = p.deliveryDays ?? 2;
+    const unitEl = document.getElementById("adm-unit-label");
+    if (unitEl) unitEl.value = p.unit_label || "";
+    const dietEl = document.getElementById("adm-dietary-type");
+    if (dietEl) dietEl.value = p.dietary_type || "";
+    const shelfEl = document.getElementById("adm-shelf-life-days");
+    if (shelfEl) shelfEl.value = p.shelf_life_days > 0 ? String(p.shelf_life_days) : "";
+    const perishEl = document.getElementById("adm-is-perishable");
+    if (perishEl) perishEl.checked = Boolean(p.is_perishable);
     document.getElementById("adm-tags").value = Array.isArray(p.tags) ? p.tags.join(", ") : (p.tags || "");
     const variantsEl = document.getElementById("adm-variants");
     if (variantsEl) {
@@ -950,7 +1184,10 @@ export async function renderAdminDashboard() {
                             </div>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#E4E4EC] whitespace-nowrap">${escapeHTML(p.category)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#E4E4EC] whitespace-nowrap">
+                        <div>${escapeHTML(p.category)}</div>
+                        <span class="mt-0.5 inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold ${(p.store_section || "mall") === "minutes" ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/15 text-[#642444] dark:text-[#D9B06C]"}">${(p.store_section || "mall") === "minutes" ? "⚡ Minutes" : "Mall"}</span>
+                    </td>
                     <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(p.price)}</td>
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -1051,9 +1288,14 @@ export async function renderAdminDashboard() {
                                         : a.status === "pending"
                                             ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Pending</span>`
                                             : `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">${escapeHTML(a.status)}</span>`;
+                                    const fssaiBadge = a.sells_groceries
+                                        ? (a.fssai_number
+                                            ? `<span class="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[10px] font-bold">FSSAI Provided</span>`
+                                            : `<span class="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold">No FSSAI</span>`)
+                                        : "";
                                     return `
                                     <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
-                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div></td>
+                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div>${fssaiBadge}</td>
                                         <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(a.user_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.user_email || "")}</div></td>
                                         <td class="px-4 py-3 whitespace-nowrap">${badge}</td>
                                         <td class="px-4 py-3 text-right whitespace-nowrap">
@@ -1385,6 +1627,16 @@ export async function handleAddProduct(e) {
     e.preventDefault();
     const editId = (document.getElementById("adm-product-id")?.value || "").trim();
     const price = Number(document.getElementById("adm-price").value);
+    if (!Number.isFinite(price) || price < 1) {
+        showToast("Please enter a valid price (₹1 or more)");
+        return;
+    }
+    const rawShelfLife = (document.getElementById("adm-shelf-life-days")?.value || "").trim();
+    const shelfLifeDays = rawShelfLife === "" ? 0 : Number(rawShelfLife);
+    if (!Number.isInteger(shelfLifeDays) || shelfLifeDays < 0) {
+        showToast("Shelf life must be a non-negative whole number of days");
+        return;
+    }
     const rawStock = document.getElementById("adm-stock")?.value;
     if (admGallery.some((g) => g.status === "uploading")) {
         showToast("Please wait for photos to finish uploading");
@@ -1397,16 +1649,23 @@ export async function handleAddProduct(e) {
     if (pendingUrl && !readyUrls.includes(pendingUrl) && readyUrls.length < 6) {
         readyUrls.push(pendingUrl);
     }
+    const chosenCat = document.getElementById("adm-category").value || DEFAULT_PRODUCT_CATEGORY;
+    const chosenSection = document.getElementById("adm-store-section")?.value || inferStoreSectionFromCategory(chosenCat);
     const payload = {
         name: document.getElementById("adm-name").value.trim(),
         brand: (document.getElementById("adm-brand")?.value || "").trim() || "Independent",
-        category: document.getElementById("adm-category").value,
+        category: chosenCat,
+        store_section: chosenSection,
         price,
         mrp: Number(document.getElementById("adm-mrp")?.value) || price,
         stock: rawStock === "" || rawStock == null ? 15 : Math.max(0, Number(rawStock)),
-        delivery_days: Number(document.getElementById("adm-delivery")?.value) || 3,
+        delivery_days: Number(document.getElementById("adm-delivery")?.value) || (chosenSection === "minutes" ? 1 : 2),
         tags: (document.getElementById("adm-tags")?.value || "").trim(),
         variants: (document.getElementById("adm-variants")?.value || "").trim(),
+        unit_label: chosenSection === "minutes" ? (document.getElementById("adm-unit-label")?.value || "").trim().slice(0, 40) : "",
+        dietary_type: chosenSection === "minutes" ? (document.getElementById("adm-dietary-type")?.value || "").trim() : "",
+        is_perishable: chosenSection === "minutes" ? Boolean(document.getElementById("adm-is-perishable")?.checked) : false,
+        shelf_life_days: chosenSection === "minutes" ? shelfLifeDays : 0,
         image: readyUrls[0] || "",
         images: [...readyUrls],
         description: document.getElementById("adm-desc").value.trim()
@@ -1416,6 +1675,7 @@ export async function handleAddProduct(e) {
         if (editId) {
             const updated = await api(`/api/products/${editId}`, { method: "PUT", body: JSON.stringify(payload) });
             state.products = state.products.map((p) => (p.id === updated.id ? updated : p));
+            state.sectionProducts = state.products.filter((p) => (p.store_section || "mall") === state.storeSection);
             e.target.reset();
             closeAdminModal();
             renderCategories();
@@ -1426,6 +1686,7 @@ export async function handleAddProduct(e) {
         } else {
             const created = await api("/api/products", { method: "POST", body: JSON.stringify(payload) });
             state.products.unshift(created);
+            state.sectionProducts = state.products.filter((p) => (p.store_section || "mall") === state.storeSection);
             e.target.reset();
             closeAdminModal();
             renderCategories();
@@ -1444,7 +1705,8 @@ let lastSuggestionQuery = "";
 
 export async function loadFacets() {
     try {
-        const facets = await api("/api/products/facets");
+        const sec = state.storeSection === "minutes" ? "minutes" : "mall";
+        const facets = await api(`/api/products/facets?store_section=${encodeURIComponent(sec)}`);
         state.facets = facets;
         const sel = document.getElementById("header-cat-select");
         if (sel && Array.isArray(facets.categories) && facets.categories.length) {
@@ -1452,7 +1714,7 @@ export async function loadFacets() {
             sel.innerHTML = `<option value="All">All</option>` + facets.categories
                 .map((c) => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)} (${c.count})</option>`)
                 .join("");
-            sel.value = current;
+            sel.value = facets.categories.some((c) => c.name === current) ? current : "All";
         }
     } catch {
         // Non-fatal; catalog still renders from loaded products
@@ -1497,7 +1759,8 @@ export function handleSearch(val) {
 async function fetchAndRenderSuggestions(query) {
     lastSuggestionQuery = query;
     try {
-        const matches = await api(`/api/products/suggestions?q=${encodeURIComponent(query)}`);
+        const sec = state.storeSection === "minutes" ? "minutes" : "mall";
+        const matches = await api(`/api/products/suggestions?q=${encodeURIComponent(query)}&store_section=${encodeURIComponent(sec)}`);
         if (lastSuggestionQuery === query && state.searchQuery.toLowerCase() === query) {
             renderSearchDropdown(matches);
         }
@@ -1534,7 +1797,7 @@ export function renderSearchDropdown(apiMatches = null) {
 
     const matches = Array.isArray(apiMatches)
         ? apiMatches
-        : state.products
+        : getSectionProducts()
             .filter((p) =>
                 p.name.toLowerCase().includes(q) ||
                 p.category.toLowerCase().includes(q) ||
@@ -1585,7 +1848,7 @@ export function setMaxPrice(val) {
     state.minPrice = 0;
     state.minPriceSet = false;
     state.maxPrice = Number(val);
-    state.maxPriceSet = state.maxPrice < (state.catalogMaxPrice || 25000);
+    state.maxPriceSet = state.maxPrice < (state.catalogMaxPrice || 1000);
     state.page = 1;
     const label = document.getElementById("price-range-label");
     const minIn = document.getElementById("min-price-input");
@@ -1604,7 +1867,7 @@ export function setPriceBracket(min, max) {
     state.minPrice = min;
     state.maxPrice = max;
     state.minPriceSet = min > 0;
-    state.maxPriceSet = max < (state.catalogMaxPrice || 25000);
+    state.maxPriceSet = max < (state.catalogMaxPrice || 1000);
     state.page = 1;
     const rangeEl = document.getElementById("price-range");
     const label = document.getElementById("price-range-label");
@@ -1717,7 +1980,7 @@ export function toggleShowAllBrands() {
 
 export function applyMinMaxInputs() {
     clearTimeout(priceInputTimer);
-    const cap = state.catalogMaxPrice || 25000;
+    const cap = state.catalogMaxPrice || 1000;
     const rawMin = (document.getElementById("min-price-input")?.value || "").trim();
     const rawMax = (document.getElementById("max-price-input")?.value || "").trim();
     const minVal = rawMin === "" ? 0 : Math.max(0, Number(rawMin) || 0);
@@ -1770,7 +2033,7 @@ export function toggleBrand(brand, checked) {
 export function renderBrandFilters() {
     const container = document.getElementById("brand-filters");
     if (!container) return;
-    const brands = [...new Set(state.products.map((p) => p.brand || "ShopEase"))].sort();
+    const brands = [...new Set(getSectionProducts().map((p) => p.brand || "ShopEase"))].sort();
     const visible = state.showAllBrands ? brands : brands.slice(0, 6);
     container.innerHTML = visible.map((b) => `
         <label class="flex items-center gap-2 text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
@@ -1787,7 +2050,7 @@ export function resetFilters() {
     clearTimeout(searchDebounceTimer);
     clearTimeout(searchQueryTimer);
     clearTimeout(priceInputTimer);
-    const cap = state.catalogMaxPrice || 25000;
+    const cap = state.catalogMaxPrice || 1000;
     state.searchQuery = "";
     state.category = "All";
     state.categories = [];
@@ -1837,7 +2100,7 @@ export function resetFilters() {
 }
 
 export function renderCategories() {
-    const categories = ["All", ...new Set(state.products.map((p) => p.category))];
+    const categories = ["All", ...getSectionCategories(state.storeSection)];
     const container = document.getElementById("category-pills");
     if (!container) return;
     container.innerHTML = categories.map((cat) => {
@@ -1851,6 +2114,9 @@ export function renderCategories() {
 }
 
 function getDeliveryLabel(p) {
+    if (p.store_section === "minutes") {
+        return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] font-bold text-[10px] sm:text-[11px]">⚡ 15–20 mins</span>`;
+    }
     const days = p.deliveryDays ?? 2;
     const d = new Date();
     d.setDate(d.getDate() + days);
@@ -1888,7 +2154,7 @@ function renderActiveFilterChips() {
     if (state.inStockOnly) chips.push({ label: "In Stock Only", action: "clear-instock" });
     if (state.minPriceSet || state.maxPriceSet || state.minPrice > 0 || (state.catalogMaxPrice && state.maxPrice < state.catalogMaxPrice)) {
         const minLbl = formatINR(state.minPrice || 0);
-        const maxLbl = formatINR(state.maxPriceSet ? state.maxPrice : (state.maxPrice || state.catalogMaxPrice || 25000));
+        const maxLbl = formatINR(state.maxPriceSet ? state.maxPrice : (state.maxPrice || state.catalogMaxPrice || 1000));
         chips.push({ label: `${minLbl}–${maxLbl}`, action: "clear-price" });
     }
     if (state.sellerId) {
@@ -2038,7 +2304,7 @@ export function renderProducts() {
             : rangeText;
     }
 
-    renderPopularIdeas(state.products);
+    renderPopularIdeas(getSectionProducts());
     renderActiveFilterChips();
     renderSpotlight(list);
     renderNarrowSearchStrip(list);
@@ -2061,6 +2327,7 @@ export function renderProducts() {
         const discountPct = Math.round(((p.mrp - p.price) / p.mrp) * 100);
         const isWished = state.wishlist.includes(p.id);
         const badgeText = p.badge || (discountPct >= 35 ? "Limited time deal" : "");
+        const isMinutesItem = p.store_section === "minutes";
 
         if (isList) {
             return `
@@ -2074,12 +2341,13 @@ export function renderProducts() {
                     </div>
                     <div class="product-list-body sm:p-5 flex-1 min-w-0 flex flex-col justify-between gap-2 sm:gap-3">
                         <div class="min-w-0">
-                            <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
+                            <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5] truncate">${isMinutesItem ? renderDietaryBadge(p.dietary_type) : ""}<span class="truncate">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</span></div>
                             <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
                             <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5 truncate">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                             <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs mt-1 flex-wrap">
                                 ${renderCardRating(p, true)}
                                 ${p.boughtLabel ? `<span class="hidden sm:inline text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
+                                ${isMinutesItem ? renderFreshBadge(p.is_perishable) : ""}
                                 ${getStockBadge(p.stock)}
                             </div>
                             ${discountPct >= 20 ? `<span class="inline-block mt-1.5 sm:mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
@@ -2088,6 +2356,7 @@ export function renderProducts() {
                             <div class="min-w-0">
                                 <div class="flex items-baseline gap-1.5 sm:gap-2 flex-wrap tabular-nums">
                                     <span class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                                    ${isMinutesItem ? renderUnitBadge(p.unit_label) : ""}
                                     ${p.mrp > p.price ? `<span class="text-[11px] sm:text-xs text-slate-500 dark:text-[#A1A1B5] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-[11px] sm:text-xs font-bold text-[#642444] dark:text-[#E4E4EC]">(${discountPct}% off)</span>` : ""}
                                 </div>
                                 <div class="text-[11px] sm:text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
@@ -2142,17 +2411,19 @@ export function renderProducts() {
                 </div>
                 <div class="p-2.5 sm:p-4 flex flex-col flex-grow justify-between gap-2 min-w-0">
                     <div class="min-w-0">
-                        <div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")}</div>
+                        <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5] truncate">${isMinutesItem ? renderDietaryBadge(p.dietary_type) : ""}<span class="truncate">${escapeHTML(p.brand || "ShopEase")}</span></div>
                         <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-xs sm:text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5 min-h-[2rem] sm:min-h-0">${escapeHTML(p.name)}</h3>
                         <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                         <div class="flex items-center gap-1 text-[10px] sm:text-xs font-bold mt-1 flex-wrap">
                             ${renderCardRating(p, false)}
+                            ${isMinutesItem ? renderFreshBadge(p.is_perishable) : ""}
                             ${getStockBadge(p.stock)}
                         </div>
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-baseline gap-1 sm:gap-1.5 mb-0.5 sm:mb-1 tabular-nums overflow-hidden whitespace-nowrap">
                             <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price)}</span>
+                            ${isMinutesItem ? renderUnitBadge(p.unit_label) : ""}
                             ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-500 dark:text-[#9E9EB3] line-through truncate">${formatINR(p.mrp)}</span>` : ""}
                         </div>
                         <div class="text-[10px] sm:text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2 line-clamp-1">${getDeliveryLabel(p)}</div>
@@ -2300,16 +2571,21 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
         </div>
         <div class="p-5 sm:p-7 md:pb-6 flex flex-col justify-between gap-4">
             <div>
-                <div class="flex items-center justify-between pr-8">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
+                <div class="flex items-center justify-between pr-8 gap-2">
+                    <span class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${p.store_section === "minutes" ? renderDietaryBadge(p.dietary_type) : ""}<span>${escapeHTML(p.category)}</span>${p.store_section === "minutes" ? renderFreshBadge(p.is_perishable) : ""}</span>
                     <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-500 dark:text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-slate-500 dark:text-[#9E9EB3]">No reviews yet</span>`}</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
-                <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
-                <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
+                <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5 flex items-center gap-2 flex-wrap">
+                    <span>Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></span>
+                    ${p.store_section === "minutes" ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] font-bold text-[10px]">⚡ 15–20 mins</span>` : ""}
+                </div>
+                <div class="flex items-baseline gap-2.5 mt-2 tabular-nums flex-wrap">
                     <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D9B06C]">${formatINR(p.price)}</span>
+                    ${p.store_section === "minutes" ? renderUnitBadge(p.unit_label) : ""}
                     ${p.mrp > p.price ? `<span class="text-sm text-slate-500 dark:text-[#9E9EB3] line-through">${formatINR(p.mrp)}</span>` : ""}
                 </div>
+                ${p.store_section === "minutes" && Number(p.shelf_life_days || 0) > 0 ? `<div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1.5 font-medium">Shelf life: ${Number(p.shelf_life_days)} ${Number(p.shelf_life_days) === 1 ? "day" : "days"}</div>` : ""}
                 <p class="text-slate-600 dark:text-[#E4E4EC]/85 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
 
                 <div class="mt-4">

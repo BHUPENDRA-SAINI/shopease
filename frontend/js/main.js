@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { draftProductWithAI, switchAdminTab } from "./agent.js";
-import { config, state, updateBadges } from "./state.js";
+import { MALL_CATEGORIES, MINUTES_CATEGORIES, config, state, updateBadges } from "./state.js";
 import {
     copyCoupon,
     createNavigator,
@@ -91,7 +91,9 @@ import {
     setMinRating,
     setPriceBracket,
     setSort,
+    setStoreSection,
     setViewMode,
+    syncAdmGroceryFieldsVisibility,
     toggleBrand,
     toggleDeliveryFilter,
     toggleFlashSaleSetting,
@@ -282,6 +284,7 @@ Object.assign(window, {
     setMinRating,
     setPriceBracket,
     setSort,
+    setStoreSection,
     setViewMode,
     toggleBrand,
     toggleDeliveryFilter,
@@ -332,6 +335,25 @@ document.addEventListener("change", (e) => {
     const catFacetCb = e.target.closest(".category-facet-checkbox");
     if (catFacetCb) {
         toggleCategoryFacet(catFacetCb.dataset.catFacet, catFacetCb.checked);
+        return;
+    }
+    if (e.target.id === "adm-store-section") {
+        const nextSec = e.target.value === "minutes" ? "minutes" : "mall";
+        syncAdmGroceryFieldsVisibility(nextSec);
+        const catEl = document.getElementById("adm-category");
+        if (catEl) {
+            const targetCats = nextSec === "minutes" ? MINUTES_CATEGORIES : MALL_CATEGORIES;
+            if (!targetCats.includes(catEl.value)) {
+                catEl.value = targetCats[0];
+            }
+        }
+        return;
+    }
+    if (e.target.id === "adm-category") {
+        const inferred = MINUTES_CATEGORIES.includes(e.target.value) ? "minutes" : "mall";
+        const secEl = document.getElementById("adm-store-section");
+        if (secEl) secEl.value = inferred;
+        syncAdmGroceryFieldsVisibility(inferred);
     }
 });
 
@@ -349,6 +371,13 @@ document.addEventListener("click", (e) => {
     const catBtn = e.target.closest(".category-pill-btn");
     if (catBtn) {
         setCategory(catBtn.dataset.category);
+        return;
+    }
+
+    const subnavCatBtn = e.target.closest(".subnav-cat-btn");
+    if (subnavCatBtn) {
+        setCategory(subnavCatBtn.dataset.subnavCat);
+        navigate("home");
         return;
     }
 

@@ -240,18 +240,30 @@ export async function openSellerApplyModal() {
                         : `<div class="mb-4 p-3 rounded-xl bg-[#2ECC8B]/15 border border-[#2ECC8B]/40 text-xs text-[#2ECC8B] font-semibold">✔ Approved — Your store <strong>${escapeHTML(p.store_name)}</strong> is active.</div>`
             : "";
 
+        const rawExistingFssai = String(p?.fssai_number || "").trim();
+        const maskedFssai = rawExistingFssai
+            ? (rawExistingFssai.length >= 4 ? `••••••••••${rawExistingFssai.slice(-4)}` : "On file")
+            : "";
+        const fssaiStatusNote = p
+            ? `<div class="mb-4 px-3 py-2 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-[11px] text-slate-600 dark:text-[#E4E4EC]">
+                    Groceries Seller: <strong>${p.sells_groceries ? "Yes" : "No"}</strong> • FSSAI License: <strong>${maskedFssai ? escapeHTML(maskedFssai) : "Not provided"}</strong>
+               </div>`
+            : "";
+        const sellsGroceriesChecked = p ? Boolean(p.sells_groceries) : true;
+
         body.innerHTML = `
             <button onclick="closeSellerApplyModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
             <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Become a Seller</h2>
-            <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">List your products on ShopEase (10% platform commission on completed sales).</p>
+            <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">List your grocery and household products on ShopEase (10% platform commission on completed sales).</p>
             ${statusBanner}
+            ${fssaiStatusNote}
             ${p && p.status === "approved" ? `
                 <button onclick="closeSellerApplyModal(); navigate('admin');" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Seller Hub →</button>
             ` : `
             <form onsubmit="handleSellerApplySubmit(event)" class="space-y-3">
                 <div>
                     <label for="seller-store-name" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Store Name *</label>
-                    <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="e.g. Kora Audio Studio" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="e.g. Fresh Mart Groceries" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div>
                     <label for="seller-store-desc" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Business Description</label>
@@ -265,6 +277,15 @@ export async function openSellerApplyModal() {
                     <label for="seller-pickup-address" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Business / Pickup Address *</label>
                     <input id="seller-pickup-address" required value="${escapeHTML(p?.pickup_address || [state.user.street, state.user.city, state.user.pin].filter(Boolean).join(", "))}" placeholder="Street, City, Pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
+                <label for="seller-sells-groceries" class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+                    <input id="seller-sells-groceries" type="checkbox" ${sellsGroceriesChecked ? "checked" : ""} class="accent-[#642444] w-4 h-4 rounded">
+                    <span>I sell groceries / food items</span>
+                </label>
+                <div>
+                    <label for="seller-fssai-number" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">FSSAI License Number (14 digits)</label>
+                    <input id="seller-fssai-number" type="text" inputmode="numeric" maxlength="14" value="${escapeHTML(rawExistingFssai)}" placeholder="e.g. 12345678901234" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm font-mono outline-none focus:border-[#642444]">
+                    <p class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-1">Optional for household-only sellers; 14 digits required if entered.</p>
+                </div>
                 <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">${p ? "Update Application" : "Submit Seller Application"}</button>
             </form>`}`;
     } catch (err) {
@@ -274,11 +295,19 @@ export async function openSellerApplyModal() {
 
 export async function handleSellerApplySubmit(e) {
     e.preventDefault();
+    const rawFssai = (document.getElementById("seller-fssai-number")?.value || "").trim();
+    const cleanFssai = rawFssai.replace(/[\s-]+/g, "");
+    if (cleanFssai && !/^\d{14}$/.test(cleanFssai)) {
+        showToast("FSSAI License Number must be exactly 14 digits.");
+        return;
+    }
     const payload = {
         store_name: document.getElementById("seller-store-name").value.trim(),
         description: document.getElementById("seller-store-desc").value.trim(),
         phone: document.getElementById("seller-phone").value.trim(),
-        pickup_address: document.getElementById("seller-pickup-address").value.trim()
+        pickup_address: document.getElementById("seller-pickup-address").value.trim(),
+        sells_groceries: Boolean(document.getElementById("seller-sells-groceries")?.checked),
+        fssai_number: cleanFssai
     };
     try {
         await api("/api/seller/apply", { method: "POST", body: JSON.stringify(payload) });
