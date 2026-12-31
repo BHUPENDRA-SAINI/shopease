@@ -441,7 +441,7 @@ function buildGroundingStrip(task) {
         headerRow.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#523529]",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#2D2D2A]",
                 `Brand: ${brand}`
             )
         );
@@ -635,7 +635,7 @@ function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
         el("div", "text-xs text-[#0C0C14] dark:text-[#F1EFEA] whitespace-pre-wrap break-words leading-relaxed", currentVal || "—")
     );
 
-    const propCol = el("div", "bg-white dark:bg-[#141413]/85 border border-[#642444]/35 dark:border-[#523529] rounded-xl p-3");
+    const propCol = el("div", "bg-white dark:bg-[#141413]/85 border border-[#642444]/35 dark:border-[#2D2D2A] rounded-xl p-3");
     propCol.appendChild(
         el("div", "text-[10px] font-bold uppercase tracking-wider text-[#642444] dark:text-[#D97752] mb-1", `Proposed ${label} (editable)`)
     );
@@ -717,7 +717,7 @@ function buildTaskCard(task) {
         headRight.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#523529]",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#2D2D2A]",
                 "Vision fallback"
             )
         );

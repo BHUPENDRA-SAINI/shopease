@@ -67,7 +67,7 @@ html.dark {
     --btn-primary-hover: #D97752;
     --accent-soft: #35231C;
     --accent-soft-text: #F2A784;
-    --accent-soft-border: #523529;
+    --accent-soft-border: #2D2D2A;
     --accent-success: #8DA67A;
     --accent-success-soft: #1D261A;
     color-scheme: dark;
@@ -797,8 +797,8 @@ html.dark .product-carousel-dot.is-active {
 
 html.dark .media-dropzone:hover,
 html.dark .media-dropzone.is-dragover {
-    border-color: var(--accent-primary);
-    background-color: rgba(217, 119, 82, 0.08);
+    border-color: #3D3D38;
+    background-color: var(--bg-surface-elevated);
 }
 
 @keyframes mediaSpin {
@@ -863,14 +863,19 @@ html.dark header > div:nth-child(2) {
     }
 }
 
+html.dark header button {
+    border-color: transparent;
+}
+
 html.dark header button:hover {
-    border-color: var(--border-focus);
+    border-color: #2D2D2A;
+    background-color: #262623;
 }
 
 html.dark header [onclick*="resetFilters"] > span:first-child,
 html.dark footer .bg-signature {
     background: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: transparent;
     color: var(--accent-primary);
 }
 
@@ -892,9 +897,9 @@ html.dark #search-wrapper > div:first-child {
 }
 
 html.dark #search-wrapper > div:first-child:focus-within {
-    border-color: var(--border-focus);
-    --tw-ring-color: rgba(217, 119, 82, 0.35);
-    box-shadow: 0 0 0 2px rgba(217, 119, 82, 0.25);
+    border-color: #3D3D38;
+    --tw-ring-color: transparent;
+    box-shadow: none;
 }
 
 html.dark #header-cat-select {
@@ -941,6 +946,7 @@ html.dark #voice-search-btn:hover {
 html.dark #search-wrapper button[aria-label="Search"] {
     background-color: var(--btn-primary-bg);
     color: var(--text-primary);
+    border-color: transparent;
 }
 
 html.dark #search-wrapper button[aria-label="Search"]:hover {
@@ -975,7 +981,7 @@ html.dark #nav-sell-btn:hover {
 html.dark #nav-admin-btn,
 html.dark #nav-become-seller-btn {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
@@ -1021,7 +1027,7 @@ html.dark #hero-banner > div > div:first-child {
 
 html.dark #hero-banner [class*="bg-white/10"] {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: transparent;
     color: var(--accent-soft-text);
 }
 
@@ -1058,7 +1064,7 @@ html.dark #hero-featured-card [class*="text-[#D9B06C]"] {
 html.dark #hero-featured-card [class*="bg-[#642444]"] {
     background-color: var(--accent-soft);
     color: var(--accent-soft-text);
-    border: 1px solid var(--accent-soft-border);
+    border: 1px solid #2D2D2A;
 }
 
 /* 3. Trust Strip, Results Toolbar & Filter Chips */
@@ -1069,7 +1075,7 @@ html.dark .search-toolbar {
 
 html.dark #mobile-filters-btn {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
@@ -1097,7 +1103,7 @@ html.dark #sort-select:focus {
 
 html.dark .filter-chip-btn {
     background-color: var(--accent-soft);
-    border: 1px solid var(--accent-soft-border);
+    border: 1px solid transparent;
     color: var(--accent-soft-text);
 }
 
@@ -1123,7 +1129,7 @@ html.dark .narrow-tag-btn:hover {
 
 html.dark .narrow-tag-btn[class*="bg-[#642444]"] {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
@@ -1173,7 +1179,7 @@ html.dark #filter-sidebar input[type="text"]:focus {
 html.dark #filter-sidebar input[type="checkbox"] {
     accent-color: var(--accent-primary);
     background-color: var(--bg-input);
-    border-color: #3A3834;
+    border-color: #3A3A36;
 }
 
 html.dark #filter-sidebar button[onclick="applyMinMaxInputs()"] {
@@ -1217,7 +1223,7 @@ html.dark .filter-tap-row:hover {
 html.dark .rating-filter-btn[class*="bg-[#642444]"],
 html.dark .discount-filter-btn[class*="bg-[#642444]"] {
     background-color: var(--accent-soft);
-    border: 1px solid var(--accent-soft-border);
+    border: 1px solid transparent;
     color: var(--accent-soft-text);
 }
 
@@ -1258,7 +1264,7 @@ html.dark #product-modal-body span[class*="bg-[#642444]"],
 html.dark #adm-images-grid span[class*="bg-[#642444]"] {
     background-color: var(--accent-soft);
     color: var(--accent-soft-text);
-    border: 1px solid var(--accent-soft-border);
+    border: 1px solid transparent;
 }
 
 html.dark .product-card .product-wish-btn,
@@ -1294,7 +1300,7 @@ html.dark #catalog-main button[onclick^="openProductModal"]:hover:not(.btn-wine)
 html.dark .product-card [class*="bg-[#44142C]/20"],
 html.dark .product-card [class*="dark:bg-[#35231C]"] {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
@@ -1359,19 +1365,19 @@ html.dark button[class*="bg-[#44142C]"],
 html.dark button[class*="bg-[#642444]"] {
     background-color: var(--btn-primary-bg);
     color: var(--text-primary);
-    border-color: var(--btn-primary-bg);
+    border-color: transparent;
 }
 
 html.dark button[class*="bg-[#44142C]"]:hover,
 html.dark button[class*="bg-[#642444]"]:hover {
     background-color: var(--btn-primary-hover);
-    border-color: var(--btn-primary-hover);
+    border-color: transparent;
 }
 
 html.dark button[class*="bg-[#642444]/"],
 html.dark button[class*="bg-[#44142C]/"] {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
@@ -1380,7 +1386,7 @@ html.dark span[class*="bg-[#44142C]"],
 html.dark div[class*="bg-[#642444]"] {
     background-color: var(--accent-soft);
     color: var(--accent-soft-text);
-    border-color: var(--accent-soft-border);
+    border-color: transparent;
 }
 
 html.dark [class*="bg-[#642444]/12"],
@@ -1390,7 +1396,7 @@ html.dark [class*="bg-[#44142C]/15"],
 html.dark [class*="bg-[#E5A93B]/15"],
 html.dark [class*="bg-[#E5A93B]/20"] {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
@@ -1401,19 +1407,41 @@ html.dark [class*="text-[#D9B06C]"] {
 }
 
 html.dark [class*="hover:border-[#642444]"]:hover {
-    border-color: var(--border-focus);
+    border-color: #3D3D38;
 }
 
 html.dark [class*="hover:text-[#642444]"]:hover {
     color: var(--accent-primary);
 }
 
-html.dark [class*="border-[#642444]"] {
-    border-color: var(--accent-soft-border);
+/* Neutral borders only for explicit non-hover/non-focus border classes */
+html.dark [class~="border-[#642444]"],
+html.dark [class~="border-[#642444]/25"],
+html.dark [class~="border-[#642444]/35"],
+html.dark [class~="border-[#642444]/40"],
+html.dark [class~="border-[#642444]/50"],
+html.dark [class~="border-[#44142C]"],
+html.dark [class~="border-[#D9B06C]"],
+html.dark [class~="border-[#D9B06C]/30"],
+html.dark [class~="border-[#D9B06C]/40"],
+html.dark [class~="border-[#E5A93B]/30"],
+html.dark [class~="border-[#E5A93B]/35"],
+html.dark [class~="border-[#E5A93B]/40"] {
+    border-color: #2D2D2A;
 }
 
-html.dark .payment-option[class*="border-[#642444]"] {
-    border-color: var(--accent-primary);
+html.dark [class~="focus:border-[#642444]"]:focus {
+    border-color: #3D3D38;
+}
+
+html.dark [class~="ring-[#642444]"],
+html.dark [class~="focus:ring-[#642444]"]:focus,
+html.dark [class~="focus-within:ring-[#642444]"]:focus-within {
+    --tw-ring-color: #3D3D38;
+}
+
+html.dark .payment-option[class~="border-[#642444]"] {
+    border-color: #3D3D38;
     background-color: var(--accent-soft);
 }
 
@@ -1421,8 +1449,8 @@ html.dark .payment-option input[type="radio"] {
     accent-color: var(--accent-primary);
 }
 
-html.dark .variant-pill[class*="border-[#642444]"] {
-    border-color: var(--accent-primary);
+html.dark .variant-pill[class~="border-[#642444]"] {
+    border-color: #3D3D38;
     background-color: var(--accent-soft);
     color: var(--accent-soft-text);
 }
@@ -1431,12 +1459,12 @@ html.dark #view-admin span[class*="bg-[#642444]"],
 html.dark #view-checkout span[class*="bg-[#642444]"] {
     background-color: var(--accent-soft);
     color: var(--accent-soft-text);
-    border: 1px solid var(--accent-soft-border);
+    border: 1px solid transparent;
 }
 
 html.dark #razorpay-mode-banner > span:first-child {
     background: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-primary);
 }
 
@@ -1498,7 +1526,7 @@ html.dark footer button:hover {
 /* Toast Notification */
 html.dark #toast {
     background-color: var(--bg-surface-elevated);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--text-primary);
 }
 
@@ -1535,37 +1563,32 @@ html.dark #view-policy button[onclick="navigate('home')"] {
 html.dark #admin-tab-ai button[class*="bg-[#642444]"]:not([class*="/"]),
 html.dark #admin-dashboard-content button[class*="bg-[#642444]"]:not([class*="/"]) {
     background-color: var(--btn-primary-bg);
-    border-color: var(--btn-primary-bg);
+    border-color: transparent;
     color: var(--text-primary);
 }
 
 html.dark #admin-tab-ai button[class*="bg-[#642444]"]:not([class*="/"]):hover,
 html.dark #admin-dashboard-content button[class*="bg-[#642444]"]:not([class*="/"]):hover {
     background-color: var(--btn-primary-hover);
-    border-color: var(--btn-primary-hover);
+    border-color: transparent;
 }
 
 html.dark #admin-tab-ai button[class*="bg-[#642444]/"],
 html.dark #admin-dashboard-content button[class*="bg-[#642444]/"],
 html.dark #admin-dashboard-content [class*="bg-[#44142C]/40"] {
     background-color: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-soft-text);
 }
 
 /* Spotlight card gradient & accent overrides */
 html.dark #spotlight-banner [class*="bg-signature"] {
     background: var(--accent-soft);
-    border-color: var(--accent-soft-border);
+    border-color: #2D2D2A;
     color: var(--accent-primary);
 }
 
-/* Variant & Carousel thumbnails */
-html.dark [class*="border-[#642444]"]:not(.payment-option):not(.variant-pill) {
-    border-color: var(--accent-primary);
-}
-
-/* Keep focus-visible outline warm and crisp */
+/* Keep focus-visible outline neutral and subtle */
 html.dark :focus-visible {
-    outline-color: var(--accent-primary);
+    outline-color: #44433E;
 }

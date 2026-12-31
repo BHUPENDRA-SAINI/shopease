@@ -992,7 +992,7 @@ export async function renderAdminDashboard() {
         const subTabBtnClass = (key) =>
             `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
                 adminOverviewSubTab === key
-                    ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#523529]"
+                    ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#2D2D2A]"
                     : "bg-white dark:bg-[#1C1C1A] text-slate-600 dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/40"
             }`;
 
@@ -1285,7 +1285,7 @@ export async function renderAdminDashboard() {
                             label: "Units Sold",
                             data: top.length ? top.map((p) => p.unitsSold) : [0],
                             backgroundColor: isDark ? "#C96843" : "#7c1d43",
-                            borderColor: isDark ? "rgba(217,119,82,0.45)" : "#7c1d43",
+                            borderColor: isDark ? "transparent" : "#7c1d43",
                             borderWidth: isDark ? 1 : 0,
                             borderRadius: 6
                         }]
@@ -1340,7 +1340,7 @@ export async function renderAdminDashboard() {
                     const active = b.dataset.adminSubtab === target;
                     b.className = `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
                         active
-                            ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#523529]"
+                            ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#2D2D2A]"
                             : "bg-white dark:bg-[#1C1C1A] text-slate-600 dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/40"
                     }`;
                 });
@@ -2189,7 +2189,7 @@ function syncCarouselActiveUI(index) {
     document.querySelectorAll(".product-carousel-thumb").forEach((thumb) => {
         const active = Number(thumb.dataset.slide) === index;
         thumb.classList.toggle("border-[#642444]", active);
-        thumb.classList.toggle("dark:border-[#D97752]", active);
+        thumb.classList.toggle("dark:border-[#3D3D38]", active);
         thumb.classList.toggle("ring-1", active);
         thumb.classList.toggle("ring-[#642444]", active);
         thumb.classList.toggle("opacity-60", !active);
@@ -2292,7 +2292,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                 </div>
                 <div class="hidden md:flex items-center justify-center gap-2 px-3 pb-3 overflow-x-auto no-scrollbar">
                     ${images.map((imgUrl, idx) => `
-                        <button type="button" data-slide="${idx}" onclick="goToCarouselSlide(${idx})" aria-label="Thumbnail ${idx + 1}" class="product-carousel-thumb w-12 h-12 rounded-lg overflow-hidden border bg-white dark:bg-[#1C1C1A] shrink-0 transition cursor-pointer ${idx === 0 ? "border-[#642444] dark:border-[#D97752] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-[#2D2D2A] opacity-60 hover:opacity-100"}">
+                        <button type="button" data-slide="${idx}" onclick="goToCarouselSlide(${idx})" aria-label="Thumbnail ${idx + 1}" class="product-carousel-thumb w-12 h-12 rounded-lg overflow-hidden border bg-white dark:bg-[#1C1C1A] shrink-0 transition cursor-pointer ${idx === 0 ? "border-[#642444] dark:border-[#3D3D38] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-[#2D2D2A] opacity-60 hover:opacity-100"}">
                             <img src="${escapeHTML(imgUrl)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" alt="" loading="lazy" class="w-full h-full object-cover">
                         </button>`).join("")}
                 </div>
@@ -2660,7 +2660,7 @@ window.addEventListener("shopease:themechange", () => {
     }
     if (topProductsChartInstance) {
         topProductsChartInstance.data.datasets[0].backgroundColor = isDark ? "#C96843" : "#7c1d43";
-        topProductsChartInstance.data.datasets[0].borderColor = isDark ? "rgba(217,119,82,0.45)" : "#7c1d43";
+        topProductsChartInstance.data.datasets[0].borderColor = isDark ? "transparent" : "#7c1d43";
         topProductsChartInstance.data.datasets[0].borderWidth = isDark ? 1 : 0;
         topProductsChartInstance.options.scales.x.ticks.color = textColor;
         topProductsChartInstance.options.scales.x.grid.color = gridColor;
