@@ -1,6 +1,7 @@
 """Allowlisted product-copy patch applier (admin decision gate ONLY)."""
 
 from services.agent.sanitizer import sanitize_output_text
+from services.agent.schemas import VALID_SELLER_TRIAGE_ACTIONS
 
 # Strictly mapped to EXISTING columns in ShopEase's `products` table.
 # Never allow price, mrp, discount, stock, seller_id, status, badge, or deletion.
@@ -74,3 +75,52 @@ def apply_approved_product_patch(db, product_id, proposed_patch, edits=None):
         params,
     )
     return sanitized
+
+
+def apply_approved_seller_decision(db, profile_id, seller_action):
+    """Apply an admin-approved seller_triage decision inside caller's transaction.
+
+    Raises ValueError on invalid action or missing seller profile.
+    Does NOT commit; caller owns the transaction alongside atomic_decide_task.
+    """
+    if seller_action not in VALID_SELLER_TRIAGE_ACTIONS:
+        raise ValueError(
+            f"Invalid seller_action '{seller_action}'; must be one of: {', '.join(VALID_SELLER_TRIAGE_ACTIONS)}"
+        )
+
+    profile = db.execute(
+        "SELECT id, user_id, status FROM seller_profiles WHERE id = ?",
+        (profile_id,),
+    ).fetchone()
+    if not profile:
+        raise ValueError(f"Seller profile {profile_id} not found.")
+
+    if seller_action == "approve_seller":
+        new_status = "approved"
+        db.execute(
+            "UPDATE seller_profiles SET status = 'approved', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (profile_id,),
+        )
+        # Upgrade only 'customer' accounts; never downgrade 'admin'
+        db.execute(
+            "UPDATE users SET role = 'seller' WHERE id = ? AND role = 'customer'",
+            (profile["user_id"],),
+        )
+    elif seller_action == "hold_for_review":
+        new_status = "pending"
+        db.execute(
+            "UPDATE seller_profiles SET status = 'pending', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (profile_id,),
+        )
+    else:  # suspend_seller
+        new_status = "suspended"
+        db.execute(
+            "UPDATE seller_profiles SET status = 'suspended', reviewed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (profile_id,),
+        )
+
+    return {
+        "seller_profile_id": int(profile_id),
+        "seller_action": seller_action,
+        "new_status": new_status,
+    }

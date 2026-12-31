@@ -23,6 +23,7 @@ from services.agent.schemas import (
 )
 from services.agent.skills import get_skill
 from services.agent.skills.order_risk import evaluate_cod_rules
+from services.agent.skills.seller_triage import evaluate_seller_rules
 
 
 def _is_safe_public_https_url(raw_url):
@@ -318,8 +319,8 @@ def run_draft_task(
             return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 202, False
 
     chosen_skill_name = route_decision["skill"]
-    # Escalate unsupported/unknown skills to human review cleanly
-    if chosen_skill_name not in IMPLEMENTED_SKILLS:
+    # Escalate non-product / unsupported skills to human review cleanly
+    if chosen_skill_name not in ("listing_seo", "listing_policy"):
         updated = repository.update_task_result(
             db,
             task_id,
@@ -889,3 +890,394 @@ def run_order_risk_task(
     runs = repository.get_runs_for_task(db, task_id)
     http_code = 201 if final_status == "draft_ready" else 202
     return repository.serialize_task(updated, runs=runs, include_internal=is_admin), http_code, False
+
+
+_FSSAI_14_RE = re.compile(r"^\d{14}$")
+_IN_PIN_SEARCH_RE = re.compile(r"\b[1-9]\d{5}\b")
+_RAW_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
+_RAW_PHONE_RE = re.compile(r"(?:\+?91[\s\-]?)?[6-9]\d{9}\b")
+_RAW_URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+_OFF_PLATFORM_KW_RE = re.compile(r"\b(?:whatsapp|telegram|dm me|direct transfer|call me|text me|wa\.me)\b", re.IGNORECASE)
+_SUSPICIOUS_CLAIMS_RE = re.compile(
+    r"\b(?:counterfeit|replica|first[\s\-]?copy|1st[\s\-]?copy|master[\s\-]?copy|miracle[\s\-]?cure|cures?\s+(?:cancer|diabetes|arthritis)|guaranteed\s+cure)\b",
+    re.IGNORECASE,
+)
+
+
+def _redact_profile_text(text, max_len=400):
+    """Remove accidental phone/email/URL PII before storing preview text or sending to LLM."""
+    cleaned = _RAW_EMAIL_RE.sub("[redacted-email]", str(text or ""))
+    cleaned = _RAW_PHONE_RE.sub("[redacted-phone]", cleaned)
+    cleaned = _RAW_URL_RE.sub("[redacted-url]", cleaned)
+    return cleaned.strip()[:max_len]
+
+
+def build_seller_triage_snapshot(seller_row, catalog_stats=None):
+    """Extract strictly non-PII signals from a `seller_profiles` row.
+
+    NEVER includes raw `phone`, `pickup_address`, `fssai_number`, user `email`, or user `name`.
+    """
+    keys = seller_row.keys() if hasattr(seller_row, "keys") else seller_row
+    raw_store_name = str(seller_row["store_name"] or "").strip() if "store_name" in keys else ""
+    raw_description = str(seller_row["description"] or "").strip() if "description" in keys else ""
+    raw_phone = str(seller_row["phone"] or "").strip() if "phone" in keys else ""
+    raw_address = str(seller_row["pickup_address"] or "").strip() if "pickup_address" in keys else ""
+    raw_fssai = str(seller_row["fssai_number"] or "").strip() if "fssai_number" in keys else ""
+    raw_status = str(seller_row["status"] or "pending").strip() if "status" in keys else "pending"
+    sells_groceries = bool(seller_row["sells_groceries"]) if "sells_groceries" in keys and seller_row["sells_groceries"] is not None else False
+
+    phone_digits = re.sub(r"[\s\-()]", "", raw_phone)
+    fssai_digits = re.sub(r"[\s\-]", "", raw_fssai)
+    combined_profile_text = f"{raw_store_name}\n{raw_description}"
+
+    has_off_platform_contact = bool(
+        _RAW_EMAIL_RE.search(combined_profile_text)
+        or _RAW_PHONE_RE.search(combined_profile_text)
+        or _RAW_URL_RE.search(combined_profile_text)
+        or _OFF_PLATFORM_KW_RE.search(combined_profile_text)
+    )
+    has_suspicious_claims = bool(_SUSPICIOUS_CLAIMS_RE.search(combined_profile_text))
+    injection_flags = detect_prompt_injection(
+        {"store_name": raw_store_name, "description": raw_description}
+    )
+
+    stats = catalog_stats if isinstance(catalog_stats, dict) else {}
+    return {
+        "seller_profile_id": int(seller_row["id"]) if "id" in keys and seller_row["id"] is not None else 0,
+        "store_name": _redact_profile_text(raw_store_name, max_len=120),
+        "description": _redact_profile_text(raw_description, max_len=400),
+        "current_status": raw_status,
+        "sells_groceries": sells_groceries,
+        "has_valid_fssai": bool(_FSSAI_14_RE.fullmatch(fssai_digits)),
+        "has_valid_phone": bool(_IN_PHONE_10_RE.fullmatch(phone_digits)),
+        "pickup_address_length": len(raw_address),
+        "has_valid_pincode_in_address": bool(_IN_PIN_SEARCH_RE.search(raw_address)),
+        "description_length": len(raw_description),
+        "has_off_platform_contact": has_off_platform_contact,
+        "has_suspicious_claims": has_suspicious_claims,
+        "has_prompt_injection": bool(injection_flags),
+        "products_count": max(0, int(stats.get("products_count") or 0)),
+        "minutes_products_count": max(0, int(stats.get("minutes_products_count") or 0)),
+    }
+
+
+def _fetch_seller_catalog_stats(db, seller_user_id):
+    if seller_user_id is None:
+        return {"products_count": 0, "minutes_products_count": 0}
+    row = db.execute(
+        """
+        SELECT COUNT(*) AS products_count,
+               COALESCE(SUM(CASE WHEN store_section = 'minutes' THEN 1 ELSE 0 END), 0) AS minutes_products_count
+        FROM products
+        WHERE seller_id = ?
+        """,
+        (seller_user_id,),
+    ).fetchone()
+    if not row:
+        return {"products_count": 0, "minutes_products_count": 0}
+    return {
+        "products_count": int(row["products_count"] or 0),
+        "minutes_products_count": int(row["minutes_products_count"] or 0),
+    }
+
+
+def _find_active_seller_triage_task(db, profile_id):
+    return db.execute(
+        """
+        SELECT * FROM agent_tasks
+        WHERE entity_type = 'seller'
+          AND entity_id = ?
+          AND skill = 'seller_triage'
+          AND status IN ('pending', 'draft_ready', 'escalated', 'fallback_manual')
+        ORDER BY id DESC
+        LIMIT 1
+        """,
+        (profile_id,),
+    ).fetchone()
+
+
+def run_seller_triage_task(
+    db,
+    llm_client=None,
+    config=None,
+    seller_row=None,
+    requested_by=None,
+    requested_role="admin",
+    force_refresh=False,
+    allow_llm=True,
+):
+    """Deterministic-first seller onboarding triage & FSSAI compliance review.
+
+    Never mutates `seller_profiles` or `users` (writes ONLY to `agent_tasks` and `agent_runs`).
+    Returns tuple: (task_dict, http_status_code, reused_bool)
+    """
+    profile_id = int(seller_row["id"])
+    is_admin = (requested_role or "customer") == "admin"
+
+    if not force_refresh:
+        existing = _find_active_seller_triage_task(db, profile_id)
+        if existing:
+            runs = repository.get_runs_for_task(db, existing["id"])
+            http_code = 200 if existing["status"] == "draft_ready" else 202
+            return repository.serialize_task(existing, runs=runs, include_internal=is_admin), http_code, True
+
+    catalog_stats = _fetch_seller_catalog_stats(
+        db, seller_row["user_id"] if "user_id" in seller_row.keys() else None
+    )
+    snapshot = build_seller_triage_snapshot(seller_row, catalog_stats=catalog_stats)
+    idem_key = f"seller-triage-{profile_id}-{secrets.token_hex(6)}"
+
+    task_row = repository.create_task(
+        db,
+        idempotency_key=idem_key,
+        entity_type="seller",
+        entity_id=profile_id,
+        skill="seller_triage",
+        requested_by=requested_by,
+        requested_role=requested_role or "admin",
+        input_snapshot=snapshot,
+        status="pending",
+    )
+    task_id = task_row["id"]
+
+    rule_result = evaluate_seller_rules(snapshot)
+    base_flags = list(rule_result["triggered_rules"])
+    proposed_meta = {
+        "seller_profile_id": profile_id,
+        "recommended_action": rule_result["recommended_action"],
+    }
+
+    # Clear low / high bands complete deterministically with zero LLM calls
+    if not rule_result["needs_llm"]:
+        repository.record_run(
+            db,
+            task_id=task_id,
+            stage="policy",
+            model="deterministic_rules",
+            provider="deterministic",
+            status="ok",
+            prompt_tokens=0,
+            completion_tokens=0,
+            estimated_cost_usd=0.0,
+            latency_ms=0,
+        )
+        action_flag = f"action_{rule_result['recommended_action']}"
+        if action_flag not in base_flags:
+            base_flags.append(action_flag)
+        output_payload = {
+            "mode": "deterministic",
+            "risk_score": rule_result["score"],
+            "risk_level": rule_result["risk_level"],
+            "recommended_action": rule_result["recommended_action"],
+            "confidence": 0.95,
+            "reasons": rule_result["reasons"],
+            "compliance_flags": rule_result["compliance_flags"],
+            "notes": f"Deterministic seller triage evaluated ({rule_result['band']}). No LLM call required.",
+            "deterministic_rules": rule_result["triggered_rules"],
+            "deterministic": rule_result,
+        }
+        updated = repository.update_task_result(
+            db,
+            task_id,
+            skill="seller_triage",
+            status="draft_ready",
+            confidence=0.95,
+            risk_level=rule_result["risk_level"],
+            proposed_patch=proposed_meta,
+            output=output_payload,
+            flags=base_flags,
+        )
+        runs = repository.get_runs_for_task(db, task_id)
+        return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 201, False
+
+    # Borderline band: apply graceful degradation gates before invoking LLM
+    cfg = config if isinstance(config, dict) else get_agent_config()
+
+    def _finish_seller_fallback(run_status, error_code, detail, latency_ms=0):
+        repository.record_run(
+            db,
+            task_id=task_id,
+            stage="fallback",
+            model="",
+            provider="deterministic",
+            status=run_status,
+            latency_ms=latency_ms,
+            error_code=error_code,
+            error_detail=detail,
+        )
+        fallback_flags = list(base_flags)
+        if "action_hold_for_review" not in fallback_flags:
+            fallback_flags.append("action_hold_for_review")
+        output_payload = {
+            "mode": "deterministic_fallback",
+            "fallback_reason": error_code,
+            "message": detail,
+            "risk_score": rule_result["score"],
+            "risk_level": rule_result["risk_level"],
+            "recommended_action": "hold_for_review",
+            "confidence": 0.5,
+            "reasons": rule_result["reasons"],
+            "compliance_flags": rule_result["compliance_flags"],
+            "notes": detail,
+            "deterministic_rules": rule_result["triggered_rules"],
+            "deterministic": rule_result,
+        }
+        updated = repository.update_task_result(
+            db,
+            task_id,
+            skill="seller_triage",
+            status="fallback_manual",
+            confidence=0.5,
+            risk_level=rule_result["risk_level"],
+            proposed_patch={"seller_profile_id": profile_id, "recommended_action": "hold_for_review"},
+            output=output_payload,
+            flags=fallback_flags,
+            error_message=detail,
+        )
+        runs = repository.get_runs_for_task(db, task_id)
+        return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 202, False
+
+    if not allow_llm:
+        return _finish_seller_fallback(
+            "skipped",
+            "demo_admin_lockdown",
+            "Demo Admin cannot trigger paid LLM calls for borderline seller triage. Review manually.",
+        )
+    if not cfg.get("enabled"):
+        return _finish_seller_fallback(
+            "disabled",
+            "agent_disabled",
+            "AI Agent is disabled (AGENT_ENABLED=false). Manual review required for borderline seller application.",
+        )
+    if not cfg.get("openrouter_api_key"):
+        return _finish_seller_fallback(
+            "missing_key",
+            "missing_api_key",
+            "OPENROUTER_API_KEY is not configured. Manual review required for borderline seller application.",
+        )
+    daily_cost = repository.get_daily_cost_usd(db)
+    if daily_cost >= cfg.get("daily_cost_cap_usd", 0.5):
+        return _finish_seller_fallback(
+            "budget_exceeded",
+            "daily_budget_exceeded",
+            f"Daily AI spend cap reached (${daily_cost:.4f} / ${cfg.get('daily_cost_cap_usd', 0.5):.2f}).",
+        )
+
+    client = llm_client or OpenRouterClient(
+        api_key=cfg["openrouter_api_key"],
+        base_url=cfg["openrouter_base_url"],
+        timeout_seconds=cfg["timeout_seconds"],
+    )
+    skill = get_skill("seller_triage")
+    untrusted_payload = {
+        "seller_snapshot": snapshot,
+        "deterministic_rules": rule_result,
+    }
+    wrapped_xml, nonce = sanitize_and_wrap_untrusted(untrusted_payload)
+    messages = skill.build_messages(untrusted_payload, wrapped_xml, nonce)
+    exec_model = cfg["draft_model"]
+
+    try:
+        exec_res = client.chat_json(model=exec_model, messages=messages, max_tokens=1500, temperature=0.1)
+    except LLMClientError as exc:
+        err_status = getattr(exc, "status_code", "error")
+        err_detail = str(exc)[:300]
+        return _finish_seller_fallback(
+            err_status if err_status in ("timeout", "rate_limited", "bad_json", "missing_key", "error") else "error",
+            err_status,
+            err_detail,
+            latency_ms=int(getattr(exc, "latency_ms", 0) or 0),
+        )
+
+    try:
+        raw_obj = extract_strict_json(exec_res["content"])
+        validated = skill.validate_output(raw_obj)
+    except SchemaValidationError as exc:
+        err_detail = str(exc)[:300]
+        repository.record_run(
+            db,
+            task_id=task_id,
+            stage="policy",
+            model=exec_res["model"],
+            status="bad_json",
+            prompt_tokens=exec_res["prompt_tokens"],
+            completion_tokens=exec_res["completion_tokens"],
+            estimated_cost_usd=exec_res["estimated_cost_usd"],
+            latency_ms=exec_res["latency_ms"],
+            error_code="schema_validation_failed",
+            error_detail=err_detail,
+        )
+        fallback_flags = list(base_flags) + ["bad_json"]
+        if "action_hold_for_review" not in fallback_flags:
+            fallback_flags.append("action_hold_for_review")
+        updated = repository.update_task_result(
+            db,
+            task_id,
+            skill="seller_triage",
+            status="fallback_manual",
+            confidence=0.5,
+            risk_level=rule_result["risk_level"],
+            proposed_patch={"seller_profile_id": profile_id, "recommended_action": "hold_for_review"},
+            output={
+                "mode": "deterministic_fallback",
+                "fallback_reason": "schema_validation_failed",
+                "message": err_detail,
+                "risk_score": rule_result["score"],
+                "risk_level": rule_result["risk_level"],
+                "recommended_action": "hold_for_review",
+                "confidence": 0.5,
+                "reasons": rule_result["reasons"],
+                "compliance_flags": rule_result["compliance_flags"],
+                "notes": err_detail,
+                "deterministic_rules": rule_result["triggered_rules"],
+                "deterministic": rule_result,
+            },
+            flags=fallback_flags,
+            error_message=err_detail,
+        )
+        runs = repository.get_runs_for_task(db, task_id)
+        return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 202, False
+
+    repository.record_run(
+        db,
+        task_id=task_id,
+        stage="policy",
+        model=exec_res["model"],
+        status="ok",
+        prompt_tokens=exec_res["prompt_tokens"],
+        completion_tokens=exec_res["completion_tokens"],
+        estimated_cost_usd=exec_res["estimated_cost_usd"],
+        latency_ms=exec_res["latency_ms"],
+    )
+
+    combined_flags = list(base_flags)
+    for flag in skill.extract_flags(validated):
+        if flag not in combined_flags:
+            combined_flags.append(flag)
+
+    extra = ["prompt_injection_attempt"] if snapshot.get("has_prompt_injection") else None
+    risk_level = skill.compute_risk_level(validated, extra_flags=extra)
+    final_status = "draft_ready"
+
+    output_payload = dict(validated)
+    output_payload["mode"] = "borderline_llm"
+    output_payload["deterministic_rules"] = rule_result["triggered_rules"]
+    output_payload["deterministic"] = rule_result
+    output_payload["router"] = {
+        "skill": "seller_triage",
+        "model": exec_res["model"],
+    }
+
+    updated = repository.update_task_result(
+        db,
+        task_id,
+        skill="seller_triage",
+        status=final_status,
+        confidence=validated["confidence"],
+        risk_level=risk_level,
+        proposed_patch={"seller_profile_id": profile_id, "recommended_action": validated["recommended_action"]},
+        output=output_payload,
+        flags=combined_flags,
+    )
+    runs = repository.get_runs_for_task(db, task_id)
+    return repository.serialize_task(updated, runs=runs, include_internal=is_admin), 201, False

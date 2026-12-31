@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { draftProductWithAI, switchAdminTab } from "./agent.js";
+import { draftProductWithAI, switchAdminTab, triageSellerWithAI } from "./agent.js";
 import { MALL_CATEGORIES, MINUTES_CATEGORIES, config, state, updateBadges } from "./state.js";
 import {
     copyCoupon,
@@ -249,6 +249,7 @@ Object.assign(window, {
     closeAdminModal,
     deleteProduct,
     draftProductWithAI,
+    triageSellerWithAI,
     renderAdminDashboard,
     switchAdminTab,
     openPolicy: (key) => {

@@ -5,8 +5,8 @@ from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import get_agent_config
 from db import get_db
 from services.agent import repository
-from services.agent.applier import apply_approved_product_patch
-from services.agent.orchestrator import run_draft_task, run_order_risk_task
+from services.agent.applier import apply_approved_product_patch, apply_approved_seller_decision
+from services.agent.orchestrator import run_draft_task, run_order_risk_task, run_seller_triage_task
 from services.agent.schemas import (
     SchemaValidationError,
     VALID_SKILLS,
@@ -156,6 +156,64 @@ def triage_cod_order(order_id):
     return jsonify({"task": task_payload, "reused": reused}), http_status
 
 
+def _attach_seller_context(task_dict):
+    """Attach safe, non-PII seller_context to serialized seller_triage tasks."""
+    if not isinstance(task_dict, dict):
+        return task_dict
+    if task_dict.get("skill") != "seller_triage" and task_dict.get("entity_type") != "seller":
+        return task_dict
+    snap = task_dict.get("input_snapshot") if isinstance(task_dict.get("input_snapshot"), dict) else {}
+    task_dict["seller_context"] = {
+        "seller_profile_id": snap.get("seller_profile_id", task_dict.get("entity_id")),
+        "store_name": str(snap.get("store_name") or ""),
+        "current_status": str(snap.get("current_status") or ""),
+        "sells_groceries": bool(snap.get("sells_groceries")),
+        "has_valid_fssai": bool(snap.get("has_valid_fssai")),
+        "has_valid_phone": bool(snap.get("has_valid_phone")),
+        "pickup_address_length": int(snap.get("pickup_address_length") or 0),
+    }
+    return task_dict
+
+
+@agent_bp.route("/sellers/<int:profile_id>/triage", methods=["POST"])
+@require_admin
+def triage_seller_application(profile_id):
+    """Admin-only deterministic-first seller application triage. Demo Admin -> HTTP 403."""
+    user = get_current_user()
+    if is_demo_admin_user(user):
+        return jsonify({"error": "Demo Admin lockdown: seller triage is disabled on the demo account."}), 403
+
+    db = get_db()
+    seller_row = db.execute("SELECT * FROM seller_profiles WHERE id = ?", (profile_id,)).fetchone()
+    if not seller_row:
+        return jsonify({"error": "Seller profile not found."}), 404
+
+    cfg = get_agent_config()
+    recent_count = repository.count_user_requests_last_hour(db, user["id"])
+    if recent_count >= cfg["max_requests_per_user_hour"]:
+        return jsonify(
+            {
+                "error": f"Hourly AI draft limit reached ({cfg['max_requests_per_user_hour']}/hour). Try again later."
+            }
+        ), 429
+
+    body = request.get_json(silent=True) or {}
+    force_refresh = bool(body.get("force_refresh")) if isinstance(body, dict) else False
+
+    task_payload, http_status, reused = run_seller_triage_task(
+        db,
+        llm_client=None,
+        config=cfg,
+        seller_row=seller_row,
+        requested_by=user["id"],
+        requested_role=user["role"] or "admin",
+        force_refresh=force_refresh,
+        allow_llm=True,
+    )
+    _attach_seller_context(task_payload)
+    return jsonify({"task": task_payload, "reused": reused}), http_status
+
+
 @agent_bp.route("/tasks", methods=["GET"])
 @require_admin
 def list_agent_tasks():
@@ -179,7 +237,7 @@ def list_agent_tasks():
 
     db = get_db()
     rows, total = repository.list_tasks(db, status=status or None, skill=skill or None, limit=limit, offset=offset)
-    tasks = [repository.serialize_task(r, include_internal=True) for r in rows]
+    tasks = [_attach_seller_context(repository.serialize_task(r, include_internal=True)) for r in rows]
     return jsonify({"tasks": tasks, "total": total, "limit": limit, "offset": offset})
 
 
@@ -201,7 +259,8 @@ def get_agent_task(task_id):
         return jsonify({"task": repository.serialize_task(task_row, include_internal=False)})
 
     runs = repository.get_runs_for_task(db, task_id)
-    return jsonify({"task": repository.serialize_task(task_row, runs=runs, include_internal=True)})
+    payload = _attach_seller_context(repository.serialize_task(task_row, runs=runs, include_internal=True))
+    return jsonify({"task": payload})
 
 
 @agent_bp.route("/tasks/<int:task_id>", methods=["DELETE"])
@@ -268,8 +327,83 @@ def decide_agent_task(task_id):
 
     action = decision["action"]
     is_order_task = task_row["entity_type"] == "order" or task_row["skill"] == "order_risk"
+    is_seller_task = task_row["entity_type"] == "seller" or task_row["skill"] == "seller_triage"
 
-    if is_order_task:
+    if is_seller_task:
+        if action == "reject":
+            new_status = "rejected"
+            applied_patch = {}
+            try:
+                transitioned = repository.atomic_decide_task(
+                    db,
+                    task_id=task_id,
+                    new_status=new_status,
+                    reviewed_by=user["id"],
+                    review_note=decision["review_note"],
+                    applied_patch=applied_patch,
+                )
+                if not transitioned:
+                    db.rollback()
+                    return jsonify({"error": "Task was already decided by another request."}), 409
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+            repository.record_run(
+                db,
+                task_id=task_id,
+                stage="decision",
+                model="",
+                provider="human",
+                status="ok",
+                error_code="rejected",
+                error_detail=decision["review_note"][:200] or "Seller triage rejected (no mutation).",
+            )
+        else:
+            output_obj = repository._json_loads(task_row["output_json"], {})
+            seller_action = decision.get("seller_action") or output_obj.get("recommended_action") or "hold_for_review"
+            new_status = "approved"
+            try:
+                transitioned = repository.atomic_decide_task(
+                    db,
+                    task_id=task_id,
+                    new_status=new_status,
+                    reviewed_by=user["id"],
+                    review_note=decision["review_note"],
+                    applied_patch={},
+                )
+                if not transitioned:
+                    db.rollback()
+                    return jsonify({"error": "Task was already decided by another request."}), 409
+
+                applied_patch = apply_approved_seller_decision(
+                    db,
+                    profile_id=task_row["entity_id"],
+                    seller_action=seller_action,
+                )
+                db.execute(
+                    "UPDATE agent_tasks SET applied_patch_json = ?, updated_at = ? WHERE id = ?",
+                    (repository._json_dumps(applied_patch), repository.now_utc_iso(), task_id),
+                )
+                db.commit()
+            except ValueError as exc:
+                db.rollback()
+                return jsonify({"error": str(exc)}), 400
+            except Exception:
+                db.rollback()
+                raise
+
+            repository.record_run(
+                db,
+                task_id=task_id,
+                stage="decision",
+                model="",
+                provider="human",
+                status="ok",
+                error_code=seller_action,
+                error_detail=decision["review_note"][:200] or f"Seller decision: {seller_action}",
+            )
+    elif is_order_task:
         if action == "edit_and_approve":
             return jsonify({"error": "edit_and_approve is not supported for order_risk tasks."}), 400
         if action == "approve":
@@ -394,7 +528,7 @@ def decide_agent_task(task_id):
     runs = repository.get_runs_for_task(db, task_id)
     return jsonify(
         {
-            "task": repository.serialize_task(updated, runs=runs, include_internal=True),
+            "task": _attach_seller_context(repository.serialize_task(updated, runs=runs, include_internal=True)),
             "applied_patch": applied_patch,
         }
     ), 200

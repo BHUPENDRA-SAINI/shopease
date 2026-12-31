@@ -1300,6 +1300,7 @@ export async function renderAdminDashboard() {
                                         <td class="px-4 py-3 whitespace-nowrap">${badge}</td>
                                         <td class="px-4 py-3 text-right whitespace-nowrap">
                                             <div class="inline-flex items-center gap-1.5">
+                                                <button type="button" onclick="triageSellerWithAI(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#642444]/12 dark:bg-[#642444]/35 border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">✨ AI Triage</button>
                                                 ${a.status !== "approved" ? `<button onclick="approveSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button>` : ""}
                                                 ${a.status === "pending" ? `<button onclick="rejectSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
                                                 ${a.status === "approved" && a.user_role !== "admin" ? `<button onclick="suspendSellerAccount(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Suspend</button>` : ""}

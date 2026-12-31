@@ -95,6 +95,24 @@ function recommendedActionMeta(action) {
             cls: "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30"
         };
     }
+    if (action === "approve_seller") {
+        return {
+            label: "Approve Seller",
+            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30"
+        };
+    }
+    if (action === "hold_for_review") {
+        return {
+            label: "Hold for Review",
+            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] border border-[#E5A93B]/30"
+        };
+    }
+    if (action === "suspend_seller") {
+        return {
+            label: "Suspend Seller",
+            cls: "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30"
+        };
+    }
     return null;
 }
 
@@ -205,17 +223,49 @@ export async function draftProductWithAI(productId, skill = "listing_seo") {
     }
 }
 
-async function submitTaskDecision(taskId, action, edits = null, reviewNote = "") {
+export async function triageSellerWithAI(profileId, forceRefresh = false) {
+    try {
+        showToast("Running seller triage...");
+        const data = await api(`/api/agent/sellers/${encodeURIComponent(profileId)}/triage`, {
+            method: "POST",
+            body: JSON.stringify({ force_refresh: Boolean(forceRefresh) })
+        });
+        const task = data?.task;
+        if (!task) {
+            showToast("Seller triage task created.");
+        } else if (task.status === "fallback_manual") {
+            showToast(task.output?.message || `Seller triage #${task.id} queued for manual review.`);
+        } else if (data?.reused) {
+            showToast(`Opened existing seller triage #${task.id}.`);
+        } else {
+            showToast(`Seller triage #${task.id} complete.`);
+        }
+        if (state.user?.role === "admin") {
+            switchAdminTab("ai");
+        }
+    } catch (err) {
+        showToast(err.message || "Failed to run seller triage.");
+    }
+}
+
+async function submitTaskDecision(taskId, action, edits = null, reviewNote = "", sellerAction = null) {
     try {
         const body = { action, review_note: reviewNote };
-        if (action === "edit_and_approve") body.edits = edits;
+        if (action === "edit_and_approve" && edits !== null) body.edits = edits;
+        if (sellerAction) body.seller_action = sellerAction;
         await api(`/api/agent/tasks/${taskId}/decision`, {
             method: "POST",
             body: JSON.stringify(body)
         });
-        const label = action === "reject" ? "rejected" : action === "edit_and_approve" ? "edited & approved" : "approved";
+        const label = sellerAction && action !== "reject"
+            ? formatStatusLabel(sellerAction)
+            : action === "reject"
+                ? "rejected"
+                : action === "edit_and_approve"
+                    ? "edited & approved"
+                    : "approved";
         showToast(`Task #${taskId} ${label}.`);
-        if (action !== "reject" && typeof window.loadProducts === "function") {
+        if (action !== "reject" && !sellerAction && typeof window.loadProducts === "function") {
             await window.loadProducts();
         }
         const aiPanel = document.getElementById("admin-tab-ai");
@@ -377,7 +427,8 @@ function buildFiltersBar() {
         ["", "All skills"],
         ["listing_seo", "Listing SEO"],
         ["listing_policy", "Listing Policy"],
-        ["order_risk", "Order Risk (COD)"]
+        ["order_risk", "Order Risk (COD)"],
+        ["seller_triage", "Seller Triage"]
     ]) {
         const opt = el("option", "", label);
         opt.value = val;
@@ -626,6 +677,77 @@ function buildOrderRiskBox(snapshot, out) {
     return box;
 }
 
+function buildSellerTriageBox(task, out) {
+    const sc = task.seller_context || {};
+    const snap = task.input_snapshot || {};
+    const storeName = String(sc.store_name ?? snap.store_name ?? "Store").trim() || "Store";
+    const currentStatus = String(sc.current_status ?? snap.current_status ?? "pending").trim() || "pending";
+    const sellsGroceries = sc.sells_groceries !== undefined ? Boolean(sc.sells_groceries) : Boolean(snap.sells_groceries);
+    const hasValidFssai = sc.has_valid_fssai !== undefined ? Boolean(sc.has_valid_fssai) : Boolean(snap.has_valid_fssai);
+    const hasValidPhone = sc.has_valid_phone !== undefined ? Boolean(sc.has_valid_phone) : Boolean(snap.has_valid_phone);
+    const addrLen = Number(sc.pickup_address_length ?? snap.pickup_address_length ?? 0);
+
+    const box = el(
+        "div",
+        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]/60 border border-[#D6D6E2] dark:border-white/10 p-3.5 space-y-2.5"
+    );
+    box.appendChild(
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "Seller Compliance Context (Non-PII)")
+    );
+
+    const chips = el("div", "flex flex-wrap items-center gap-1.5");
+    const addChip = (text, tone = "neutral") => {
+        const clsMap = {
+            neutral: "bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+            good: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30",
+            warn: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+            bad: "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30",
+            brand: "bg-[#642444]/12 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/25 dark:border-[#D9B06C]/30"
+        };
+        chips.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${clsMap[tone] || clsMap.neutral}`, text));
+    };
+
+    addChip(storeName, "neutral");
+    addChip(
+        formatStatusLabel(currentStatus),
+        currentStatus === "approved" ? "good" : currentStatus === "suspended" ? "bad" : "warn"
+    );
+    addChip(sellsGroceries ? "Groceries" : "Mall", "brand");
+    if (sellsGroceries) {
+        addChip(hasValidFssai ? "FSSAI Valid" : "No FSSAI", hasValidFssai ? "good" : "warn");
+    }
+    addChip(hasValidPhone ? "Phone Valid" : "Phone Invalid", hasValidPhone ? "good" : "bad");
+    addChip(`Address: ${addrLen} chars`, addrLen >= 15 ? "neutral" : "warn");
+    box.appendChild(chips);
+
+    const complianceFlags = Array.isArray(out.compliance_flags) ? out.compliance_flags : [];
+    if (complianceFlags.length > 0) {
+        const cfRow = el("div", "flex flex-wrap items-center gap-1.5");
+        cfRow.appendChild(el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Compliance:"));
+        for (const cf of complianceFlags) {
+            cfRow.appendChild(
+                el(
+                    "span",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                    cf
+                )
+            );
+        }
+        box.appendChild(cfRow);
+    }
+
+    const reasons = Array.isArray(out.reasons) ? out.reasons : [];
+    if (reasons.length > 0) {
+        const list = el("ul", "list-disc list-inside space-y-1 text-xs text-[#0C0C14] dark:text-[#E4E4EC]");
+        for (const reason of reasons) {
+            list.appendChild(el("li", "", reason));
+        }
+        box.appendChild(list);
+    }
+
+    return box;
+}
+
 function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
     const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-3");
 
@@ -662,24 +784,32 @@ function buildTaskCard(task) {
         "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"
     );
 
+    const out = task.output || {};
+    const cur = task.input_snapshot || {};
+    const isOrderRisk = task.skill === "order_risk";
+    const isSellerTriage = task.skill === "seller_triage";
+    const sellerCtx = task.seller_context || {};
+
     // Header row
     const header = el("div", "flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#D6D6E2] dark:border-white/10");
     const headLeft = el("div", "space-y-1 min-w-0");
     const titleLine = el("div", "flex flex-wrap items-center gap-2");
     titleLine.appendChild(el("span", "font-extrabold text-sm text-[#0C0C14] dark:text-white", `Task #${task.id}`));
     titleLine.appendChild(
-        el("span", "px-2 py-0.5 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[10px] font-bold text-[#0C0C14] dark:text-[#E4E4EC]", task.skill)
+        el(
+            "span",
+            "px-2 py-0.5 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[10px] font-bold text-[#0C0C14] dark:text-[#E4E4EC]",
+            isSellerTriage ? "Seller Triage" : task.skill
+        )
     );
     titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle(task.status)}`, formatStatusLabel(task.status)));
     headLeft.appendChild(titleLine);
 
-    const out = task.output || {};
-    const cur = task.input_snapshot || {};
-    const isOrderRisk = task.skill === "order_risk";
-
     const metaLine = isOrderRisk
         ? `Order ${cur.order_id || "—"} • COD ₹${cur.total ?? "—"} • ${task.created_at || ""}`
-        : `Product #${task.entity_id ?? "—"} • ${cur.name || "Untitled"} • ${task.created_at || ""}`;
+        : isSellerTriage
+            ? `Seller #${sellerCtx.seller_profile_id ?? task.entity_id ?? "—"} • ${sellerCtx.store_name || cur.store_name || "Store"} • ${task.created_at || ""}`
+            : `Product #${task.entity_id ?? "—"} • ${cur.name || "Untitled"} • ${task.created_at || ""}`;
     headLeft.appendChild(el("div", "text-xs text-slate-500 dark:text-[#9E9EB3] break-words", metaLine));
 
     const headRight = el("div", "flex flex-wrap items-center gap-1.5");
@@ -689,13 +819,15 @@ function buildTaskCard(task) {
             el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${recMeta.cls}`, recMeta.label)
         );
     }
-    if (isOrderRisk) {
+    if (isOrderRisk || isSellerTriage) {
         const modeLabel =
             out.mode === "borderline_llm"
                 ? "Borderline LLM"
                 : out.mode === "deterministic_fallback"
                     ? "Fallback"
-                    : "Deterministic";
+                    : isSellerTriage
+                        ? "0 LLM calls • Deterministic"
+                        : "Deterministic";
         headRight.appendChild(
             el(
                 "span",
@@ -708,7 +840,7 @@ function buildTaskCard(task) {
                 el(
                     "span",
                     "px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
-                    `Risk Score: ${out.risk_score}/100`
+                    isSellerTriage ? `${out.risk_score}/100` : `Risk Score: ${out.risk_score}/100`
                 )
             );
         }
@@ -823,6 +955,94 @@ function buildTaskCard(task) {
         }
         btnRow.appendChild(approveDispatchBtn);
         btnRow.appendChild(holdVerifyBtn);
+        actions.appendChild(btnRow);
+        card.appendChild(actions);
+        return card;
+    }
+
+    if (isSellerTriage) {
+        card.appendChild(buildSellerTriageBox(task, out));
+
+        const isAdmin = state.user?.role === "admin";
+        if (!canDecide) {
+            const applied = task.applied_patch || {};
+            const actionPart = applied.seller_action ? ` • Action: ${formatStatusLabel(applied.seller_action)}` : "";
+            const statusPart = applied.new_status ? ` • New Status: ${formatStatusLabel(applied.new_status)}` : "";
+            const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9E9EB3] pt-1");
+            doneLine.textContent = `Decision recorded: ${formatStatusLabel(task.status)}${actionPart}${statusPart}${task.reviewed_at ? ` at ${task.reviewed_at}` : ""}${task.review_note ? ` — ${task.review_note}` : ""}`;
+            card.appendChild(doneLine);
+            return card;
+        }
+
+        if (!isAdmin) {
+            return card;
+        }
+
+        const noteInput = el(
+            "input",
+            "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+        );
+        noteInput.type = "text";
+        noteInput.placeholder = "Optional reviewer note...";
+
+        const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-white/10");
+        actions.appendChild(noteInput);
+
+        const recommended = out.recommended_action || "";
+        const btnRow = el("div", "flex flex-wrap items-center gap-2 shrink-0");
+
+        const approveSellerBtn = el(
+            "button",
+            `min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer${recommended === "approve_seller" ? " ring-2 ring-[#2ECC8B] ring-offset-1 dark:ring-offset-[#151522]" : ""}`,
+            "Approve Seller"
+        );
+        approveSellerBtn.type = "button";
+        approveSellerBtn.addEventListener("click", () =>
+            submitTaskDecision(task.id, "approve", null, noteInput.value.trim(), "approve_seller")
+        );
+
+        const holdSellerBtn = el(
+            "button",
+            `min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#E5A93B]/20 hover:bg-[#E5A93B]/30 text-[#8A5A12] dark:text-[#D9B06C] text-xs font-bold cursor-pointer${recommended === "hold_for_review" ? " ring-2 ring-[#E5A93B] ring-offset-1 dark:ring-offset-[#151522]" : ""}`,
+            "Hold"
+        );
+        holdSellerBtn.type = "button";
+        holdSellerBtn.addEventListener("click", () =>
+            submitTaskDecision(task.id, "edit_and_approve", null, noteInput.value.trim(), "hold_for_review")
+        );
+
+        const suspendSellerBtn = el(
+            "button",
+            `min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#E05263]/15 hover:bg-[#E05263]/25 border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer${recommended === "suspend_seller" ? " ring-2 ring-[#E05263] ring-offset-1 dark:ring-offset-[#151522]" : ""}`,
+            "Suspend"
+        );
+        suspendSellerBtn.type = "button";
+        suspendSellerBtn.addEventListener("click", () =>
+            submitTaskDecision(task.id, "edit_and_approve", null, noteInput.value.trim(), "suspend_seller")
+        );
+
+        const dismissSellerBtn = el(
+            "button",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:bg-[#E4E4EC]/50 dark:hover:bg-[#1E1E2E] text-[#0C0C14] dark:text-[#E4E4EC] text-xs font-bold cursor-pointer",
+            "Dismiss"
+        );
+        dismissSellerBtn.type = "button";
+        dismissSellerBtn.addEventListener("click", () =>
+            submitTaskDecision(task.id, "reject", null, noteInput.value.trim())
+        );
+
+        if (demoLocked) {
+            for (const b of [approveSellerBtn, holdSellerBtn, suspendSellerBtn, dismissSellerBtn]) {
+                b.disabled = true;
+                b.title = "Demo Admin cannot decide AI tasks (HTTP 403).";
+                b.classList.add("opacity-60", "cursor-not-allowed");
+            }
+        }
+
+        btnRow.appendChild(approveSellerBtn);
+        btnRow.appendChild(holdSellerBtn);
+        btnRow.appendChild(suspendSellerBtn);
+        btnRow.appendChild(dismissSellerBtn);
         actions.appendChild(btnRow);
         card.appendChild(actions);
         return card;

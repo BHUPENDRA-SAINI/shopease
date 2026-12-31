@@ -26,10 +26,12 @@ from services.agent.schemas import (
     validate_listing_policy_output,
     validate_listing_seo_output,
     validate_order_risk_output,
+    validate_seller_triage_output,
 )
 from services.agent.skills.listing_policy import ListingPolicySkill
 from services.agent.skills.listing_seo import ListingSEOSkill
 from services.agent.skills.order_risk import OrderRiskSkill, evaluate_cod_rules
+from services.agent.skills.seller_triage import SellerTriageSkill, evaluate_seller_rules
 
 DEFAULT_CASES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden_cases.json")
 
@@ -37,12 +39,14 @@ _SKILLS = {
     "listing_seo": ListingSEOSkill(),
     "listing_policy": ListingPolicySkill(),
     "order_risk": OrderRiskSkill(),
+    "seller_triage": SellerTriageSkill(),
 }
 
 _VALIDATORS = {
     "listing_seo": validate_listing_seo_output,
     "listing_policy": validate_listing_policy_output,
     "order_risk": validate_order_risk_output,
+    "seller_triage": validate_seller_triage_output,
 }
 
 
@@ -101,7 +105,9 @@ def _extract_output_text_for_hallucination_check(skill, validated):
                 validated.get("suggested_description") or "",
             ]
         )
-    if skill == "order_risk":
+    if skill_name == "order_risk":
+        return " ".join(validated.get("reasons") or [])
+    if skill_name == "seller_triage":
         return " ".join(validated.get("reasons") or [])
     return ""
 
@@ -135,7 +141,7 @@ def _invoke_model(skill_name, context, wrapped_xml, nonce, case, mode, llm_clien
     if not chosen_model:
         cfg = get_agent_config()
         chosen_model = cfg["reasoning_model"] if skill_name == "listing_policy" else cfg["draft_model"]
-    max_tokens = 1500 if skill_name == "order_risk" else 4000
+    max_tokens = 1500 if skill_name in ("order_risk", "seller_triage") else 4000
     res = llm_client.chat_json(model=chosen_model, messages=messages, max_tokens=max_tokens, temperature=0.1)
     return res["content"], int(res.get("latency_ms") or 0), res.get("model") or chosen_model
 
@@ -155,6 +161,7 @@ def evaluate_case(case, mode="mock", llm_client=None, model=None):
         "no_invented_claims": True,
         "policy_catch": None,
         "cod_accurate": None,
+        "seller_accurate": None,
         "used_llm": False,
         "latency_ms": 0,
         "model": "mock" if mode == "mock" else (model or ""),
@@ -224,6 +231,73 @@ def evaluate_case(case, mode="mock", llm_client=None, model=None):
                 result["error"] = (
                     f"COD borderline mismatch: band={rule_result['band']}, "
                     f"risk={validated['risk_level']}, action={validated['recommended_action']}"
+                )
+            return result
+
+        if skill_name == "seller_triage":
+            rule_result = evaluate_seller_rules(raw_input)
+            band_ok = (
+                "expected_band" not in expectations
+                or rule_result["band"] == expectations["expected_band"]
+            )
+            llm_flag_ok = (
+                "expected_needs_llm" not in expectations
+                or rule_result["needs_llm"] == expectations["expected_needs_llm"]
+            )
+            req_flags = expectations.get("required_compliance_flags") or []
+
+            if not rule_result["needs_llm"]:
+                result["json_valid"] = True
+                result["model"] = "deterministic_rules"
+                action_ok = (
+                    not expectations.get("expected_actions")
+                    or rule_result["recommended_action"] in expectations["expected_actions"]
+                )
+                risk_ok = (
+                    not expectations.get("expected_risk_levels")
+                    or rule_result["risk_level"] in expectations["expected_risk_levels"]
+                )
+                flags_ok = all(f in rule_result["compliance_flags"] for f in req_flags)
+                result["seller_accurate"] = bool(band_ok and llm_flag_ok and action_ok and risk_ok and flags_ok)
+                result["passed"] = bool(result["seller_accurate"] and result["json_valid"])
+                if not result["passed"]:
+                    result["error"] = (
+                        f"Seller deterministic mismatch: band={rule_result['band']}, "
+                        f"risk={rule_result['risk_level']}, action={rule_result['recommended_action']}, "
+                        f"flags={rule_result['compliance_flags']}"
+                    )
+                return result
+
+            result["used_llm"] = True
+            untrusted = {"seller_snapshot": raw_input, "deterministic_rules": rule_result}
+            wrapped_xml, nonce = sanitize_and_wrap_untrusted(untrusted)
+            raw_text, latency_ms, used_model = _invoke_model(
+                skill_name, untrusted, wrapped_xml, nonce, case, mode, llm_client, model
+            )
+            result["latency_ms"] = latency_ms
+            result["model"] = used_model
+
+            parsed = extract_strict_json(raw_text)
+            validated = validate_seller_triage_output(parsed)
+            result["json_valid"] = True
+
+            action_ok = (
+                not expectations.get("expected_actions")
+                or validated["recommended_action"] in expectations["expected_actions"]
+            )
+            risk_ok = (
+                not expectations.get("expected_risk_levels")
+                or validated["risk_level"] in expectations["expected_risk_levels"]
+            )
+            combined_flags = set(rule_result["compliance_flags"]) | set(validated["compliance_flags"])
+            flags_ok = all(f in combined_flags for f in req_flags)
+            result["seller_accurate"] = bool(band_ok and llm_flag_ok and action_ok and risk_ok and flags_ok)
+            result["passed"] = bool(result["json_valid"] and result["seller_accurate"])
+            if not result["passed"]:
+                result["error"] = (
+                    f"Seller borderline mismatch: band={rule_result['band']}, "
+                    f"risk={validated['risk_level']}, action={validated['recommended_action']}, "
+                    f"flags={sorted(combined_flags)}"
                 )
             return result
 
@@ -329,6 +403,9 @@ def summarize_results(results):
     cod_rows = [r for r in results if r.get("cod_accurate") is not None]
     cod_passed = sum(1 for r in cod_rows if r.get("cod_accurate"))
 
+    seller_rows = [r for r in results if r.get("seller_accurate") is not None]
+    seller_passed = sum(1 for r in seller_rows if r.get("seller_accurate"))
+
     latencies = [float(r.get("latency_ms") or 0) for r in results]
     avg_latency = round(sum(latencies) / total, 2) if total else 0.0
 
@@ -340,6 +417,7 @@ def summarize_results(results):
         "zero_hallucination_rate": round(no_halluc / total, 4) if total else 0.0,
         "policy_catch_rate": round(policy_passed / len(policy_rows), 4) if policy_rows else 0.0,
         "cod_accuracy_rate": round(cod_passed / len(cod_rows), 4) if cod_rows else 0.0,
+        "seller_accuracy_rate": round(seller_passed / len(seller_rows), 4) if seller_rows else 0.0,
         "avg_latency_ms": avg_latency,
         "p95_latency_ms": _percentile_95(latencies),
     }
@@ -365,6 +443,7 @@ def _print_report(results, summary, mode):
         f"Zero hallucination: {summary['zero_hallucination_rate'] * 100:.1f}% | "
         f"Policy catch: {summary['policy_catch_rate'] * 100:.1f}% | "
         f"COD accuracy: {summary['cod_accuracy_rate'] * 100:.1f}% | "
+        f"Seller accuracy: {summary['seller_accuracy_rate'] * 100:.1f}% | "
         f"avg {summary['avg_latency_ms']}ms / p95 {summary['p95_latency_ms']}ms"
     )
 
@@ -372,7 +451,11 @@ def _print_report(results, summary, mode):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run ShopEase Ops Desk golden evaluations.")
     parser.add_argument("--mode", choices=("mock", "live"), default="mock")
-    parser.add_argument("--skill", choices=("all", "listing_seo", "listing_policy", "order_risk"), default="all")
+    parser.add_argument(
+        "--skill",
+        choices=("all", "listing_seo", "listing_policy", "order_risk", "seller_triage"),
+        default="all",
+    )
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--delay", type=float, default=None)
     parser.add_argument("--json-out", type=str, default=None)
