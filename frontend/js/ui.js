@@ -203,7 +203,7 @@ export function renderPolicyPage(key) {
         </div>
         ${page.sections.map(([heading, body]) => `
             <section class="pt-2">
-                <h2 class="text-base font-bold text-[#642444] dark:text-[#D97752] mb-1">${escapeHTML(heading)}</h2>
+                <h2 class="text-base font-bold text-[#642444] dark:text-[#9B9890] mb-1">${escapeHTML(heading)}</h2>
                 <p class="text-slate-700 dark:text-[#F1EFEA] leading-relaxed">${escapeHTML(body)}</p>
             </section>`).join("")}
     `;

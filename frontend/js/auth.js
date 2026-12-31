@@ -232,7 +232,7 @@ export async function openSellerApplyModal() {
         const p = data.profile;
         const statusBanner = p
             ? p.status === "pending"
-                ? `<div class="mb-4 p-3 rounded-xl bg-[#E5A93B]/15 border border-[#D9B06C]/40 text-xs text-[#44142C] dark:text-[#D97752] font-semibold">⏳ Pending Approval — Your application for <strong>${escapeHTML(p.store_name)}</strong> is awaiting founder review.</div>`
+                ? `<div class="mb-4 p-3 rounded-xl bg-[#E5A93B]/15 border border-[#D9B06C]/40 text-xs text-[#44142C] dark:text-[#9B9890] font-semibold">⏳ Pending Approval — Your application for <strong>${escapeHTML(p.store_name)}</strong> is awaiting founder review.</div>`
                 : p.status === "rejected"
                     ? `<div class="mb-4 p-3 rounded-xl bg-[#E05263]/15 border border-[#E05263]/40 text-xs text-[#E05263] font-semibold">✕ Application Rejected — You can update your details below and re-apply.</div>`
                     : p.status === "suspended"
@@ -531,7 +531,7 @@ export function renderResetPasswordView() {
         <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mb-1">Reset Password</h1>
         <p class="text-sm text-slate-500 dark:text-[#9B9890] mb-5">We now use a quick 6-digit email OTP to verify your identity and update your password.</p>
         <button type="button" onclick="switchAuthTab('forgot'); openAuthModal();" class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Password Reset OTP</button>
-        <button type="button" onclick="navigate('home')" class="mt-3 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">← Return Home</button>`;
+        <button type="button" onclick="navigate('home')" class="mt-3 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">← Return Home</button>`;
 }
 
 export async function handleResetPasswordSubmit(e, navigate) {
@@ -613,7 +613,7 @@ export function renderAuthModal() {
                 </button>
             </div>
             ${(state.user.role || "customer") === "customer" ? `
-            <button type="button" onclick="closeAuthModal(); openSellerApplyModal();" class="mb-4 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#35231C] border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D97752] hover:text-white text-xs font-bold transition cursor-pointer">
+            <button type="button" onclick="closeAuthModal(); openSellerApplyModal();" class="mb-4 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#2B2B28] border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#9B9890] hover:text-white text-xs font-bold transition cursor-pointer">
                 🏪 Become a Seller on ShopEase
             </button>` : ""}
             <form onsubmit="handleSaveProfile(event)" class="space-y-3">
@@ -659,7 +659,7 @@ export function renderAuthModal() {
             ? `<div role="alert" class="mb-3.5 rounded-xl border border-[#E05263]/50 bg-[#E05263]/12 px-3.5 py-2.5 text-xs font-medium text-[#B42336] dark:text-[#FCA5A5]">${escapeHTML(resetOtpState.error)}</div>`
             : "";
         const stepPills = [1, 2, 3].map((n) => `
-            <span class="h-1.5 flex-1 rounded-full ${n <= resetOtpState.step ? "bg-[#642444] dark:bg-[#D97752]" : "bg-[#D6D6E2] dark:bg-white/15"}"></span>
+            <span class="h-1.5 flex-1 rounded-full ${n <= resetOtpState.step ? "bg-[#642444] dark:bg-[#2B2B28]" : "bg-[#D6D6E2] dark:bg-white/15"}"></span>
         `).join("");
 
         let stepHtml = "";
@@ -685,7 +685,7 @@ export function renderAuthModal() {
             stepHtml = `
                 <div class="mb-4">
                     <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Enter Verification Code</h2>
-                    <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Enter the 6-digit code sent to <strong class="text-[#0C0C14] dark:text-[#F1EFEA] break-all">${escapeHTML(resetOtpState.email)}</strong>. <button type="button" onclick="resetForgotOtpFlow(1)" class="text-[#642444] dark:text-[#D97752] font-semibold hover:underline cursor-pointer">Change email</button></p>
+                    <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Enter the 6-digit code sent to <strong class="text-[#0C0C14] dark:text-[#F1EFEA] break-all">${escapeHTML(resetOtpState.email)}</strong>. <button type="button" onclick="resetForgotOtpFlow(1)" class="text-[#642444] dark:text-[#9B9890] font-semibold hover:underline cursor-pointer">Change email</button></p>
                 </div>
                 <div class="flex gap-1.5 mb-5">${stepPills}</div>
                 ${errHtml}
@@ -697,7 +697,7 @@ export function renderAuthModal() {
                     </div>
                     <div class="flex items-center justify-between text-xs">
                         <span id="otp-expiry-countdown" class="text-slate-500 dark:text-[#9B9890] font-medium tabular-nums">Code expires in 10:00</span>
-                        <button id="otp-resend-btn" type="button" onclick="handleResendResetOtp()" class="font-bold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">Resend OTP</button>
+                        <button id="otp-resend-btn" type="button" onclick="handleResendResetOtp()" class="font-bold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">Resend OTP</button>
                     </div>
                     <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
                         ${resetOtpState.busy ? `<span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>Verifying...</span>` : "Verify Code"}
@@ -716,14 +716,14 @@ export function renderAuthModal() {
                         <label for="reset-new-password" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">New Password</label>
                         <div class="relative">
                             <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
-                            <button type="button" onclick="togglePasswordVisibility('reset-new-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#D97752] cursor-pointer">Show</button>
+                            <button type="button" onclick="togglePasswordVisibility('reset-new-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#9B9890] cursor-pointer">Show</button>
                         </div>
                     </div>
                     <div>
                         <label for="reset-confirm-password" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Confirm New Password</label>
                         <div class="relative">
                             <input id="reset-confirm-password" required type="password" minlength="6" placeholder="Re-enter new password" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
-                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#D97752] cursor-pointer">Show</button>
+                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#9B9890] cursor-pointer">Show</button>
                         </div>
                     </div>
                     <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
@@ -735,7 +735,7 @@ export function renderAuthModal() {
         body.innerHTML = `
             <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
             ${stepHtml}
-            <button type="button" onclick="switchAuthTab('login')" class="mt-4 w-full min-h-[36px] text-center text-xs font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">← Back to Sign In</button>`;
+            <button type="button" onclick="switchAuthTab('login')" class="mt-4 w-full min-h-[36px] text-center text-xs font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">← Back to Sign In</button>`;
 
         if (resetOtpState.step === 2) {
             wireOtpDigitInputs();
@@ -757,8 +757,8 @@ export function renderAuthModal() {
         </div>
         ${loginBanner}
         <div class="grid grid-cols-2 bg-[#E4E4EC] dark:bg-[#262623] p-1 rounded-xl mb-5 text-sm font-semibold">
-            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#C96843] text-[#642444] dark:text-[#F1EFEA] shadow-sm" : "text-slate-500 dark:text-[#9B9890]"}">Login</button>
-            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#C96843] text-[#642444] dark:text-[#F1EFEA] shadow-sm" : "text-slate-500 dark:text-[#9B9890]"}">Sign Up</button>
+            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#2B2B28] text-[#642444] dark:text-[#F1EFEA] shadow-sm" : "text-slate-500 dark:text-[#9B9890]"}">Login</button>
+            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#2B2B28] text-[#642444] dark:text-[#F1EFEA] shadow-sm" : "text-slate-500 dark:text-[#9B9890]"}">Sign Up</button>
         </div>
         <form onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
             ${isSignup ? `
@@ -777,7 +777,7 @@ export function renderAuthModal() {
             <div>
                 <div class="flex items-center justify-between mb-1">
                     <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA]">Password</label>
-                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">Forgot password?</button>` : ""}
+                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">Forgot password?</button>` : ""}
                 </div>
                 <input id="auth-password" required type="password" minlength="${isSignup ? "6" : "4"}" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
@@ -797,7 +797,7 @@ export function renderAuthModal() {
             ⚡ 1-Click Demo User Login
         </button>
         ${config.demoAdminEnabled ? `
-        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#35231C] border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D97752] hover:text-white text-sm font-semibold transition cursor-pointer">
+        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#2B2B28] border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#9B9890] hover:text-white text-sm font-semibold transition cursor-pointer">
             🛡️ 1-Click Demo Admin Login
         </button>` : ""}`;
     if (isGoogleAuthEnabled()) {

@@ -134,7 +134,7 @@ function renderFacetControls() {
                 <label class="filter-tap-row flex items-center justify-between gap-2 px-1 py-0.5 rounded-lg ${disabled ? "opacity-45 cursor-not-allowed" : "hover:bg-[#44142C]/10 cursor-pointer"}">
                     <span class="flex items-center gap-2 min-w-0">
                         <input type="checkbox" data-cat-facet="${escapeHTML(cat.name)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} class="category-facet-checkbox accent-[#642444] rounded w-4 h-4 shrink-0">
-                        <span class="truncate text-[#0C0C14] dark:text-[#F1EFEA] ${checked ? "font-bold text-[#642444] dark:text-[#D97752]" : ""}">${escapeHTML(cat.name)}</span>
+                        <span class="truncate text-[#0C0C14] dark:text-[#F1EFEA] ${checked ? "font-bold text-[#642444] dark:text-[#9B9890]" : ""}">${escapeHTML(cat.name)}</span>
                     </span>
                     <span class="text-[11px] text-slate-500 dark:text-[#9B9890] tabular-nums shrink-0">${cat.count}</span>
                 </label>`;
@@ -278,7 +278,7 @@ function renderSkeletons(showWakeMessage = false) {
     if (!grid) return;
     grid.className = "space-y-4";
     const notice = showWakeMessage
-        ? `<div class="bg-[#44142C]/15 dark:bg-[#35231C] border border-[#642444] text-[#642444] dark:text-[#D97752] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+        ? `<div class="bg-[#44142C]/15 dark:bg-[#2B2B28] border border-[#642444] text-[#642444] dark:text-[#9B9890] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
                 <span class="inline-block w-2 h-2 rounded-full bg-[#D9B06C] animate-pulse"></span>
                 <span>Waking up server... First load on free hosting can take up to 50 seconds.</span>
            </div>`
@@ -303,7 +303,7 @@ function renderHeroFeatured() {
     const specLine = (p.specs && p.specs.length) ? p.specs.slice(0, 2).join(" • ") : p.category;
     el.innerHTML = `
         <div class="flex items-center justify-between mb-1.5 md:mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A6B16] dark:text-[#D97752]">✦ ShopEase Pick</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A6B16] dark:text-[#9B9890]">✦ ShopEase Pick</span>
             <span class="text-[11px] font-bold text-[#0F7650] dark:text-[#8DA67A]">★ ${p.rating} (${p.reviews})</span>
         </div>
         <div class="flex items-center gap-3 my-auto">
@@ -312,7 +312,7 @@ function renderHeroFeatured() {
             </div>
             <div class="min-w-0 flex-1">
                 <div class="text-[11px] text-slate-500 dark:text-[#9B9890] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
-                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate cursor-pointer hover:text-[#642444] dark:hover:text-[#F2A784]">${escapeHTML(p.name)}</h3>
+                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate cursor-pointer hover:text-[#642444] dark:hover:text-[#F1EFEA]">${escapeHTML(p.name)}</h3>
                 <p class="text-[11px] text-slate-500 dark:text-[#9B9890] truncate mt-0.5">${escapeHTML(specLine)}</p>
                 <div class="flex items-baseline gap-2 mt-1 tabular-nums">
                     <span class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${formatINR(p.price)}</span>
@@ -343,7 +343,7 @@ export function renderRecentlyViewed() {
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                     </div>
                     <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate">${escapeHTML(p.name)}</div>
-                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#D97752] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
+                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#9B9890] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
                 </div>`).join("")}
         </div>`;
 }
@@ -354,7 +354,7 @@ function getStockBadge(stock) {
         return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[10px] font-bold">Out of Stock</span>`;
     }
     if (qty <= 5) {
-        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[10px] font-bold">Only ${qty} left</span>`;
+        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890] text-[10px] font-bold">Only ${qty} left</span>`;
     }
     return "";
 }
@@ -937,7 +937,7 @@ export async function renderAdminDashboard() {
             const stockBadge = stock <= 0
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
                 : stock <= 5
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[11px] font-bold">${stock} left</span>`
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890] text-[11px] font-bold">${stock} left</span>`
                     : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[11px] font-bold">${stock} in stock</span>`;
             return `
                 <tr class="border-t border-[#D6D6E2] dark:border-[#2D2D2A] hover:bg-[#E4E4EC]/30 dark:hover:bg-[#262623]/70 transition">
@@ -955,8 +955,8 @@ export async function renderAdminDashboard() {
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-2">
-                            <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#35231C] border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D97752] cursor-pointer">Draft with AI</button>
-                            <button onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#35231C] border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#D97752] cursor-pointer">Policy Audit</button>
+                            <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#2B2B28] border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#9B9890] cursor-pointer">Draft with AI</button>
+                            <button onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#2B2B28] border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#9B9890] cursor-pointer">Policy Audit</button>
                             <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] cursor-pointer">Edit</button>
                             <button onclick="deleteProduct(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
                         </div>
@@ -992,7 +992,7 @@ export async function renderAdminDashboard() {
         const subTabBtnClass = (key) =>
             `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
                 adminOverviewSubTab === key
-                    ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#2D2D2A]"
+                    ? "bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] border border-[#642444]/40 dark:border-[#2D2D2A]"
                     : "bg-white dark:bg-[#1C1C1A] text-slate-600 dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/40"
             }`;
 
@@ -1000,7 +1000,7 @@ export async function renderAdminDashboard() {
             <div class="flex flex-wrap items-center gap-2 mb-5 pb-3 border-b border-[#D6D6E2] dark:border-[#2D2D2A]">
                 <button type="button" data-admin-subtab="overview" class="${subTabBtnClass("overview")}">Overview &amp; Analytics</button>
                 <button type="button" data-admin-subtab="inventory" class="${subTabBtnClass("inventory")}">Inventory (${visibleProducts.length})</button>
-                <button type="button" data-admin-subtab="moderation" class="${subTabBtnClass("moderation")}">Sellers &amp; Returns ${moderationCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E5A93B]/25 text-[#8A5A12] dark:text-[#D97752] tabular-nums">${moderationCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(0)</span>`}</button>
+                <button type="button" data-admin-subtab="moderation" class="${subTabBtnClass("moderation")}">Sellers &amp; Returns ${moderationCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E5A93B]/25 text-[#8A5A12] dark:text-[#9B9890] tabular-nums">${moderationCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(0)</span>`}</button>
             </div>`;
 
         const flashCardHtml = isAdminUser ? `
@@ -1049,7 +1049,7 @@ export async function renderAdminDashboard() {
                                     const badge = a.status === "approved"
                                         ? `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[11px] font-bold">Approved</span>`
                                         : a.status === "pending"
-                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[11px] font-bold">Pending</span>`
+                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890] text-[11px] font-bold">Pending</span>`
                                             : `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">${escapeHTML(a.status)}</span>`;
                                     return `
                                     <tr class="border-t border-[#D6D6E2] dark:border-[#2D2D2A] hover:bg-[#E4E4EC]/30 dark:hover:bg-[#262623]/70 transition">
@@ -1094,11 +1094,11 @@ export async function renderAdminDashboard() {
                         </div>
                         <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                             <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Avg Order Value</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D97752] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#9B9890] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
                         </div>
                         <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                             <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Low Stock Alerts</div>
-                            <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#F2A784]" : "text-[#0F7650] dark:text-[#8DA67A]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#E6E4DF]" : "text-[#0F7650] dark:text-[#8DA67A]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
                         </div>
                     </div>
 
@@ -1109,7 +1109,7 @@ export async function renderAdminDashboard() {
                         </div>
                         <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                             <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#F2A784] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#E6E4DF] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
                         </div>
                         <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                             <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Net Payout</div>
@@ -1138,7 +1138,7 @@ export async function renderAdminDashboard() {
                                 <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Inventory Management</h2>
                                 <span id="admin-inv-count" class="text-xs text-slate-500 dark:text-[#9B9890] tabular-nums">Showing ${initialFiltered.length} of ${visibleProducts.length} products</span>
                             </div>
-                            <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">Manage Customer Orders →</button>
+                            <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">Manage Customer Orders →</button>
                         </div>
                         <div class="px-5 py-3 border-b border-[#D6D6E2] dark:border-[#2D2D2A] bg-[#E4E4EC]/30 dark:bg-[#262623]/40 flex flex-wrap items-center gap-2.5">
                             <input id="admin-inv-search" type="search" value="${escapeHTML(adminInvSearch)}" placeholder="Search by name, brand, or ID..." aria-label="Search inventory" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
@@ -1152,7 +1152,7 @@ export async function renderAdminDashboard() {
                                 <option value="low" ${adminInvStockFilter === "low" ? "selected" : ""}>Low Stock (1-5)</option>
                                 <option value="out" ${adminInvStockFilter === "out" ? "selected" : ""}>Out of Stock (0)</option>
                             </select>
-                            <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#D97752] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter) ? "" : "hidden"}">Reset Filters</button>
+                            <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#9B9890] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter) ? "" : "hidden"}">Reset Filters</button>
                         </div>
                         <div class="table-scroll-wrap">
                             <table class="w-full min-w-[680px] text-sm text-left">
@@ -1201,10 +1201,10 @@ export async function renderAdminDashboard() {
                                             const badge = rr.status === "refunded"
                                                 ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[11px] font-bold">Refunded</span>`
                                                 : rr.status === "approved"
-                                                    ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] text-[11px] font-bold">Approved</span>`
+                                                    ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] text-[11px] font-bold">Approved</span>`
                                                     : rr.status === "rejected"
                                                         ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Rejected</span>`
-                                                        : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[11px] font-bold">Requested</span>`;
+                                                        : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890] text-[11px] font-bold">Requested</span>`;
                                             return `
                                             <tr class="border-t border-[#D6D6E2] dark:border-[#2D2D2A] hover:bg-[#E4E4EC]/30 dark:hover:bg-[#262623]/70 transition">
                                                 <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-[#F1EFEA] whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
@@ -1246,13 +1246,13 @@ export async function renderAdminDashboard() {
                 const stageLabels = Object.keys(analytics.ordersByStage || {});
                 const stageValues = Object.values(analytics.ordersByStage || {});
                 const stageColorMap = {
-                    Confirmed: isDark ? "#D97752" : "#7c1d43",
+                    Confirmed: isDark ? "#C8C5BD" : "#7c1d43",
                     Packed: "#3b82f6",
                     Shipped: "#f59e0b",
                     Delivered: isDark ? "#8DA67A" : "#10b981",
                     Cancelled: "#ef4444"
                 };
-                const stageColors = stageLabels.map((lbl, i) => stageColorMap[lbl] || [isDark ? "#D97752" : "#7c1d43", "#3b82f6", "#f59e0b", isDark ? "#8DA67A" : "#10b981", "#ef4444"][i % 5]);
+                const stageColors = stageLabels.map((lbl, i) => stageColorMap[lbl] || [isDark ? "#C8C5BD" : "#7c1d43", "#3b82f6", "#f59e0b", isDark ? "#8DA67A" : "#10b981", "#ef4444"][i % 5]);
                 stageChartInstance = new Chart(stageCtx, {
                     type: "doughnut",
                     data: {
@@ -1284,7 +1284,7 @@ export async function renderAdminDashboard() {
                         datasets: [{
                             label: "Units Sold",
                             data: top.length ? top.map((p) => p.unitsSold) : [0],
-                            backgroundColor: isDark ? "#C96843" : "#7c1d43",
+                            backgroundColor: isDark ? "#5A5A54" : "#7c1d43",
                             borderColor: isDark ? "transparent" : "#7c1d43",
                             borderWidth: isDark ? 1 : 0,
                             borderRadius: 6
@@ -1340,7 +1340,7 @@ export async function renderAdminDashboard() {
                     const active = b.dataset.adminSubtab === target;
                     b.className = `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
                         active
-                            ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#2D2D2A]"
+                            ? "bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] border border-[#642444]/40 dark:border-[#2D2D2A]"
                             : "bg-white dark:bg-[#1C1C1A] text-slate-600 dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/40"
                     }`;
                 });
@@ -1554,10 +1554,10 @@ export function renderSearchDropdown(apiMatches = null) {
                     <div class="text-sm font-semibold text-[#0C0C14] dark:text-[#F1EFEA] truncate">${escapeHTML(title)}</div>
                     <div class="text-xs text-slate-500 dark:text-[#9B9890]">${escapeHTML(p.category)}${p.seller_store_name ? ` · ${escapeHTML(p.seller_store_name)}` : ""}</div>
                 </div>
-                <div class="text-sm font-bold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(p.price)}</div>
+                <div class="text-sm font-bold text-[#642444] dark:text-[#9B9890] tabular-nums">${formatINR(p.price)}</div>
             </button>`;
         }).join("") + `
-            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#D97752] hover:bg-[#44142C]/10 dark:hover:bg-[#3F2A22] text-center transition cursor-pointer">
+            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#9B9890] hover:bg-[#44142C]/10 dark:hover:bg-[#383834] text-center transition cursor-pointer">
                 View all results →
             </button>`;
     }
@@ -1951,7 +1951,7 @@ function renderSpotlight(list) {
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] line-clamp-2">${escapeHTML(p.name)}</div>
-                            <div class="text-[11px] text-amber-500 dark:text-[#D97752] font-bold mt-0.5">★ ${p.rating} <span class="text-slate-500 dark:text-[#9B9890] font-normal">(${p.reviews})</span></div>
+                            <div class="text-[11px] text-amber-500 dark:text-[#9B9890] font-bold mt-0.5">★ ${p.rating} <span class="text-slate-500 dark:text-[#9B9890] font-normal">(${p.reviews})</span></div>
                             <div class="flex items-baseline gap-1.5 mt-1 tabular-nums">
                                 <span class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${formatINR(p.price)}</span>
                                 ${p.mrp > p.price ? `<span class="text-[11px] text-slate-500 dark:text-[#9B9890] line-through">${formatINR(p.mrp)}</span>` : ""}
@@ -2076,7 +2076,7 @@ export function renderProducts() {
                         <div class="min-w-0">
                             <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#737069] truncate">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
                             <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-lg font-bold text-[#0C0C14] dark:text-[#F1EFEA] hover:text-[#642444] dark:hover:text-[#F1EFEA] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
-                            <div class="text-[11px] text-slate-500 dark:text-[#9B9890] mt-0.5 truncate">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9B9890] mt-0.5 truncate">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                             <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs mt-1 flex-wrap">
                                 ${renderCardRating(p, true)}
                                 ${p.boughtLabel ? `<span class="hidden sm:inline text-slate-500 dark:text-[#737069]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
@@ -2099,7 +2099,7 @@ export function renderProducts() {
                                     }
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
-                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#35231C] text-xs font-bold">
+                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#2B2B28] text-xs font-bold">
                                             <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
                                             <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
@@ -2118,7 +2118,7 @@ export function renderProducts() {
                             }
                             const cartItem = state.cart.find((c) => c.id === p.id);
                             if (cartItem) {
-                                return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#35231C] text-xs font-bold min-h-[40px]">
+                                return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#2B2B28] text-xs font-bold min-h-[40px]">
                                     <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">−</button>
                                     <span class="px-2 tabular-nums">${cartItem.qty}</span>
                                     <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">+</button>
@@ -2144,7 +2144,7 @@ export function renderProducts() {
                     <div class="min-w-0">
                         <div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#737069] truncate">${escapeHTML(p.brand || "ShopEase")}</div>
                         <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-[#F1EFEA] text-xs sm:text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5 min-h-[2rem] sm:min-h-0">${escapeHTML(p.name)}</h3>
-                        <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9B9890] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                        <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9B9890] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                         <div class="flex items-center gap-1 text-[10px] sm:text-xs font-bold mt-1 flex-wrap">
                             ${renderCardRating(p, false)}
                             ${getStockBadge(p.stock)}
@@ -2171,9 +2171,9 @@ export function selectVariant(variant) {
         const active = btn.dataset.variant === variant;
         btn.classList.toggle("border-[#642444]", active);
         btn.classList.toggle("bg-[#44142C]/15", active);
-        btn.classList.toggle("dark:bg-[#35231C]", active);
+        btn.classList.toggle("dark:bg-[#2B2B28]", active);
         btn.classList.toggle("text-[#642444]", active);
-        btn.classList.toggle("dark:text-[#D97752]", active);
+        btn.classList.toggle("dark:text-[#9B9890]", active);
         btn.classList.toggle("border-[#D6D6E2]", !active);
         btn.classList.toggle("dark:border-[#2D2D2A]", !active);
     });
@@ -2301,13 +2301,13 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
         <div class="p-5 sm:p-7 md:pb-6 flex flex-col justify-between gap-4">
             <div>
                 <div class="flex items-center justify-between pr-8">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D97752]">${escapeHTML(p.category)}</span>
-                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-500 dark:text-[#D97752] font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-slate-500 dark:text-[#9B9890]">No reviews yet</span>`}</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#9B9890]">${escapeHTML(p.category)}</span>
+                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-500 dark:text-[#9B9890] font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-slate-500 dark:text-[#9B9890]">No reviews yet</span>`}</span>
                 </div>
                 <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mt-1">${escapeHTML(p.name)}</h2>
-                <div class="text-xs text-slate-500 dark:text-[#9B9890] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                <div class="text-xs text-slate-500 dark:text-[#9B9890] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                 <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
-                    <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D97752]">${formatINR(p.price)}</span>
+                    <span class="text-2xl font-extrabold text-[#642444] dark:text-[#9B9890]">${formatINR(p.price)}</span>
                     ${p.mrp > p.price ? `<span class="text-sm text-slate-500 dark:text-[#9B9890] line-through">${formatINR(p.mrp)}</span>` : ""}
                 </div>
                 <p class="text-slate-600 dark:text-[#F1EFEA]/85 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
@@ -2316,7 +2316,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                     <div class="text-xs font-bold text-slate-500 dark:text-[#9B9890] uppercase mb-2">Select Option / Size</div>
                     <div class="flex flex-wrap gap-2">
                         ${variants.map((v) => `
-                            <button type="button" data-variant="${escapeHTML(v)}" class="variant-pill px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${v === state.selectedVariant ? "border-[#642444] bg-[#44142C]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752]" : "border-[#D6D6E2] dark:border-[#2D2D2A] text-slate-700 dark:text-[#F1EFEA]"}">
+                            <button type="button" data-variant="${escapeHTML(v)}" class="variant-pill px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${v === state.selectedVariant ? "border-[#642444] bg-[#44142C]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890]" : "border-[#D6D6E2] dark:border-[#2D2D2A] text-slate-700 dark:text-[#F1EFEA]"}">
                                 ${escapeHTML(v)}
                             </button>`).join("")}
                     </div>
@@ -2350,7 +2350,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
         <div class="product-modal-mobile-footer md:hidden flex items-center gap-2.5">
             <div class="shrink-0 leading-tight">
                 <div class="text-[10px] text-slate-500 dark:text-[#9B9890] uppercase font-bold">Price</div>
-                <div class="text-base font-extrabold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(p.price)}</div>
+                <div class="text-base font-extrabold text-[#642444] dark:text-[#9B9890] tabular-nums">${formatINR(p.price)}</div>
             </div>
             ${(p.stock ?? 15) <= 0
                 ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9B9890] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
@@ -2392,7 +2392,7 @@ function renderCardRating(p, withStars = false) {
         const avg = Number(p.avg_rating || 0).toFixed(1);
         return withStars
             ? `<span class="font-bold text-amber-400">${avg} ${renderStars(avg)}</span><span class="text-slate-500 dark:text-[#737069]">(${count})</span>`
-            : `<span class="text-amber-500 dark:text-[#D97752] font-bold">★ ${avg} <span class="text-slate-500 dark:text-[#9B9890] font-normal">(${count})</span></span>`;
+            : `<span class="text-amber-500 dark:text-[#9B9890] font-bold">★ ${avg} <span class="text-slate-500 dark:text-[#9B9890] font-normal">(${count})</span></span>`;
     }
     return `<span class="text-slate-400 dark:text-[#9B9890] font-normal">No reviews yet</span>`;
 }
@@ -2481,7 +2481,7 @@ function renderModalReviewsSection(productId, data) {
                 </div>
                 <textarea id="rev-text" required maxlength="1000" rows="2" placeholder="Share your experience with this product..." class="w-full px-3 py-2 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs outline-none focus:border-[#642444]">${escapeHTML(existingMine ? (existingMine.comment || existingMine.text || "") : "")}</textarea>
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <input id="rev-photo" type="file" accept="image/png,image/jpeg,image/webp" class="text-[11px] text-slate-600 dark:text-[#9B9890] max-w-[210px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#44142C]/20 file:text-[#642444] dark:file:text-[#F2A784] file:cursor-pointer">
+                    <input id="rev-photo" type="file" accept="image/png,image/jpeg,image/webp" class="text-[11px] text-slate-600 dark:text-[#9B9890] max-w-[210px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#44142C]/20 file:text-[#642444] dark:file:text-[#F1EFEA] file:cursor-pointer">
                     <button type="submit" class="px-4 py-1.5 rounded-lg btn-wine text-xs font-semibold cursor-pointer">${existingMine ? "Update Review" : "Submit Review"}</button>
                 </div>
             </form>`
@@ -2610,7 +2610,7 @@ export function renderWishlist() {
             if (!p) return "";
             const stockBadge = getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[10px] font-bold">In Stock</span>`;
             const ratingHtml = Number(p.review_count || 0) > 0
-                ? `<span class="text-xs text-amber-500 dark:text-[#D97752] font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)}</span>`
+                ? `<span class="text-xs text-amber-500 dark:text-[#9B9890] font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)}</span>`
                 : "";
             return `
                 <div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] shadow-sm transition overflow-hidden flex flex-col">
@@ -2625,7 +2625,7 @@ export function renderWishlist() {
                             </div>
                             <h3 class="font-bold text-sm text-[#0C0C14] dark:text-[#F1EFEA] line-clamp-2 cursor-pointer" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
                             <div class="flex items-center justify-between gap-2 mt-2">
-                                <div class="font-extrabold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(p.price)}</div>
+                                <div class="font-extrabold text-[#642444] dark:text-[#9B9890] tabular-nums">${formatINR(p.price)}</div>
                                 ${stockBadge}
                             </div>
                         </div>
@@ -2645,21 +2645,21 @@ window.addEventListener("shopease:themechange", () => {
     const gridColor = isDark ? "rgba(241,239,234,0.08)" : "rgba(12,12,20,0.08)";
     if (stageChartInstance) {
         const stageColorMap = {
-            Confirmed: isDark ? "#D97752" : "#7c1d43",
+            Confirmed: isDark ? "#C8C5BD" : "#7c1d43",
             Packed: "#3b82f6",
             Shipped: "#f59e0b",
             Delivered: isDark ? "#8DA67A" : "#10b981",
             Cancelled: "#ef4444"
         };
         const stageLabels = stageChartInstance.data.labels || [];
-        stageChartInstance.data.datasets[0].backgroundColor = stageLabels.map((lbl, i) => stageColorMap[lbl] || [isDark ? "#D97752" : "#7c1d43", "#3b82f6", "#f59e0b", isDark ? "#8DA67A" : "#10b981", "#ef4444"][i % 5]);
+        stageChartInstance.data.datasets[0].backgroundColor = stageLabels.map((lbl, i) => stageColorMap[lbl] || [isDark ? "#C8C5BD" : "#7c1d43", "#3b82f6", "#f59e0b", isDark ? "#8DA67A" : "#10b981", "#ef4444"][i % 5]);
         stageChartInstance.data.datasets[0].borderColor = isDark ? "#1C1C1A" : "#FFFFFF";
         stageChartInstance.data.datasets[0].borderWidth = isDark ? 2 : 1;
         stageChartInstance.options.plugins.legend.labels.color = textColor;
         stageChartInstance.update();
     }
     if (topProductsChartInstance) {
-        topProductsChartInstance.data.datasets[0].backgroundColor = isDark ? "#C96843" : "#7c1d43";
+        topProductsChartInstance.data.datasets[0].backgroundColor = isDark ? "#5A5A54" : "#7c1d43";
         topProductsChartInstance.data.datasets[0].borderColor = isDark ? "transparent" : "#7c1d43";
         topProductsChartInstance.data.datasets[0].borderWidth = isDark ? 1 : 0;
         topProductsChartInstance.options.scales.x.ticks.color = textColor;

@@ -156,9 +156,9 @@ export function renderOrders() {
         const refId = o.razorpayRefundId || o.razorpay_refund_id || (rr ? rr.razorpay_refund_id : "") || "";
         const canRequestReturn = delivered && !["requested", "approved", "refunded"].includes(refStatus) && state.user;
         const returnBadge = refStatus === "requested"
-            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]">Return Requested</span>`
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890]">Return Requested</span>`
             : refStatus === "approved"
-                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752]">Return Approved</span>`
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890]">Return Approved</span>`
                 : refStatus === "rejected"
                     ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E05263]/15 text-[#E05263]">Return Rejected${rr?.admin_note ? `: ${escapeHTML(rr.admin_note)}` : ""}</span>`
                     : refStatus === "refunded"
@@ -170,13 +170,13 @@ export function renderOrders() {
                     <div class="flex flex-wrap gap-6">
                         <div><span class="text-xs text-slate-500 dark:text-[#9B9890] block">Order ID</span><span class="font-bold text-[#0C0C14] dark:text-[#F1EFEA]">${o.orderId}</span></div>
                         <div><span class="text-xs text-slate-500 dark:text-[#9B9890] block">Date</span><span class="font-semibold">${o.date}</span></div>
-                        <div><span class="text-xs text-slate-500 dark:text-[#9B9890] block">Total</span><span class="font-bold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
+                        <div><span class="text-xs text-slate-500 dark:text-[#9B9890] block">Total</span><span class="font-bold text-[#642444] dark:text-[#9B9890] tabular-nums">${formatINR(o.total)} (${escapeHTML(o.paymentMethod)})</span></div>
                         ${o.paymentId ? `<div><span class="text-xs text-slate-500 dark:text-[#9B9890] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752]"}">${o.status}</span>
+                        <span class="px-3 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-[#E05263]/15 text-[#E05263]" : delivered ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890]"}">${o.status}</span>
                         ${returnBadge}
-                        ${canRequestReturn ? `<button onclick="openReturnModal('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#E5A93B]/60 text-[#8A5A12] dark:text-[#F2A784] hover:bg-[#E5A93B]/10 text-xs font-bold cursor-pointer">Request Return</button>` : ""}
+                        ${canRequestReturn ? `<button onclick="openReturnModal('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#E5A93B]/60 text-[#8A5A12] dark:text-[#E6E4DF] hover:bg-[#E5A93B]/10 text-xs font-bold cursor-pointer">Request Return</button>` : ""}
                         <button onclick="downloadOrderInvoice('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-[#3A3834] text-slate-700 dark:text-[#F1EFEA] hover:border-[#642444] text-xs font-semibold cursor-pointer">Download Invoice</button>
                         <button onclick="window.print()" class="min-h-[36px] px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-[#3A3834] text-slate-700 dark:text-[#F1EFEA] hover:border-[#642444] text-xs font-semibold cursor-pointer">Print</button>
                         ${!cancelled && idx < 3 && state.user?.role === "admin" ? `<button onclick="advanceOrderStage('${o.orderId}')" class="min-h-[36px] px-3 py-1.5 rounded-full bg-[#642444] hover:bg-[#822F59] text-white text-xs font-semibold cursor-pointer">Simulate Next Step →</button>` : ""}
@@ -190,7 +190,7 @@ export function renderOrders() {
                         ${config.orderStages.map((stage, i) => `
                             <div>
                                 <div class="h-1.5 rounded-full mb-1.5 ${i <= idx ? (delivered ? "bg-[#2ECC8B]" : "bg-[#642444]") : "bg-[#D6D6E2] dark:bg-white/10"}"></div>
-                                <span class="${i <= idx ? (delivered ? "text-[#0F7650] dark:text-[#8DA67A]" : "text-[#642444] dark:text-[#D97752]") : "text-slate-500 dark:text-[#9B9890]"}">${stage}</span>
+                                <span class="${i <= idx ? (delivered ? "text-[#0F7650] dark:text-[#8DA67A]" : "text-[#642444] dark:text-[#9B9890]") : "text-slate-500 dark:text-[#9B9890]"}">${stage}</span>
                             </div>`).join("")}
                     </div>
                 </div>` : ""}

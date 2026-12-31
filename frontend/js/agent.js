@@ -34,10 +34,10 @@ function statusBadgeStyle(status) {
         return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A]";
     }
     if (status === "draft_ready") {
-        return "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752]";
+        return "bg-[#642444]/15 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890]";
     }
     if (status === "escalated" || status === "fallback_manual") {
-        return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]";
+        return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890]";
     }
     if (status === "rejected" || status === "failed") {
         return "bg-[#E05263]/15 text-[#E05263]";
@@ -47,7 +47,7 @@ function statusBadgeStyle(status) {
 
 function riskBadgeStyle(riskLevel) {
     if (riskLevel === "high") return "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30";
-    if (riskLevel === "medium") return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#F2A784] border border-[#E5A93B]/30";
+    if (riskLevel === "medium") return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E6E4DF] border border-[#E5A93B]/30";
     return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] border border-[#2ECC8B]/30";
 }
 
@@ -56,7 +56,7 @@ function confidencePillStyle(confidence) {
         return "bg-[#E4E4EC] dark:bg-[#262623] text-slate-500 dark:text-[#9B9890]";
     }
     if (confidence >= 0.8) return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A]";
-    if (confidence >= 0.6) return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]";
+    if (confidence >= 0.6) return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890]";
     return "bg-[#E05263]/15 text-[#E05263]";
 }
 
@@ -74,7 +74,7 @@ function recommendedActionMeta(action) {
     if (action === "request_edit") {
         return {
             label: "Request Edit",
-            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#F2A784] border border-[#E5A93B]/30"
+            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E6E4DF] border border-[#E5A93B]/30"
         };
     }
     if (action === "hold") {
@@ -126,7 +126,7 @@ function buildAuditedImagesStrip(imageUrls, visionDegraded = false) {
         headerRow.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] border border-[#E5A93B]/35",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890] border border-[#E5A93B]/35",
                 "Text-only fallback — verify image manually"
             )
         );
@@ -274,7 +274,7 @@ function buildHealthBanner(health) {
             ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A]"
             : health?.status === "disabled"
                 ? "bg-[#E4E4EC] dark:bg-[#262623] text-slate-600 dark:text-[#9B9890]"
-                : "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]";
+                : "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890]";
     titleRow.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusCls}`, statusText));
 
     if (isDemoAdminSession() || health?.demo_admin_lockdown) {
@@ -441,7 +441,7 @@ function buildGroundingStrip(task) {
         headerRow.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#2D2D2A]",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] border border-[#642444]/25 dark:border-[#2D2D2A]",
                 `Brand: ${brand}`
             )
         );
@@ -637,7 +637,7 @@ function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
 
     const propCol = el("div", "bg-white dark:bg-[#141413]/85 border border-[#642444]/35 dark:border-[#2D2D2A] rounded-xl p-3");
     propCol.appendChild(
-        el("div", "text-[10px] font-bold uppercase tracking-wider text-[#642444] dark:text-[#D97752] mb-1", `Proposed ${label} (editable)`)
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-[#642444] dark:text-[#9B9890] mb-1", `Proposed ${label} (editable)`)
     );
 
     const inputEl = multiline
@@ -717,7 +717,7 @@ function buildTaskCard(task) {
         headRight.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#2D2D2A]",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] border border-[#642444]/25 dark:border-[#2D2D2A]",
                 "Vision fallback"
             )
         );
@@ -750,7 +750,7 @@ function buildTaskCard(task) {
             flagsWrap.appendChild(
                 el(
                     "span",
-                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#D97752] border border-[#E5A93B]/30",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#9B9890] border border-[#E5A93B]/30",
                     f
                 )
             );
@@ -840,7 +840,7 @@ function buildTaskCard(task) {
             card.appendChild(
                 el(
                     "span",
-                    "inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] border border-[#E5A93B]/35",
+                    "inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#9B9890] border border-[#E5A93B]/35",
                     "Text-only fallback — verify image manually"
                 )
             );

@@ -309,7 +309,7 @@ export function applyCoupon(source = "cart") {
 
     const { subtotal } = getTotals();
     if (subtotal < coupon.minOrder) {
-        setCouponFeedback(`<span class="text-[#8A5A12] dark:text-[#F2A784]">Minimum order of ${formatINR(coupon.minOrder)} required for ${escapeHTML(code)}</span>`);
+        setCouponFeedback(`<span class="text-[#8A5A12] dark:text-[#E6E4DF]">Minimum order of ${formatINR(coupon.minOrder)} required for ${escapeHTML(code)}</span>`);
         return;
     }
 
@@ -388,7 +388,7 @@ export function renderCartPage() {
                 <div class="flex items-center gap-4 min-w-0">
                     <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-20 h-20 rounded-xl object-contain bg-[#E4E4EC] dark:bg-[#262623] p-1 shrink-0 cursor-pointer" onclick="openProductModal(${p.id})">
                     <div class="min-w-0">
-                        <span class="text-xs font-semibold text-[#642444] dark:text-[#D97752]">${escapeHTML(p.category)}</span>
+                        <span class="text-xs font-semibold text-[#642444] dark:text-[#9B9890]">${escapeHTML(p.category)}</span>
                         <h3 class="font-bold text-[#0C0C14] dark:text-[#F1EFEA] line-clamp-2">${escapeHTML(p.name)}</h3>
                         <div class="text-xs text-slate-500 dark:text-[#9B9890] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
                     </div>
@@ -471,7 +471,7 @@ export function updateRazorpayBanner() {
             <div class="text-xs leading-relaxed">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-[#0C0C14] dark:text-[#F1EFEA]">Demo Simulated Checkout</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#642444]/20 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] text-[10px] font-bold">DEMO</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#642444]/20 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] text-[10px] font-bold">DEMO</span>
                 </div>
                 <p class="text-slate-600 dark:text-[#9B9890] mt-0.5">Demo Simulated Checkout (Add Razorpay keys on server to accept payments).</p>
             </div>`;
@@ -487,7 +487,7 @@ export function togglePaymentFields(method) {
         const active = input && input.value === method;
         label.classList.toggle("border-[#642444]", active);
         label.classList.toggle("bg-[#44142C]/10", active);
-        label.classList.toggle("dark:bg-[#35231C]", active);
+        label.classList.toggle("dark:bg-[#2B2B28]", active);
         label.classList.toggle("border-[#D6D6E2]", !active);
         label.classList.toggle("dark:border-[#2D2D2A]", !active);
     });

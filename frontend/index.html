@@ -195,7 +195,7 @@
             <div class="search-toolbar bg-white dark:bg-[#1C1C1A] border border-[#D5D5E0] dark:border-[#2D2D2A] rounded-xl px-3 sm:px-4 py-2.5 mb-4 flex flex-col gap-2 text-xs sm:text-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2.5">
                     <div class="flex items-center gap-2 min-w-0">
-                        <button id="mobile-filters-btn" onclick="toggleMobileFilters()" class="md:hidden press-scale min-h-[40px] px-3 py-1.5 rounded-lg border border-[#642444]/50 bg-[#44142C]/10 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0">
+                        <button id="mobile-filters-btn" onclick="toggleMobileFilters()" class="md:hidden press-scale min-h-[40px] px-3 py-1.5 rounded-lg border border-[#642444]/50 bg-[#44142C]/10 dark:bg-[#2B2B28] text-[#642444] dark:text-[#9B9890] font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0">
                             <span>☰ Filters</span>
                             <span id="mobile-filters-count" class="hidden bg-[#642444] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none">0</span>
                         </button>
@@ -226,7 +226,7 @@
                 <!-- Active Filter Chips Row (scrollable single row on mobile) -->
                 <div id="active-filter-bar" class="hidden items-center gap-2 min-w-0">
                     <div id="active-filter-chips" class="active-chips-row flex items-center gap-1.5 min-w-0 flex-1"></div>
-                    <button type="button" onclick="resetFilters()" class="shrink-0 text-[11px] font-bold text-[#642444] dark:text-[#D97752] hover:underline whitespace-nowrap cursor-pointer px-1 py-1">Clear all</button>
+                    <button type="button" onclick="resetFilters()" class="shrink-0 text-[11px] font-bold text-[#642444] dark:text-[#9B9890] hover:underline whitespace-nowrap cursor-pointer px-1 py-1">Clear all</button>
                 </div>
             </div>
 
@@ -241,7 +241,7 @@
                         <button type="button" onclick="closeMobileFilters()" aria-label="Close filters" class="w-10 h-10 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
                     </div>
                     <div id="clear-filters-wrap" class="hidden pb-3 border-b border-[#D5D5E0] dark:border-[#2D2D2A]">
-                        <button onclick="resetFilters()" class="text-xs font-bold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">✕ Clear all filters</button>
+                        <button onclick="resetFilters()" class="text-xs font-bold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">✕ Clear all filters</button>
                     </div>
 
                     <!-- 1. Categories (Disjunctive Faceted Checkboxes) -->
@@ -265,7 +265,7 @@
                         </div>
                         <div class="flex items-center justify-between text-xs mb-1">
                             <span class="text-slate-500 dark:text-[#737069]">Max:</span>
-                            <span id="price-range-label" class="font-bold text-[#642444] dark:text-[#D97752] tabular-nums">₹25,000</span>
+                            <span id="price-range-label" class="font-bold text-[#642444] dark:text-[#9B9890] tabular-nums">₹25,000</span>
                         </div>
                         <input id="price-range" type="range" min="500" max="25000" step="100" value="25000" oninput="setMaxPrice(this.value)" class="w-full accent-[#642444] cursor-pointer">
                     </div>
@@ -377,7 +377,7 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Shopping Cart</h1>
                     <p id="cart-subtitle" class="text-slate-500 dark:text-[#9B9890] text-sm mt-1"></p>
                 </div>
-                <button onclick="navigate('home')" class="text-[#642444] dark:text-[#D97752] hover:underline font-semibold text-sm cursor-pointer">
+                <button onclick="navigate('home')" class="text-[#642444] dark:text-[#9B9890] hover:underline font-semibold text-sm cursor-pointer">
                     ← Continue Shopping
                 </button>
             </div>
@@ -410,9 +410,9 @@
                             <button type="button" onclick="applyCoupon()" class="px-4 py-2 rounded-xl bg-[#44142C] hover:bg-[#642444] text-white text-xs font-bold cursor-pointer shrink-0">Apply</button>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="applyCouponCode('SAVE10')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-[#642444] dark:text-[#D97752] cursor-pointer">SAVE10</button>
-                            <button type="button" onclick="applyCouponCode('WELCOME200')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-[#642444] dark:text-[#D97752] cursor-pointer">WELCOME200</button>
-                            <button type="button" onclick="applyCouponCode('FLASH15')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-[#642444] dark:text-[#D97752] cursor-pointer">FLASH15</button>
+                            <button type="button" onclick="applyCouponCode('SAVE10')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-[#642444] dark:text-[#9B9890] cursor-pointer">SAVE10</button>
+                            <button type="button" onclick="applyCouponCode('WELCOME200')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-[#642444] dark:text-[#9B9890] cursor-pointer">WELCOME200</button>
+                            <button type="button" onclick="applyCouponCode('FLASH15')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-[#642444] dark:text-[#9B9890] cursor-pointer">FLASH15</button>
                         </div>
                         <div id="coupon-msg" class="text-xs min-h-[1rem]"></div>
                     </div>
@@ -430,7 +430,7 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Checkout &amp; Payment</h1>
                     <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Complete shipping details and pay securely</p>
                 </div>
-                <button onclick="navigate('cart')" class="text-[#642444] dark:text-[#D97752] hover:underline font-semibold text-sm cursor-pointer">
+                <button onclick="navigate('cart')" class="text-[#642444] dark:text-[#9B9890] hover:underline font-semibold text-sm cursor-pointer">
                     ← Back to Cart
                 </button>
             </div>
@@ -444,7 +444,7 @@
                                 <span class="w-6 h-6 rounded-full bg-[#642444] text-[#D9B06C] text-xs font-extrabold flex items-center justify-center">1</span>
                                 Delivery Address
                             </h2>
-                            <button type="button" onclick="openAuthModal()" id="checkout-login-hint" class="text-xs font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">
+                            <button type="button" onclick="openAuthModal()" id="checkout-login-hint" class="text-xs font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">
                                 Login to auto-fill
                             </button>
                         </div>
@@ -480,7 +480,7 @@
                         </h2>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
-                            <label class="payment-option flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-[#642444] bg-[#44142C]/10 dark:bg-[#35231C] cursor-pointer">
+                            <label class="payment-option flex items-center gap-2.5 p-3.5 rounded-xl border-2 border-[#642444] bg-[#44142C]/10 dark:bg-[#2B2B28] cursor-pointer">
                                 <input type="radio" name="paymentMethod" value="Razorpay" checked onchange="togglePaymentFields('Razorpay')" class="accent-[#642444]">
                                 <div>
                                     <div class="font-bold text-sm text-[#0C0C14] dark:text-[#F1EFEA] flex items-center gap-1.5">
@@ -510,7 +510,7 @@
                         </div>
 
                         <!-- COD Note -->
-                        <div id="pay-fields-COD" class="hidden bg-[#E5A93B]/15 p-4 rounded-xl border border-[#D9B06C]/40 text-sm text-[#44142C] dark:text-[#D97752]">
+                        <div id="pay-fields-COD" class="hidden bg-[#E5A93B]/15 p-4 rounded-xl border border-[#D9B06C]/40 text-sm text-[#44142C] dark:text-[#9B9890]">
                             Pay via cash or UPI QR code when your order arrives at your doorstep.
                         </div>
                     </div>
@@ -539,7 +539,7 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">My Wishlist</h1>
                     <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Products you saved for later</p>
                 </div>
-                <button onclick="navigate('home')" class="text-[#642444] dark:text-[#D97752] hover:underline font-semibold text-sm cursor-pointer">
+                <button onclick="navigate('home')" class="text-[#642444] dark:text-[#9B9890] hover:underline font-semibold text-sm cursor-pointer">
                     ← Explore More
                 </button>
             </div>
@@ -553,7 +553,7 @@
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">My Orders &amp; Tracking</h1>
                     <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Track live order stages, print receipts, or cancel orders</p>
                 </div>
-                <button onclick="navigate('home')" class="text-[#642444] dark:text-[#D97752] hover:underline font-semibold text-sm cursor-pointer">
+                <button onclick="navigate('home')" class="text-[#642444] dark:text-[#9B9890] hover:underline font-semibold text-sm cursor-pointer">
                     ← Continue Shopping
                 </button>
             </div>
@@ -572,7 +572,7 @@
                 </div>
                 <div class="flex items-center gap-2.5">
                     <button onclick="openAdminModal()" class="btn-wine font-bold px-4 py-2 rounded-full text-xs sm:text-sm shadow cursor-pointer">+ Add Product</button>
-                    <button onclick="navigate('home')" class="text-[#642444] dark:text-[#D97752] hover:underline font-semibold text-sm cursor-pointer">
+                    <button onclick="navigate('home')" class="text-[#642444] dark:text-[#9B9890] hover:underline font-semibold text-sm cursor-pointer">
                         ← Storefront
                     </button>
                 </div>
@@ -583,7 +583,7 @@
         <!-- ==================== VIEW 8: POLICY & SUPPORT PAGES ==================== -->
         <div id="view-policy" class="app-view hidden view-fade py-8">
             <div class="max-w-3xl mx-auto">
-                <button onclick="navigate('home')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#642444] dark:text-[#D97752] hover:underline mb-5 cursor-pointer">
+                <button onclick="navigate('home')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#642444] dark:text-[#9B9890] hover:underline mb-5 cursor-pointer">
                     ← Back to Shop
                 </button>
                 <article id="policy-content" class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-6 sm:p-8 shadow-sm space-y-4 text-sm leading-relaxed text-slate-700 dark:text-[#F1EFEA]"></article>
@@ -796,10 +796,10 @@
                     <div id="adm-dropzone" role="button" tabindex="0" onclick="document.getElementById('adm-image-file')?.click()" onkeydown="if(event.key==='Enter'||event.key===' '){ event.preventDefault(); document.getElementById('adm-image-file')?.click(); }" ondragover="handleAdmDragOver(event)" ondragleave="handleAdmDragLeave(event)" ondrop="handleAdmDrop(event)" class="media-dropzone rounded-xl border-2 border-dashed border-[#D6D6E2] dark:border-[#3A3834] bg-white/80 dark:bg-[#1C1C1A]/85 px-4 py-4 text-center cursor-pointer transition">
                         <input id="adm-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple onchange="handleImageFileUpload(this)" class="hidden">
                         <div class="flex flex-col items-center gap-1">
-                            <svg class="w-6 h-6 text-[#642444] dark:text-[#D97752]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg class="w-6 h-6 text-[#642444] dark:text-[#9B9890]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/>
                             </svg>
-                            <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA]">Drag &amp; drop product photos here, or <span class="text-[#642444] dark:text-[#D97752] underline">click to browse</span></div>
+                            <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA]">Drag &amp; drop product photos here, or <span class="text-[#642444] dark:text-[#9B9890] underline">click to browse</span></div>
                             <div class="text-[11px] text-slate-500 dark:text-[#9B9890]">JPG, PNG, WebP, GIF, AVIF • Max 6 photos • Auto-optimized</div>
                         </div>
                     </div>
