@@ -224,7 +224,7 @@ export async function openSellerApplyModal() {
     const modal = document.getElementById("seller-apply-modal");
     const body = document.getElementById("seller-apply-modal-body");
     if (!modal || !body) return;
-    body.innerHTML = `<div class="text-sm text-slate-500 dark:text-[#9B9890] py-6 text-center">Loading seller status...</div>`;
+    body.innerHTML = `<div class="text-sm text-slate-500 dark:text-[#9E9EB3] py-6 text-center">Loading seller status...</div>`;
     modal.classList.remove("hidden");
 
     try {
@@ -232,7 +232,7 @@ export async function openSellerApplyModal() {
         const p = data.profile;
         const statusBanner = p
             ? p.status === "pending"
-                ? `<div class="mb-4 p-3 rounded-xl bg-[#E5A93B]/15 border border-[#D9B06C]/40 text-xs text-[#44142C] dark:text-[#9B9890] font-semibold">⏳ Pending Approval — Your application for <strong>${escapeHTML(p.store_name)}</strong> is awaiting founder review.</div>`
+                ? `<div class="mb-4 p-3 rounded-xl bg-[#E5A93B]/15 border border-[#D9B06C]/40 text-xs text-[#44142C] dark:text-[#D9B06C] font-semibold">⏳ Pending Approval — Your application for <strong>${escapeHTML(p.store_name)}</strong> is awaiting founder review.</div>`
                 : p.status === "rejected"
                     ? `<div class="mb-4 p-3 rounded-xl bg-[#E05263]/15 border border-[#E05263]/40 text-xs text-[#E05263] font-semibold">✕ Application Rejected — You can update your details below and re-apply.</div>`
                     : p.status === "suspended"
@@ -241,29 +241,29 @@ export async function openSellerApplyModal() {
             : "";
 
         body.innerHTML = `
-            <button onclick="closeSellerApplyModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] font-bold text-sm cursor-pointer">✕</button>
-            <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Become a Seller</h2>
-            <p class="text-xs text-slate-500 dark:text-[#9B9890] mt-1 mb-4">List your products on ShopEase (10% platform commission on completed sales).</p>
+            <button onclick="closeSellerApplyModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+            <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Become a Seller</h2>
+            <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">List your products on ShopEase (10% platform commission on completed sales).</p>
             ${statusBanner}
             ${p && p.status === "approved" ? `
                 <button onclick="closeSellerApplyModal(); navigate('admin');" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Seller Hub →</button>
             ` : `
             <form onsubmit="handleSellerApplySubmit(event)" class="space-y-3">
                 <div>
-                    <label for="seller-store-name" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Store Name *</label>
-                    <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="e.g. Kora Audio Studio" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label for="seller-store-name" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Store Name *</label>
+                    <input id="seller-store-name" required value="${escapeHTML(p?.store_name || "")}" placeholder="e.g. Kora Audio Studio" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div>
-                    <label for="seller-store-desc" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Business Description</label>
-                    <textarea id="seller-store-desc" rows="2" placeholder="Tell buyers what you sell..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">${escapeHTML(p?.description || "")}</textarea>
+                    <label for="seller-store-desc" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Business Description</label>
+                    <textarea id="seller-store-desc" rows="2" placeholder="Tell buyers what you sell..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">${escapeHTML(p?.description || "")}</textarea>
                 </div>
                 <div>
-                    <label for="seller-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Contact Phone *</label>
-                    <input id="seller-phone" required value="${escapeHTML(p?.phone || state.user.phone || "")}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label for="seller-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Contact Phone *</label>
+                    <input id="seller-phone" required value="${escapeHTML(p?.phone || state.user.phone || "")}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div>
-                    <label for="seller-pickup-address" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Business / Pickup Address *</label>
-                    <input id="seller-pickup-address" required value="${escapeHTML(p?.pickup_address || [state.user.street, state.user.city, state.user.pin].filter(Boolean).join(", "))}" placeholder="Street, City, Pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label for="seller-pickup-address" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Business / Pickup Address *</label>
+                    <input id="seller-pickup-address" required value="${escapeHTML(p?.pickup_address || [state.user.street, state.user.city, state.user.pin].filter(Boolean).join(", "))}" placeholder="Street, City, Pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">${p ? "Update Application" : "Submit Seller Application"}</button>
             </form>`}`;
@@ -528,10 +528,10 @@ export function renderResetPasswordView() {
     const el = document.getElementById("reset-password-content");
     if (!el) return;
     el.innerHTML = `
-        <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mb-1">Reset Password</h1>
-        <p class="text-sm text-slate-500 dark:text-[#9B9890] mb-5">We now use a quick 6-digit email OTP to verify your identity and update your password.</p>
+        <h1 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mb-1">Reset Password</h1>
+        <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mb-5">We now use a quick 6-digit email OTP to verify your identity and update your password.</p>
         <button type="button" onclick="switchAuthTab('forgot'); openAuthModal();" class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer">Open Password Reset OTP</button>
-        <button type="button" onclick="navigate('home')" class="mt-3 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">← Return Home</button>`;
+        <button type="button" onclick="navigate('home')" class="mt-3 w-full text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Return Home</button>`;
 }
 
 export async function handleResetPasswordSubmit(e, navigate) {
@@ -594,56 +594,56 @@ export function renderAuthModal() {
     if (state.user) {
         const initial = state.user.name.charAt(0).toUpperCase();
         body.innerHTML = `
-            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] font-bold text-sm cursor-pointer">✕</button>
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
             <div class="flex items-center gap-3.5 mb-5">
                 <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#44142C] to-[#642444] text-white text-2xl font-extrabold flex items-center justify-center shadow">${escapeHTML(initial)}</div>
                 <div>
-                    <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] flex items-center gap-2">${escapeHTML(state.user.name)}${isAdmin() ? `<span class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>` : ""}</h2>
-                    <p class="text-xs text-slate-500 dark:text-[#9B9890]">${escapeHTML(state.user.email)}</p>
+                    <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white flex items-center gap-2">${escapeHTML(state.user.name)}${isAdmin() ? `<span class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>` : ""}</h2>
+                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(state.user.email)}</p>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 mb-5">
-                <button onclick="closeAuthModal(); navigate('orders');" class="p-3 rounded-xl bg-[#E4E4EC]/60 dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-left hover:border-[#642444] cursor-pointer">
-                    <div class="text-xs text-slate-500 dark:text-[#9B9890]">Orders</div>
-                    <div class="text-lg font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${state.orders.length}</div>
+                <button onclick="closeAuthModal(); navigate('orders');" class="p-3 rounded-xl bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-left hover:border-[#642444] cursor-pointer">
+                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">Orders</div>
+                    <div class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${state.orders.length}</div>
                 </button>
-                <button onclick="closeAuthModal(); navigate('wishlist');" class="p-3 rounded-xl bg-[#E4E4EC]/60 dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-left hover:border-[#642444] cursor-pointer">
-                    <div class="text-xs text-slate-500 dark:text-[#9B9890]">Wishlist</div>
-                    <div class="text-lg font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${state.wishlist.length}</div>
+                <button onclick="closeAuthModal(); navigate('wishlist');" class="p-3 rounded-xl bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-left hover:border-[#642444] cursor-pointer">
+                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">Wishlist</div>
+                    <div class="text-lg font-extrabold text-[#0C0C14] dark:text-white">${state.wishlist.length}</div>
                 </button>
             </div>
             ${(state.user.role || "customer") === "customer" ? `
-            <button type="button" onclick="closeAuthModal(); openSellerApplyModal();" class="mb-4 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#2B2B28] border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#9B9890] hover:text-white text-xs font-bold transition cursor-pointer">
+            <button type="button" onclick="closeAuthModal(); openSellerApplyModal();" class="mb-4 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-xs font-bold transition cursor-pointer">
                 🏪 Become a Seller on ShopEase
             </button>` : ""}
             <form onsubmit="handleSaveProfile(event)" class="space-y-3">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Saved Delivery Details</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Saved Delivery Details</h3>
                 <div class="grid grid-cols-2 gap-2.5">
                     <div>
-                        <label for="prof-name" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Full Name *</label>
-                        <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="w-full px-3 py-2 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <label for="prof-name" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Full Name *</label>
+                        <input id="prof-name" required value="${escapeHTML(state.user.name)}" placeholder="Full Name" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     </div>
                     <div>
-                        <label for="prof-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Phone Number</label>
-                        <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="w-full px-3 py-2 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <label for="prof-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Phone Number</label>
+                        <input id="prof-phone" value="${escapeHTML(state.user.phone)}" placeholder="10-digit Phone" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     </div>
                 </div>
                 <div>
-                    <label for="prof-email" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Email *</label>
-                    <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label for="prof-email" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email *</label>
+                    <input id="prof-email" required type="email" value="${escapeHTML(state.user.email)}" placeholder="Email" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div>
-                    <label for="prof-street" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Street Address</label>
-                    <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label for="prof-street" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Street Address</label>
+                    <input id="prof-street" value="${escapeHTML(state.user.street)}" placeholder="Street Address" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                     <div>
-                        <label for="prof-city" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">City</label>
-                        <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="w-full px-3 py-2 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <label for="prof-city" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">City</label>
+                        <input id="prof-city" value="${escapeHTML(state.user.city)}" placeholder="City" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     </div>
                     <div>
-                        <label for="prof-pin" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Pincode</label>
-                        <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="w-full px-3 py-2 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <label for="prof-pin" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Pincode</label>
+                        <input id="prof-pin" value="${escapeHTML(state.user.pin)}" placeholder="Pincode" class="w-full px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                     </div>
                 </div>
                 <div class="flex gap-2.5 pt-2">
@@ -659,22 +659,22 @@ export function renderAuthModal() {
             ? `<div role="alert" class="mb-3.5 rounded-xl border border-[#E05263]/50 bg-[#E05263]/12 px-3.5 py-2.5 text-xs font-medium text-[#B42336] dark:text-[#FCA5A5]">${escapeHTML(resetOtpState.error)}</div>`
             : "";
         const stepPills = [1, 2, 3].map((n) => `
-            <span class="h-1.5 flex-1 rounded-full ${n <= resetOtpState.step ? "bg-[#642444] dark:bg-[#2B2B28]" : "bg-[#D6D6E2] dark:bg-white/15"}"></span>
+            <span class="h-1.5 flex-1 rounded-full ${n <= resetOtpState.step ? "bg-[#642444] dark:bg-[#D9B06C]" : "bg-[#D6D6E2] dark:bg-white/15"}"></span>
         `).join("");
 
         let stepHtml = "";
         if (resetOtpState.step === 1) {
             stepHtml = `
                 <div class="mb-4">
-                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Reset Password</h2>
-                    <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Enter your registered email and we'll send a 6-digit verification code.</p>
+                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Reset Password</h2>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter your registered email and we'll send a 6-digit verification code.</p>
                 </div>
                 <div class="flex gap-1.5 mb-5">${stepPills}</div>
                 ${errHtml}
                 <form onsubmit="handleForgotPassword(event)" class="space-y-3.5">
                     <div>
-                        <label for="forgot-email" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Email Address</label>
-                        <input id="forgot-email" required type="email" value="${escapeHTML(resetOtpState.email)}" placeholder="you@example.com" class="w-full min-h-[44px] px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
+                        <label for="forgot-email" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
+                        <input id="forgot-email" required type="email" value="${escapeHTML(resetOtpState.email)}" placeholder="you@example.com" class="w-full min-h-[44px] px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
                     </div>
                     <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
                         ${resetOtpState.busy ? `<span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>Sending OTP...</span>` : "Send OTP"}
@@ -684,20 +684,20 @@ export function renderAuthModal() {
             const digits = resetOtpState.otp.padEnd(6, " ").split("");
             stepHtml = `
                 <div class="mb-4">
-                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Enter Verification Code</h2>
-                    <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Enter the 6-digit code sent to <strong class="text-[#0C0C14] dark:text-[#F1EFEA] break-all">${escapeHTML(resetOtpState.email)}</strong>. <button type="button" onclick="resetForgotOtpFlow(1)" class="text-[#642444] dark:text-[#9B9890] font-semibold hover:underline cursor-pointer">Change email</button></p>
+                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Enter Verification Code</h2>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Enter the 6-digit code sent to <strong class="text-[#0C0C14] dark:text-white break-all">${escapeHTML(resetOtpState.email)}</strong>. <button type="button" onclick="resetForgotOtpFlow(1)" class="text-[#642444] dark:text-[#D9B06C] font-semibold hover:underline cursor-pointer">Change email</button></p>
                 </div>
                 <div class="flex gap-1.5 mb-5">${stepPills}</div>
                 ${errHtml}
                 <form onsubmit="handleVerifyResetOtp(event)" class="space-y-4">
                     <div class="grid grid-cols-6 gap-2" aria-label="6-digit OTP code">
                         ${digits.map((ch, idx) => `
-                            <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="${idx === 0 ? "one-time-code" : "off"}" maxlength="1" value="${ch.trim()}" aria-label="OTP digit ${idx + 1}" class="otp-digit-input w-full h-12 rounded-xl border border-[#D6D6E2] dark:border-[#3A3834] bg-white dark:bg-[#262623] text-center font-mono text-lg font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444] focus:ring-2 focus:ring-[#642444]/30">
+                            <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="${idx === 0 ? "one-time-code" : "off"}" maxlength="1" value="${ch.trim()}" aria-label="OTP digit ${idx + 1}" class="otp-digit-input w-full h-12 rounded-xl border border-[#D6D6E2] dark:border-white/20 bg-white dark:bg-[#1E1E2E] text-center font-mono text-lg font-extrabold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] focus:ring-2 focus:ring-[#642444]/30">
                         `).join("")}
                     </div>
                     <div class="flex items-center justify-between text-xs">
-                        <span id="otp-expiry-countdown" class="text-slate-500 dark:text-[#9B9890] font-medium tabular-nums">Code expires in 10:00</span>
-                        <button id="otp-resend-btn" type="button" onclick="handleResendResetOtp()" class="font-bold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">Resend OTP</button>
+                        <span id="otp-expiry-countdown" class="text-slate-500 dark:text-[#9E9EB3] font-medium tabular-nums">Code expires in 10:00</span>
+                        <button id="otp-resend-btn" type="button" onclick="handleResendResetOtp()" class="font-bold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Resend OTP</button>
                     </div>
                     <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
                         ${resetOtpState.busy ? `<span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>Verifying...</span>` : "Verify Code"}
@@ -706,24 +706,24 @@ export function renderAuthModal() {
         } else {
             stepHtml = `
                 <div class="mb-4">
-                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Create New Password</h2>
-                    <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Code verified for <strong class="text-[#0C0C14] dark:text-[#F1EFEA] break-all">${escapeHTML(resetOtpState.email)}</strong>. Set a strong new password.</p>
+                    <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">Create New Password</h2>
+                    <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Code verified for <strong class="text-[#0C0C14] dark:text-white break-all">${escapeHTML(resetOtpState.email)}</strong>. Set a strong new password.</p>
                 </div>
                 <div class="flex gap-1.5 mb-5">${stepPills}</div>
                 ${errHtml}
                 <form onsubmit="handleResetPasswordSubmit(event)" class="space-y-3.5">
                     <div>
-                        <label for="reset-new-password" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">New Password</label>
+                        <label for="reset-new-password" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">New Password</label>
                         <div class="relative">
-                            <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
-                            <button type="button" onclick="togglePasswordVisibility('reset-new-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#9B9890] cursor-pointer">Show</button>
+                            <input id="reset-new-password" required type="password" minlength="6" placeholder="At least 6 characters" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            <button type="button" onclick="togglePasswordVisibility('reset-new-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Show</button>
                         </div>
                     </div>
                     <div>
-                        <label for="reset-confirm-password" class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Confirm New Password</label>
+                        <label for="reset-confirm-password" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Confirm New Password</label>
                         <div class="relative">
-                            <input id="reset-confirm-password" required type="password" minlength="6" placeholder="Re-enter new password" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
-                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#9B9890] cursor-pointer">Show</button>
+                            <input id="reset-confirm-password" required type="password" minlength="6" placeholder="Re-enter new password" class="w-full min-h-[44px] pl-3.5 pr-16 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            <button type="button" onclick="togglePasswordVisibility('reset-confirm-password', this)" aria-label="Show password" class="absolute right-2 top-1/2 -translate-y-1/2 min-h-[34px] px-2 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Show</button>
                         </div>
                     </div>
                     <button type="submit" ${resetOtpState.busy ? "disabled" : ""} class="w-full min-h-[44px] btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-2 ${resetOtpState.busy ? "opacity-75 cursor-not-allowed" : ""}">
@@ -733,9 +733,9 @@ export function renderAuthModal() {
         }
 
         body.innerHTML = `
-            <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+            <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
             ${stepHtml}
-            <button type="button" onclick="switchAuthTab('login')" class="mt-4 w-full min-h-[36px] text-center text-xs font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">← Back to Sign In</button>`;
+            <button type="button" onclick="switchAuthTab('login')" class="mt-4 w-full min-h-[36px] text-center text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">← Back to Sign In</button>`;
 
         if (resetOtpState.step === 2) {
             wireOtpDigitInputs();
@@ -746,58 +746,58 @@ export function renderAuthModal() {
 
     const isSignup = state.authTab === "signup";
     const loginBanner = !isSignup && resetOtpState.loginSuccessBanner
-        ? `<div role="status" class="mb-4 rounded-xl border border-[#2ECC8B]/40 bg-[#2ECC8B]/15 px-3.5 py-2.5 text-xs font-semibold text-[#0F7650] dark:text-[#8DA67A]">✔ ${escapeHTML(resetOtpState.loginSuccessBanner)}</div>`
+        ? `<div role="status" class="mb-4 rounded-xl border border-[#2ECC8B]/40 bg-[#2ECC8B]/15 px-3.5 py-2.5 text-xs font-semibold text-[#0F7650] dark:text-[#2ECC8B]">✔ ${escapeHTML(resetOtpState.loginSuccessBanner)}</div>`
         : "";
     const prefillEmail = !isSignup ? (resetOtpState.loginPrefillEmail || "") : "";
     body.innerHTML = `
-        <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+        <button onclick="closeAuthModal()" aria-label="Close modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
         <div class="mb-5">
-            <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${isSignup ? "Create Account" : "Welcome Back"}</h2>
-            <p class="text-slate-500 dark:text-[#9B9890] text-sm mt-1">Accounts are stored securely.</p>
+            <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white">${isSignup ? "Create Account" : "Welcome Back"}</h2>
+            <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Accounts are stored securely.</p>
         </div>
         ${loginBanner}
-        <div class="grid grid-cols-2 bg-[#E4E4EC] dark:bg-[#262623] p-1 rounded-xl mb-5 text-sm font-semibold">
-            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#2B2B28] text-[#642444] dark:text-[#F1EFEA] shadow-sm" : "text-slate-500 dark:text-[#9B9890]"}">Login</button>
-            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#2B2B28] text-[#642444] dark:text-[#F1EFEA] shadow-sm" : "text-slate-500 dark:text-[#9B9890]"}">Sign Up</button>
+        <div class="grid grid-cols-2 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 rounded-xl mb-5 text-sm font-semibold">
+            <button onclick="switchAuthTab('login')" class="py-2 rounded-lg transition cursor-pointer ${!isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Login</button>
+            <button onclick="switchAuthTab('signup')" class="py-2 rounded-lg transition cursor-pointer ${isSignup ? "bg-white dark:bg-[#642444] text-[#642444] dark:text-white shadow-sm" : "text-slate-500 dark:text-[#9E9EB3]"}">Sign Up</button>
         </div>
         <form onsubmit="handleAuthSubmit(event)" class="space-y-3.5">
             ${isSignup ? `
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Full Name</label>
-                    <input id="auth-name" required type="text" placeholder="e.g. Priya Nair" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Full Name</label>
+                    <input id="auth-name" required type="text" placeholder="e.g. Priya Nair" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Mobile Number</label>
-                    <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Mobile Number</label>
+                    <input id="auth-phone" type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
                 </div>` : ""}
             <div>
-                <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA] mb-1">Email Address</label>
-                <input id="auth-email" required type="email" value="${escapeHTML(prefillEmail)}" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Email Address</label>
+                <input id="auth-email" required type="email" value="${escapeHTML(prefillEmail)}" placeholder="you@example.com" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
             <div>
                 <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#F1EFEA]">Password</label>
-                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#9B9890] hover:underline cursor-pointer">Forgot password?</button>` : ""}
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC]">Password</label>
+                    ${!isSignup ? `<button type="button" onclick="switchAuthTab('forgot')" class="text-[11px] font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Forgot password?</button>` : ""}
                 </div>
-                <input id="auth-password" required type="password" minlength="${isSignup ? "6" : "4"}" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl text-sm outline-none focus:border-[#642444]">
+                <input id="auth-password" required type="password" minlength="${isSignup ? "6" : "4"}" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
             </div>
             <button type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm transition cursor-pointer">
                 ${isSignup ? "Create Account" : "Sign In"}
             </button>
         </form>
         <div class="relative my-5 text-center">
-            <div class="border-t border-[#D6D6E2] dark:border-[#2D2D2A]"></div>
-            <span class="bg-white dark:bg-[#1C1C1A] px-3 text-xs text-slate-500 dark:text-[#9B9890] relative -top-2.5">or continue with</span>
+            <div class="border-t border-[#D6D6E2] dark:border-white/10"></div>
+            <span class="bg-white dark:bg-[#151522] px-3 text-xs text-slate-500 dark:text-[#9E9EB3] relative -top-2.5">or continue with</span>
         </div>
         <div id="google-signin-btn-wrap" class="${isGoogleAuthEnabled() ? "" : "hidden"} mb-2.5 flex flex-col items-center">
             <div id="google-signin-btn-slot" class="w-full max-w-[360px] flex justify-center min-h-[44px]"></div>
             <div id="google-auth-error" role="alert" class="hidden mt-2 w-full rounded-xl border border-[#E05263]/50 bg-[#E05263]/12 px-3 py-2 text-xs font-medium text-[#B42336] dark:text-[#FCA5A5]"></div>
         </div>
-        <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#F1EFEA] transition cursor-pointer">
+        <button onclick="loginDemoUser()" class="w-full py-2.5 rounded-xl border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-sm font-semibold text-[#0C0C14] dark:text-[#E4E4EC] transition cursor-pointer">
             ⚡ 1-Click Demo User Login
         </button>
         ${config.demoAdminEnabled ? `
-        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#2B2B28] border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#9B9890] hover:text-white text-sm font-semibold transition cursor-pointer">
+        <button onclick="loginDemoAdmin()" class="mt-2.5 w-full py-2.5 rounded-xl bg-[#44142C]/15 dark:bg-[#44142C]/60 border border-[#642444] hover:bg-[#642444] text-[#642444] dark:text-[#D9B06C] hover:text-white text-sm font-semibold transition cursor-pointer">
             🛡️ 1-Click Demo Admin Login
         </button>` : ""}`;
     if (isGoogleAuthEnabled()) {
