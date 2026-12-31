@@ -1,9 +1,28 @@
 import json
+import re
 from flask import Blueprint, jsonify, request
 from auth_utils import get_current_user, require_admin, require_auth, require_seller_or_admin
 from db import get_db, serialize_seller_profile
 
 sellers_bp = Blueprint("sellers", __name__)
+
+FSSAI_PATTERN = re.compile(r"^\d{14}$")
+
+
+def _normalize_bool_int(val, default=1):
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return 1 if val else 0
+    if isinstance(val, (int, float)):
+        return 1 if val else 0
+    if isinstance(val, str):
+        lowered = val.strip().lower()
+        if lowered in ("1", "true", "yes", "on"):
+            return 1
+        if lowered in ("0", "false", "no", "off"):
+            return 0
+    return default
 
 
 @sellers_bp.route("/api/seller/apply", methods=["POST"])
@@ -15,6 +34,15 @@ def apply_seller():
     description = (data.get("description") or "").strip()
     phone = (data.get("phone") or "").strip()
     pickup_address = (data.get("pickup_address") or "").strip()
+
+    sells_groceries = _normalize_bool_int(data.get("sells_groceries"), default=1) if "sells_groceries" in data else 1
+    raw_fssai = data.get("fssai_number")
+    fssai_number = "" if raw_fssai is None else str(raw_fssai).strip()
+    if fssai_number:
+        fssai_clean = re.sub(r"[\s-]+", "", fssai_number)
+        if not FSSAI_PATTERN.match(fssai_clean):
+            return jsonify({"error": "FSSAI number must be exactly 14 digits"}), 400
+        fssai_number = fssai_clean
 
     if not store_name or not phone or not pickup_address:
         return jsonify({"error": "Store name, phone, and pickup address are required"}), 400
@@ -28,18 +56,18 @@ def apply_seller():
         db.execute(
             """
             UPDATE seller_profiles
-            SET store_name = ?, description = ?, phone = ?, pickup_address = ?, status = 'pending', reviewed_at = NULL
+            SET store_name = ?, description = ?, phone = ?, pickup_address = ?, sells_groceries = ?, fssai_number = ?, status = 'pending', reviewed_at = NULL
             WHERE user_id = ?
             """,
-            (store_name, description, phone, pickup_address, user["id"]),
+            (store_name, description, phone, pickup_address, sells_groceries, fssai_number, user["id"]),
         )
     else:
         db.execute(
             """
-            INSERT INTO seller_profiles (user_id, store_name, description, phone, pickup_address, status, commission_rate)
-            VALUES (?, ?, ?, ?, ?, 'pending', 10.0)
+            INSERT INTO seller_profiles (user_id, store_name, description, phone, pickup_address, sells_groceries, fssai_number, status, commission_rate)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 10.0)
             """,
-            (user["id"], store_name, description, phone, pickup_address),
+            (user["id"], store_name, description, phone, pickup_address, sells_groceries, fssai_number),
         )
     db.commit()
     profile = db.execute("SELECT * FROM seller_profiles WHERE user_id = ?", (user["id"],)).fetchone()

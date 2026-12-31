@@ -13,14 +13,42 @@ export const config = {
     flashSaleEndsAt: ""
 };
 
+export const MALL_CATEGORIES = [
+    "Electronics",
+    "Wearables",
+    "Footwear",
+    "Accessories",
+    "Home"
+];
+
+export const MINUTES_CATEGORIES = [
+    "Fruits & Vegetables",
+    "Dairy & Eggs",
+    "Staples & Grains",
+    "Snacks & Beverages",
+    "Household"
+];
+
+function getInitialStoreSection() {
+    try {
+        const saved = localStorage.getItem("shopease_store_section");
+        if (saved === "mall" || saved === "minutes") return saved;
+    } catch {
+        // ignore storage errors
+    }
+    return "mall";
+}
+
 export const state = {
     products: [],
+    sectionProducts: [],
     orders: [],
     user: null,
     cart: JSON.parse(localStorage.getItem("shopease_cart") || "[]"),
     wishlist: JSON.parse(localStorage.getItem("shopease_wishlist") || "[]"),
     authTab: "login",
     coupon: null,
+    storeSection: getInitialStoreSection(),
     searchQuery: "",
     category: "All",
     categories: [],

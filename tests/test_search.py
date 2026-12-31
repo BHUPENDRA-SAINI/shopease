@@ -114,11 +114,11 @@ def test_search_relevance_ranking_and_partial_prefix(app, client):
     assert data["total"] == 3
     assert data["applied_filters"]["sort"] == "relevance"
 
-    # Partial/prefix matching: "lap" matches "Laptop"
-    lap_res = client.get("/api/products/search?q=lap")
-    assert lap_res.status_code == 200
-    lap_items = lap_res.get_json()["items"]
-    assert any("laptop" in p["name"].lower() for p in lap_items)
+    # Partial/prefix matching: "bas" matches "Basmati"
+    bas_res = client.get("/api/products/search?q=bas")
+    assert bas_res.status_code == 200
+    bas_items = bas_res.get_json()["items"]
+    assert any("basmati" in p["name"].lower() for p in bas_items)
 
 
 def test_search_multicategory_price_rating_stock_and_sorting(app, client):
@@ -208,16 +208,16 @@ def test_search_pagination_and_contract(client):
         "applied_filters",
         "facets",
     }
-    assert d1["total"] == 28
+    assert d1["total"] == 64
     assert d1["per_page"] == 10
     assert d1["page"] == 1
-    assert d1["total_pages"] == math.ceil(28 / 10) == 3
+    assert d1["total_pages"] == math.ceil(64 / 10) == 7
     assert len(d1["items"]) == 10
     assert d1["applied_filters"]["sort"] == "newest"
 
-    d3 = client.get("/api/products/search?per_page=10&page=3").get_json()
-    assert len(d3["items"]) == 8
-    assert d3["page"] == 3
+    d3 = client.get("/api/products/search?per_page=10&page=7").get_json()
+    assert len(d3["items"]) == 4
+    assert d3["page"] == 7
 
     # per_page capped at 48
     capped = client.get("/api/products/search?per_page=200").get_json()

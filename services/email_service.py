@@ -1,5 +1,6 @@
 """Transactional HTTPS email delivery service for ShopEase (Brevo primary, Resend optional)."""
 
+import html
 import json
 import logging
 import re
@@ -187,3 +188,189 @@ def send_password_reset_otp_email(to_email, otp):
     logger.info("[DEV OTP] %s -> %s", to_email, otp)
     print(f"[DEV OTP] {to_email} -> {otp}", flush=True)
     return True, None, 200
+
+
+def render_ops_digest_email(digest_date, metrics, digest_output, mode_label="AI Brief"):
+    """Build branded, escaped HTML and plain-text email bodies for the Daily Ops Digest.
+
+    Returns (subject, html_body, text_body). Never includes PII.
+    """
+    m = metrics if isinstance(metrics, dict) else {}
+    out = digest_output if isinstance(digest_output, dict) else {}
+    orders = m.get("orders") if isinstance(m.get("orders"), dict) else {}
+    inv = m.get("inventory") if isinstance(m.get("inventory"), dict) else {}
+    sellers = m.get("sellers") if isinstance(m.get("sellers"), dict) else {}
+    returns = m.get("returns") if isinstance(m.get("returns"), dict) else {}
+    ai_ops = m.get("ai_ops") if isinstance(m.get("ai_ops"), dict) else {}
+
+    safe_date = str(digest_date or "").strip() or "Today"
+    subject = f"ShopEase Daily Ops Digest — {safe_date}"
+
+    headline = str(out.get("headline") or f"Daily Ops Brief — {safe_date}")
+    summary = str(out.get("executive_summary") or "")
+    priorities = [str(x) for x in (out.get("top_priorities") or [])]
+    alerts = [str(x) for x in (out.get("risk_alerts") or [])]
+    actions = [str(x) for x in (out.get("recommended_actions") or [])]
+    notes = str(out.get("notes") or "")
+
+    rev_24h = int(orders.get("revenue_24h") or 0)
+    total_orders = int(orders.get("total_24h") or 0)
+    cod_cnt = int(orders.get("cod_count_24h") or 0)
+    prepaid_cnt = int(orders.get("prepaid_count_24h") or 0)
+    pending_sellers = int(sellers.get("pending_applications") or 0)
+    missing_fssai = int(sellers.get("grocery_missing_fssai_count") or 0)
+    open_returns = int(returns.get("open_returns_count") or 0)
+    mall_low = int(inv.get("mall_low_stock_count") or 0)
+    min_low = int(inv.get("minutes_low_stock_count") or 0)
+    perish_low = int(inv.get("perishable_low_stock_count") or 0)
+    pending_ai = int(ai_ops.get("pending_review_count") or 0)
+    spend_today = float(ai_ops.get("daily_cost_usd") or 0.0)
+    spend_cap = float(ai_ops.get("daily_cost_cap_usd") or 0.0)
+
+    kpis = [
+        ("24h Revenue", f"₹{rev_24h:,}"),
+        ("Total Orders (24h)", str(total_orders)),
+        ("COD vs Prepaid", f"{cod_cnt} COD / {prepaid_cnt} Prepaid"),
+        ("Pending Sellers / FSSAI Gaps", f"{pending_sellers} pending / {missing_fssai} missing FSSAI"),
+        ("Open Returns", str(open_returns)),
+        ("Low Stock (Mall / Minutes)", f"Mall: {mall_low} / Minutes: {min_low} ({perish_low} perishable)"),
+        ("Pending AI Queue", str(pending_ai)),
+        ("AI Spend Today vs Cap", f"${spend_today:.4f} / ${spend_cap:.2f}"),
+    ]
+
+    esc = lambda v: html.escape(str(v), quote=True)
+
+    kpi_rows_html = "".join(
+        "<tr>"
+        f"<td style='padding:10px 12px;border-bottom:1px solid #E4E4EC;font-size:13px;color:#475569;font-weight:600;'>{esc(k)}</td>"
+        f"<td style='padding:10px 12px;border-bottom:1px solid #E4E4EC;font-size:13px;color:#0C0C14;font-weight:700;text-align:right;'>{esc(v)}</td>"
+        "</tr>"
+        for k, v in kpis
+    )
+
+    def _html_list_section(title, items, accent_color, empty_text=None):
+        if not items:
+            if not empty_text:
+                return ""
+            return (
+                "<div style='margin-top:20px;'>"
+                f"<div style='font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:{accent_color};margin-bottom:8px;'>{esc(title)}</div>"
+                f"<p style='margin:0;font-size:13px;color:#64748B;'>{esc(empty_text)}</p>"
+                "</div>"
+            )
+        li_html = "".join(
+            f"<li style='margin:0 0 6px;font-size:13px;line-height:1.5;color:#1E293B;'>{esc(it)}</li>"
+            for it in items
+        )
+        return (
+            "<div style='margin-top:20px;'>"
+            f"<div style='font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:{accent_color};margin-bottom:8px;'>{esc(title)}</div>"
+            f"<ul style='margin:0;padding-left:18px;'>{li_html}</ul>"
+            "</div>"
+        )
+
+    notes_html = (
+        f"<p style='margin:18px 0 0;padding:12px 14px;border-radius:10px;background:#F4F4F8;font-size:12px;line-height:1.5;color:#475569;'>"
+        f"<strong>Notes:</strong> {esc(notes)}</p>"
+        if notes
+        else ""
+    )
+
+    html_body = (
+        "<!DOCTYPE html>"
+        "<html lang='en'><body style='margin:0;padding:20px;background:#E4E4EC;"
+        "font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#0C0C14;'>"
+        "<div style='max-width:600px;margin:0 auto;background:#FFFFFF;border-radius:16px;"
+        "overflow:hidden;border:1px solid #D6D6E2;'>"
+        "<div style='background:linear-gradient(135deg,#0C0C14 0%,#44142C 55%,#642444 100%);"
+        "padding:24px;'>"
+        "<div style='font-size:11px;color:#D9B06C;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;'>"
+        f"ShopEase Ops Desk • {esc(mode_label)} • {esc(safe_date)}</div>"
+        f"<h1 style='margin:8px 0 0;font-size:20px;line-height:1.3;font-weight:800;color:#FFFFFF;'>{esc(headline)}</h1>"
+        "</div>"
+        "<div style='padding:24px;'>"
+        f"<p style='margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;'>{esc(summary)}</p>"
+        "<table role='presentation' style='width:100%;border-collapse:collapse;border:1px solid #E4E4EC;border-radius:10px;overflow:hidden;'>"
+        f"{kpi_rows_html}"
+        "</table>"
+        + _html_list_section("Top Priorities", priorities, "#642444")
+        + _html_list_section("Risk Alerts", alerts, "#B91C1C", empty_text="No critical risk alerts in this window.")
+        + _html_list_section("Recommended Actions", actions, "#0F7650")
+        + notes_html
+        + "<p style='margin:22px 0 0;font-size:11px;color:#94A3B8;text-align:center;'>"
+        "Automated non-PII operations brief from ShopEase Mall &amp; Minutes AI Ops Desk."
+        "</p>"
+        "</div></div></body></html>"
+    )
+
+    text_lines = [
+        subject,
+        f"Mode: {mode_label}",
+        "",
+        headline,
+        summary,
+        "",
+        "Key KPIs:",
+        *[f"- {k}: {v}" for k, v in kpis],
+        "",
+        "Top Priorities:",
+        *([f"- {p}" for p in priorities] or ["- None"]),
+        "",
+        "Risk Alerts:",
+        *([f"- {a}" for a in alerts] or ["- No critical risk alerts in this window."]),
+        "",
+        "Recommended Actions:",
+        *([f"- {a}" for a in actions] or ["- None"]),
+    ]
+    if notes:
+        text_lines.extend(["", f"Notes: {notes}"])
+    text_body = "\n".join(text_lines)
+
+    return subject, html_body, text_body
+
+
+def send_ops_digest_email(to_email, subject, html_body, text_body):
+    """Send the Daily Ops Digest email via Brevo (primary) or Resend (optional).
+
+    Returns (ok: bool, error_message: str | None, status_code: int).
+    """
+    target = (to_email or "").strip()
+    if not target or "@" not in target:
+        return False, "Recipient email is not configured.", 400
+
+    cfg = get_email_config()
+    if cfg["provider"] == "brevo":
+        if not cfg["configured"]:
+            return False, "Email service is not configured on the server. Set BREVO_API_KEY and MAIL_FROM_EMAIL.", 503
+        payload = {
+            "sender": {"name": cfg["from_name"], "email": cfg["from_email"]},
+            "to": [{"email": target}],
+            "subject": subject,
+            "htmlContent": html_body,
+            "textContent": text_body,
+        }
+        headers = {
+            "api-key": cfg["api_key"],
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        return _post_json(BREVO_EMAIL_URL, headers, payload, cfg["api_key"])
+
+    if cfg["provider"] == "resend":
+        if not cfg["configured"]:
+            return False, "Email service is not configured on the server. Set RESEND_API_KEY and MAIL_FROM_EMAIL.", 503
+        payload = {
+            "from": f"{cfg['from_name']} <{cfg['from_email']}>",
+            "to": [target],
+            "subject": subject,
+            "html": html_body,
+            "text": text_body,
+        }
+        headers = {
+            "Authorization": f"Bearer {cfg['api_key']}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        }
+        return _post_json(RESEND_EMAIL_URL, headers, payload, cfg["api_key"])
+
+    return False, "Email service is not configured on the server. Set BREVO_API_KEY and MAIL_FROM_EMAIL.", 503

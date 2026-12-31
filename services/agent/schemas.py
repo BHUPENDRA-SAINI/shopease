@@ -4,10 +4,11 @@ import json
 import re
 
 VALID_SKILLS = ("listing_seo", "listing_policy", "seller_triage", "order_risk", "daily_digest", "unknown")
-IMPLEMENTED_SKILLS = ("listing_seo", "listing_policy", "order_risk")
+IMPLEMENTED_SKILLS = ("listing_seo", "listing_policy", "order_risk", "seller_triage", "daily_digest")
 VALID_POLICY_STATUS = ("pass", "warn", "block")
 VALID_RECOMMENDED_ACTIONS = ("approve_live", "request_edit", "hold")
 VALID_ORDER_RISK_ACTIONS = ("approve_dispatch", "hold_and_verify")
+VALID_SELLER_TRIAGE_ACTIONS = ("approve_seller", "hold_for_review", "suspend_seller")
 VALID_RISK_LEVELS = ("low", "medium", "high")
 VALID_DECISION_ACTIONS = ("approve", "edit_and_approve", "reject")
 ALLOWLISTED_PRODUCT_COPY_KEYS = frozenset({"name", "description", "tags"})
@@ -217,11 +218,75 @@ def validate_order_risk_output(data):
     }
 
 
+def validate_seller_triage_output(data):
+    """Strictly validate seller_triage JSON output (rejects extra keys)."""
+    _require_exact_keys(
+        data,
+        ("risk_level", "recommended_action", "risk_score", "reasons", "compliance_flags", "confidence", "notes"),
+        "seller_triage_output",
+    )
+    risk_level = _require_str(data["risk_level"], "risk_level", min_len=1, max_len=20)
+    if risk_level not in VALID_RISK_LEVELS:
+        raise SchemaValidationError(f"Invalid risk_level: {risk_level}")
+    recommended_action = _require_str(data["recommended_action"], "recommended_action", min_len=1, max_len=30)
+    if recommended_action not in VALID_SELLER_TRIAGE_ACTIONS:
+        raise SchemaValidationError(f"Invalid recommended_action: {recommended_action}")
+
+    raw_score = data["risk_score"]
+    if isinstance(raw_score, bool) or not isinstance(raw_score, (int, float)):
+        raise SchemaValidationError("risk_score must be a number between 0 and 100.")
+    score_val = float(raw_score)
+    if score_val != score_val or score_val < 0.0 or score_val > 100.0:
+        raise SchemaValidationError("risk_score must be between 0 and 100.")
+
+    reasons = _require_str_list(data["reasons"], "reasons", min_items=1, max_items=8, item_max_len=180)
+    compliance_flags = _require_str_list(
+        data["compliance_flags"], "compliance_flags", min_items=0, max_items=10, item_max_len=80
+    )
+    return {
+        "risk_level": risk_level,
+        "recommended_action": recommended_action,
+        "risk_score": int(round(score_val)),
+        "reasons": reasons,
+        "compliance_flags": compliance_flags,
+        "confidence": _require_confidence(data["confidence"]),
+        "notes": _require_str(data["notes"], "notes", min_len=0, max_len=400),
+    }
+
+
+def validate_daily_digest_output(data):
+    """Strictly validate daily_digest JSON output (exact 7 keys, zero extra keys)."""
+    _require_exact_keys(
+        data,
+        (
+            "headline",
+            "executive_summary",
+            "top_priorities",
+            "risk_alerts",
+            "recommended_actions",
+            "confidence",
+            "notes",
+        ),
+        "daily_digest_output",
+    )
+    return {
+        "headline": _require_str(data["headline"], "headline", min_len=5, max_len=160),
+        "executive_summary": _require_str(data["executive_summary"], "executive_summary", min_len=15, max_len=800),
+        "top_priorities": _require_str_list(data["top_priorities"], "top_priorities", min_items=1, max_items=5, item_max_len=180),
+        "risk_alerts": _require_str_list(data["risk_alerts"], "risk_alerts", min_items=0, max_items=5, item_max_len=180),
+        "recommended_actions": _require_str_list(
+            data["recommended_actions"], "recommended_actions", min_items=1, max_items=5, item_max_len=180
+        ),
+        "confidence": _require_confidence(data["confidence"]),
+        "notes": _require_str(data["notes"], "notes", min_len=0, max_len=400),
+    }
+
+
 def validate_decision_input(data):
     """Strictly validate admin decision request body and reject forbidden product fields."""
     if not isinstance(data, dict):
         raise SchemaValidationError("Request body must be a JSON object.")
-    allowed_top = {"action", "review_note", "edits"}
+    allowed_top = {"action", "review_note", "edits", "seller_action"}
     extra_top = sorted(set(data.keys()) - allowed_top)
     if extra_top:
         raise SchemaValidationError(f"Unexpected decision fields: {', '.join(extra_top)}")
@@ -232,6 +297,14 @@ def validate_decision_input(data):
 
     raw_note = data.get("review_note", "")
     review_note = _require_str(raw_note if raw_note is not None else "", "review_note", min_len=0, max_len=500)
+
+    seller_action = None
+    if "seller_action" in data and data["seller_action"] is not None:
+        seller_action = _require_str(data["seller_action"], "seller_action", min_len=1, max_len=30)
+        if seller_action not in VALID_SELLER_TRIAGE_ACTIONS:
+            raise SchemaValidationError(
+                f"seller_action must be one of: {', '.join(VALID_SELLER_TRIAGE_ACTIONS)}"
+            )
 
     edits = None
     if "edits" in data and data["edits"] is not None:
@@ -255,4 +328,4 @@ def validate_decision_input(data):
             else:
                 edits["tags"] = _require_str(raw_edits["tags"], "edits.tags", min_len=0, max_len=300)
 
-    return {"action": action, "review_note": review_note, "edits": edits}
+    return {"action": action, "review_note": review_note, "edits": edits, "seller_action": seller_action}

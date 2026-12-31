@@ -5,8 +5,24 @@ import urllib.parse
 from flask import Blueprint, current_app, jsonify, request
 from auth_utils import get_current_user, require_seller_or_admin
 from config import get_cloudinary_config, is_production_env
-from db import get_db, get_seller_store_map, normalize_product_images, serialize_product, serialize_review
-from search import execute_product_search, parse_search_params
+from db import (
+    MINUTES_CATEGORIES,
+    get_db,
+    get_seller_store_map,
+    normalize_product_images,
+    serialize_product,
+    serialize_review,
+)
+from search import (
+    REVIEW_STATS_SUBQUERY,
+    VISIBILITY_CLAUSE,
+    _build_common_filter_clauses,
+    _build_order_by,
+    _build_postgres_q_parts,
+    _build_sqlite_q_parts,
+    execute_product_search,
+    parse_search_params,
+)
 from services.media import (
     ALLOWED_IMAGE_MIMES,
     MAX_BATCH_FILES,
@@ -43,6 +59,124 @@ _upload_to_cloudinary = _default_upload_to_cloudinary
 
 products_bp = Blueprint("products", __name__, url_prefix="/api/products")
 
+VALID_DIETARY_TYPES = frozenset({"", "veg", "non_veg"})
+VALID_STORE_SECTIONS = frozenset({"mall", "minutes"})
+DEFAULT_PRODUCT_CATEGORY = "Fruits & Vegetables"
+
+
+def _infer_store_section(category):
+    return "minutes" if (category or "").strip() in MINUTES_CATEGORIES else "mall"
+
+
+def _parse_store_section_filter(raw):
+    val = (raw or "").strip().lower()
+    if val in VALID_STORE_SECTIONS:
+        return val
+    return ""
+
+
+def _parse_store_section_value(data, category, existing=None):
+    """Validate optional store_section for create/update. Returns (section, error)."""
+    if "store_section" in data:
+        raw = data.get("store_section")
+        if raw is None or (isinstance(raw, str) and raw.strip() == ""):
+            if existing is not None and "store_section" in existing.keys() and existing["store_section"]:
+                return existing["store_section"], None
+            return _infer_store_section(category), None
+        if not isinstance(raw, str):
+            return None, "Invalid store_section; must be 'mall' or 'minutes'"
+        cleaned = raw.strip().lower()
+        if cleaned not in VALID_STORE_SECTIONS:
+            return None, "Invalid store_section; must be 'mall' or 'minutes'"
+        return cleaned, None
+    if existing is not None and "store_section" in existing.keys() and existing["store_section"]:
+        return existing["store_section"], None
+    return _infer_store_section(category), None
+
+
+def _normalize_bool_int(val, default=0):
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return 1 if val else 0
+    if isinstance(val, (int, float)):
+        return 1 if val else 0
+    if isinstance(val, str):
+        lowered = val.strip().lower()
+        if lowered in ("1", "true", "yes", "on"):
+            return 1
+        if lowered in ("0", "false", "no", "off", ""):
+            return 0
+    return default
+
+
+def _parse_grocery_fields(data, existing=None):
+    """Parse and validate unit_label, dietary_type, is_perishable, shelf_life_days.
+
+    Returns (fields_dict, error_message).
+    """
+    keys = existing.keys() if existing is not None else ()
+
+    if "unit_label" in data:
+        raw_unit = data.get("unit_label")
+        unit_label = "" if raw_unit is None else str(raw_unit).strip()[:40]
+    elif existing is not None and "unit_label" in keys:
+        unit_label = (existing["unit_label"] or "").strip()[:40]
+    else:
+        unit_label = ""
+
+    if "dietary_type" in data:
+        raw_diet = data.get("dietary_type")
+        if raw_diet is None:
+            dietary_type = ""
+        elif not isinstance(raw_diet, str):
+            return None, "Invalid dietary_type; must be '', 'veg', or 'non_veg'"
+        else:
+            dietary_type = raw_diet.strip().lower()
+    elif existing is not None and "dietary_type" in keys:
+        dietary_type = (existing["dietary_type"] or "").strip().lower()
+    else:
+        dietary_type = ""
+
+    if dietary_type not in VALID_DIETARY_TYPES:
+        return None, "Invalid dietary_type; must be '', 'veg', or 'non_veg'"
+
+    if "is_perishable" in data:
+        is_perishable = _normalize_bool_int(data.get("is_perishable"), default=0)
+    elif existing is not None and "is_perishable" in keys and existing["is_perishable"] is not None:
+        is_perishable = 1 if existing["is_perishable"] else 0
+    else:
+        is_perishable = 0
+
+    if "shelf_life_days" in data:
+        raw_shelf = data.get("shelf_life_days")
+        if raw_shelf in (None, ""):
+            shelf_life_days = 0
+        elif isinstance(raw_shelf, bool) or isinstance(raw_shelf, float):
+            return None, "shelf_life_days must be a non-negative integer"
+        else:
+            try:
+                if isinstance(raw_shelf, str):
+                    stripped = raw_shelf.strip()
+                    shelf_life_days = 0 if stripped == "" else int(stripped)
+                else:
+                    shelf_life_days = int(raw_shelf)
+            except (TypeError, ValueError):
+                return None, "shelf_life_days must be a non-negative integer"
+            if shelf_life_days < 0:
+                return None, "shelf_life_days cannot be negative"
+    elif existing is not None and "shelf_life_days" in keys and existing["shelf_life_days"] is not None:
+        shelf_life_days = int(existing["shelf_life_days"])
+    else:
+        shelf_life_days = 0
+
+    return {
+        "unit_label": unit_label,
+        "dietary_type": dietary_type,
+        "is_perishable": is_perishable,
+        "shelf_life_days": shelf_life_days,
+    }, None
+
 
 def _score_product_match(product, tokens, raw_q_lower):
     """Score a product dict for SQLite/Python tokenized full-text relevance."""
@@ -77,14 +211,19 @@ def _score_product_match(product, tokens, raw_q_lower):
     return score
 
 
-def _fetch_products_with_reviews(db, raw_q=""):
+def _fetch_products_with_reviews(db, raw_q="", store_section=""):
     """Load products with seller store names and reviews, using Postgres FTS ranking when applicable."""
+    section = store_section if store_section in VALID_STORE_SECTIONS else ""
     pg_scores = {}
     if raw_q and db.is_postgres:
         like_pat = f"%{raw_q}%"
         prefix_pat = f"{raw_q}%"
+        section_clause = " AND p.store_section = ?" if section else ""
+        params = [raw_q, prefix_pat, like_pat, raw_q, like_pat, like_pat, like_pat, like_pat, like_pat]
+        if section:
+            params.append(section)
         rows = db.execute(
-            """
+            f"""
             SELECT p.*,
                    sp.store_name AS seller_store_name,
                    (
@@ -108,13 +247,18 @@ def _fetch_products_with_reviews(db, raw_q=""):
                 OR p.description ILIKE ?
                 OR p.brand ILIKE ?
                 OR COALESCE(sp.store_name, 'ShopEase Official') ILIKE ?
-            )
+            ){section_clause}
             ORDER BY fts_score DESC, p.is_custom DESC, p.id ASC
             """,
-            (raw_q, prefix_pat, like_pat, raw_q, like_pat, like_pat, like_pat, like_pat, like_pat),
+            tuple(params),
         ).fetchall()
         for r in rows:
             pg_scores[r["id"]] = float(r["fts_score"] or 0.0)
+    elif section:
+        rows = db.execute(
+            "SELECT * FROM products WHERE store_section = ? ORDER BY is_custom DESC, id ASC",
+            (section,),
+        ).fetchall()
     else:
         rows = db.execute("SELECT * FROM products ORDER BY is_custom DESC, id ASC").fetchall()
 
@@ -145,7 +289,8 @@ def product_suggestions():
         return jsonify([])
 
     db = get_db()
-    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q)
+    store_section = _parse_store_section_filter(request.args.get("store_section"))
+    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q, store_section=store_section)
     raw_q_lower = raw_q.lower()
     tokens = [t for t in raw_q_lower.split() if t]
 
@@ -180,7 +325,14 @@ def product_suggestions():
 @products_bp.route("/facets", methods=["GET"])
 def product_facets():
     db = get_db()
-    rows = db.execute("SELECT category, price, seller_id FROM products").fetchall()
+    store_section = _parse_store_section_filter(request.args.get("store_section"))
+    if store_section:
+        rows = db.execute(
+            "SELECT category, price, seller_id FROM products WHERE store_section = ?",
+            (store_section,),
+        ).fetchall()
+    else:
+        rows = db.execute("SELECT category, price, seller_id FROM products").fetchall()
     store_map = get_seller_store_map(db)
 
     cat_counts = {}
@@ -210,6 +362,224 @@ def product_facets():
     return jsonify({"categories": categories, "price_range": price_range, "sellers": sellers})
 
 
+def _execute_section_product_search(db, filters, store_section, current_user=None):
+    """Execute full-text search & facets scoped to a single store_section ('mall' or 'minutes')."""
+    import math
+
+    placeholder = "%s" if db.is_postgres else "?"
+    q = (filters.get("q") or "").strip()
+    sort = filters.get("sort") or ("relevance" if q else "newest")
+    page = max(1, int(filters.get("page") or 1))
+    per_page = max(1, min(48, int(filters.get("per_page") or 12)))
+    offset = (page - 1) * per_page
+
+    if db.is_postgres:
+        rel_sql, rel_params, q_where_sql, q_where_params = _build_postgres_q_parts(q)
+        clauses, filter_params = _build_common_filter_clauses(
+            filters, placeholder=placeholder, include_categories=True, include_non_search=True
+        )
+        clauses.append(f"p.store_section = {placeholder}")
+        where_params = []
+        if q_where_sql:
+            clauses.append(q_where_sql)
+            where_params.extend(q_where_params)
+        where_params.extend(filter_params)
+        where_params.append(store_section)
+        has_q = bool(q)
+    else:
+        rel_sql, rel_params, q_where_clauses, q_where_params = _build_sqlite_q_parts(q)
+        clauses, filter_params = _build_common_filter_clauses(
+            filters, placeholder=placeholder, include_categories=True, include_non_search=True
+        )
+        clauses.append(f"p.store_section = {placeholder}")
+        clauses.extend(q_where_clauses)
+        where_params = filter_params + [store_section] + q_where_params
+        has_q = bool(q.strip())
+
+    where_sql = " AND ".join(clauses)
+    order_by = _build_order_by(sort, has_query=has_q)
+
+    count_row = db.execute(
+        f"""
+        SELECT COUNT(*) AS total
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        LEFT JOIN users u ON u.id = p.seller_id
+        LEFT JOIN {REVIEW_STATS_SUBQUERY} ON rev.product_id = p.id
+        WHERE {where_sql}
+        """,
+        tuple(where_params),
+    ).fetchone()
+    total = int(count_row["total"] or 0) if count_row else 0
+    total_pages = math.ceil(total / per_page) if total > 0 else 0
+
+    rows = db.execute(
+        f"""
+        SELECT p.*,
+               sp.store_name AS seller_store_name,
+               COALESCE(rev.avg_rating, 0.0) AS live_avg_rating,
+               COALESCE(rev.review_count, 0) AS live_review_count,
+               {rel_sql} AS relevance
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        LEFT JOIN users u ON u.id = p.seller_id
+        LEFT JOIN {REVIEW_STATS_SUBQUERY} ON rev.product_id = p.id
+        WHERE {where_sql}
+        ORDER BY {order_by}
+        LIMIT {placeholder} OFFSET {placeholder}
+        """,
+        tuple(rel_params + where_params + [per_page, offset]),
+    ).fetchall()
+
+    reviews_by_product = {}
+    if rows:
+        product_ids = [r["id"] for r in rows]
+        ph = ", ".join(placeholder for _ in product_ids)
+        review_rows = db.execute(
+            f"SELECT * FROM reviews WHERE product_id IN ({ph}) ORDER BY created_at DESC, id DESC",
+            tuple(product_ids),
+        ).fetchall()
+        for r in review_rows:
+            reviews_by_product.setdefault(r["product_id"], []).append(
+                serialize_review(r, current_user=current_user)
+            )
+
+    store_map = get_seller_store_map(db)
+    items = [
+        serialize_product(
+            p,
+            reviews_by_product.get(p["id"], []),
+            seller_store_name=store_map.get(p["seller_id"]) if "seller_id" in p.keys() else None,
+        )
+        for p in rows
+    ]
+
+    # Disjunctive category facets scoped to store_section
+    all_cat_rows = db.execute(
+        f"""
+        SELECT DISTINCT p.category
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        LEFT JOIN users u ON u.id = p.seller_id
+        WHERE {VISIBILITY_CLAUSE} AND p.store_section = {placeholder}
+          AND p.category IS NOT NULL AND p.category != ''
+        ORDER BY p.category ASC
+        """,
+        (store_section,),
+    ).fetchall()
+    cat_counts = {r["category"]: 0 for r in all_cat_rows}
+
+    if db.is_postgres:
+        _r, _rp, q_w_sql, q_w_params = _build_postgres_q_parts(q)
+        cat_clauses, cat_f_params = _build_common_filter_clauses(
+            filters, placeholder=placeholder, include_categories=False, include_non_search=True
+        )
+        cat_clauses.append(f"p.store_section = {placeholder}")
+        cat_params = []
+        if q_w_sql:
+            cat_clauses.append(q_w_sql)
+            cat_params.extend(q_w_params)
+        cat_params.extend(cat_f_params)
+        cat_params.append(store_section)
+    else:
+        _r, _rp, q_w_clauses, q_w_params = _build_sqlite_q_parts(q)
+        cat_clauses, cat_f_params = _build_common_filter_clauses(
+            filters, placeholder=placeholder, include_categories=False, include_non_search=True
+        )
+        cat_clauses.append(f"p.store_section = {placeholder}")
+        cat_clauses.extend(q_w_clauses)
+        cat_params = cat_f_params + [store_section] + q_w_params
+
+    for r in db.execute(
+        f"""
+        SELECT p.category, COUNT(*) AS cnt
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        LEFT JOIN users u ON u.id = p.seller_id
+        LEFT JOIN {REVIEW_STATS_SUBQUERY} ON rev.product_id = p.id
+        WHERE {" AND ".join(cat_clauses)}
+        GROUP BY p.category
+        """,
+        tuple(cat_params),
+    ).fetchall():
+        cat_counts[r["category"] or "Uncategorized"] = int(r["cnt"] or 0)
+
+    categories_facet = [
+        {"name": name, "count": count}
+        for name, count in sorted(cat_counts.items(), key=lambda x: (-x[1], x[0].lower()))
+    ]
+
+    if db.is_postgres:
+        _r, _rp, q_b_sql, q_b_params = _build_postgres_q_parts(q)
+        base_clauses, _ = _build_common_filter_clauses(
+            filters, placeholder=placeholder, include_categories=False, include_non_search=False
+        )
+        base_clauses.append(f"p.store_section = {placeholder}")
+        base_params = []
+        if q_b_sql:
+            base_clauses.append(q_b_sql)
+            base_params.extend(q_b_params)
+        base_params.append(store_section)
+    else:
+        _r, _rp, q_b_clauses, q_b_params = _build_sqlite_q_parts(q)
+        base_clauses, _ = _build_common_filter_clauses(
+            filters, placeholder=placeholder, include_categories=False, include_non_search=False
+        )
+        base_clauses.append(f"p.store_section = {placeholder}")
+        base_clauses.extend(q_b_clauses)
+        base_params = [store_section] + list(q_b_params)
+
+    agg_row = db.execute(
+        f"""
+        SELECT MIN(p.price) AS min_price,
+               MAX(p.price) AS max_price,
+               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 4.0 THEN 1 ELSE 0 END) AS r4,
+               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 3.0 THEN 1 ELSE 0 END) AS r3,
+               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 2.0 THEN 1 ELSE 0 END) AS r2,
+               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 1.0 THEN 1 ELSE 0 END) AS r1,
+               SUM(CASE WHEN COALESCE(p.stock, 0) > 0 THEN 1 ELSE 0 END) AS in_stock_count
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        LEFT JOIN users u ON u.id = p.seller_id
+        LEFT JOIN {REVIEW_STATS_SUBQUERY} ON rev.product_id = p.id
+        WHERE {" AND ".join(base_clauses)}
+        """,
+        tuple(base_params),
+    ).fetchone()
+
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "per_page": per_page,
+        "total_pages": total_pages,
+        "applied_filters": {
+            "q": filters["q"],
+            "categories": filters["categories"],
+            "min_price": filters["min_price"],
+            "max_price": filters["max_price"],
+            "min_rating": filters["min_rating"],
+            "in_stock": filters["in_stock"],
+            "sort": filters["sort"],
+            "store_section": store_section,
+        },
+        "facets": {
+            "categories": categories_facet,
+            "price_range": {
+                "min": int(agg_row["min_price"]) if agg_row and agg_row["min_price"] is not None else 0,
+                "max": int(agg_row["max_price"]) if agg_row and agg_row["max_price"] is not None else 0,
+            },
+            "ratings": {
+                "4": int(agg_row["r4"] or 0) if agg_row else 0,
+                "3": int(agg_row["r3"] or 0) if agg_row else 0,
+                "2": int(agg_row["r2"] or 0) if agg_row else 0,
+                "1": int(agg_row["r1"] or 0) if agg_row else 0,
+            },
+            "in_stock_count": int(agg_row["in_stock_count"] or 0) if agg_row else 0,
+        },
+    }
+
+
 @products_bp.route("/search", methods=["GET"])
 def search_products():
     """Full-text search with disjunctive faceted filtering and pagination."""
@@ -218,7 +588,11 @@ def search_products():
         return jsonify({"error": err}), 400
     db = get_db()
     current_user = get_current_user()
-    payload = execute_product_search(db, filters, current_user=current_user)
+    store_section = _parse_store_section_filter(request.args.get("store_section"))
+    if store_section:
+        payload = _execute_section_product_search(db, filters, store_section, current_user=current_user)
+    else:
+        payload = execute_product_search(db, filters, current_user=current_user)
     return jsonify(payload)
 
 
@@ -226,7 +600,8 @@ def search_products():
 def list_products():
     db = get_db()
     raw_q = (request.args.get("q") or "").strip()
-    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q)
+    store_section = _parse_store_section_filter(request.args.get("store_section"))
+    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q, store_section=store_section)
 
     if (request.args.get("mine") or "").strip() == "1":
         user = get_current_user()
@@ -329,7 +704,7 @@ def create_product():
     user = get_current_user()
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
-    category = (data.get("category") or "Electronics").strip()
+    category = (data.get("category") or DEFAULT_PRODUCT_CATEGORY).strip()
     description = (data.get("description") or "").strip()
     brand = (data.get("brand") or "Independent").strip() or "Independent"
     tags = (data.get("tags") or category).strip() or category
@@ -352,6 +727,14 @@ def create_product():
 
     if not name or not description or price < 1:
         return jsonify({"error": "Name, description, and a valid price are required"}), 400
+
+    grocery_fields, grocery_err = _parse_grocery_fields(data)
+    if grocery_err:
+        return jsonify({"error": grocery_err}), 400
+
+    store_section, section_err = _parse_store_section_value(data, category)
+    if section_err:
+        return jsonify({"error": section_err}), 400
 
     fallback = f"https://placehold.co/600x450/e0e7ff/4f46e5?text={name.replace(' ', '+')}"
     has_images_field = "images" in data
@@ -380,8 +763,8 @@ def create_product():
     cur = db.execute(
         """
         INSERT INTO products
-            (name, category, price, mrp, rating, reviews_count, variants_json, image, images, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock, seller_id)
-        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?, ?)
+            (name, category, price, mrp, rating, reviews_count, variants_json, image, images, fallback, description, specs_json, is_custom, brand, delivery_days, badge, bought_label, tags, stock, seller_id, unit_label, dietary_type, is_perishable, shelf_life_days, store_section)
+        VALUES (?, ?, ?, ?, 5.0, 1, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'New Arrival', '', ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING id
         """,
         (
@@ -400,6 +783,11 @@ def create_product():
             tags,
             stock,
             user["id"],
+            grocery_fields["unit_label"],
+            grocery_fields["dietary_type"],
+            grocery_fields["is_perishable"],
+            grocery_fields["shelf_life_days"],
+            store_section,
         ),
     )
     new_id = cur.fetchone()["id"]
@@ -424,7 +812,7 @@ def update_product(product_id):
     data = request.get_json(silent=True) or {}
     name = (data.get("name") if "name" in data else existing["name"])
     name = (name or "").strip()
-    category = ((data.get("category") if "category" in data else existing["category"]) or "Electronics").strip()
+    category = ((data.get("category") if "category" in data else existing["category"]) or DEFAULT_PRODUCT_CATEGORY).strip()
     brand = ((data.get("brand") if "brand" in data else existing["brand"]) or "Independent").strip()
     description = ((data.get("description") if "description" in data else existing["description"]) or "").strip()
     tags = ((data.get("tags") if "tags" in data else existing["tags"]) or category).strip()
@@ -452,6 +840,14 @@ def update_product(product_id):
 
     if not name or not description or price < 1:
         return jsonify({"error": "Name, description, and a valid price are required"}), 400
+
+    grocery_fields, grocery_err = _parse_grocery_fields(data, existing=existing)
+    if grocery_err:
+        return jsonify({"error": grocery_err}), 400
+
+    store_section, section_err = _parse_store_section_value(data, category, existing=existing)
+    if section_err:
+        return jsonify({"error": section_err}), 400
 
     fallback = existing["fallback"]
     existing_images_raw = existing["images"] if "images" in existing.keys() else None
@@ -492,10 +888,30 @@ def update_product(product_id):
         """
         UPDATE products
         SET name = ?, category = ?, brand = ?, price = ?, mrp = ?, stock = ?,
-            delivery_days = ?, tags = ?, image = ?, images = ?, description = ?, variants_json = ?
+            delivery_days = ?, tags = ?, image = ?, images = ?, description = ?, variants_json = ?,
+            unit_label = ?, dietary_type = ?, is_perishable = ?, shelf_life_days = ?, store_section = ?
         WHERE id = ?
         """,
-        (name, category, brand, price, mrp, stock, delivery_days, tags, image, json.dumps(images), description, variants_json, product_id),
+        (
+            name,
+            category,
+            brand,
+            price,
+            mrp,
+            stock,
+            delivery_days,
+            tags,
+            image,
+            json.dumps(images),
+            description,
+            variants_json,
+            grocery_fields["unit_label"],
+            grocery_fields["dietary_type"],
+            grocery_fields["is_perishable"],
+            grocery_fields["shelf_life_days"],
+            store_section,
+            product_id,
+        ),
     )
     db.commit()
 
