@@ -33,16 +33,44 @@
 }
 
 html.dark {
-    --bg-page: #0C0C14;
-    --bg-surface: #151522;
-    --bg-surface-elevated: #1E1E2E;
-    --bg-input: #1E1E2E;
-    --bg-stage: #1E1E2E;
-    --text-primary: #E4E4EC;
-    --text-secondary: #9E9EB3;
-    --border-color: rgba(228, 228, 236, 0.1);
-    --accent-primary: #D9B06C;
-    --accent-soft: rgba(217, 176, 108, 0.14);
+    /* Override legacy brand variables strictly inside dark mode */
+    --bg-base: #141413;
+    --bg-elevated: #1C1C1A;
+    --bg-nested: #262623;
+    --plum: #35231C;
+    --wine: #C96843;
+    --wine-hover: #D97752;
+    --wine-tint: rgba(217, 119, 82, 0.14);
+    --mist: #F1EFEA;
+    --muted: #9B9890;
+    --gold: #D97752;
+    --emerald: #8DA67A;
+    --border-dark: #2D2D2A;
+    --signature-gradient: radial-gradient(circle at top left, rgba(217, 119, 82, 0.08) 0%, transparent 55%), linear-gradient(135deg, #1C1C1A 0%, #1C1C1A 100%);
+
+    /* Target Claude-inspired warm matte dark mode tokens */
+    --bg-page: #141413;
+    --bg-surface: #1C1C1A;
+    --bg-surface-elevated: #262623;
+    --bg-nav: #141413;
+    --bg-nav-sub: #181816;
+    --bg-input: #1F1F1D;
+    --bg-stage: #1F1F1D;
+    --text-primary: #F1EFEA;
+    --text-secondary: #9B9890;
+    --text-muted: #737069;
+    --border-subtle: #2D2D2A;
+    --border-focus: #44433E;
+    --border-color: #2D2D2A;
+    --accent-primary: #D97752;
+    --btn-primary-bg: #C96843;
+    --btn-primary-hover: #D97752;
+    --accent-soft: #35231C;
+    --accent-soft-text: #F2A784;
+    --accent-soft-border: #523529;
+    --accent-success: #8DA67A;
+    --accent-success-soft: #1D261A;
+    color-scheme: dark;
 }
 
 html,
@@ -99,7 +127,8 @@ body {
     }
 
     html.dark .product-card:hover {
-        box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.55);
+        border-color: #3F3D38;
+        box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.65);
     }
 }
 
@@ -116,7 +145,7 @@ body {
 }
 
 html.dark .skeleton-shimmer {
-    background: linear-gradient(90deg, rgba(228, 228, 236, 0.06) 25%, rgba(228, 228, 236, 0.14) 50%, rgba(228, 228, 236, 0.06) 75%);
+    background: linear-gradient(90deg, rgba(241, 239, 234, 0.04) 25%, rgba(241, 239, 234, 0.1) 50%, rgba(241, 239, 234, 0.04) 75%);
     background-size: 200% 100%;
 }
 
@@ -242,7 +271,8 @@ canvas {
 }
 
 html.dark .mobile-bottom-nav {
-    background: rgba(12, 12, 20, 0.92);
+    background: rgba(20, 20, 19, 0.94);
+    border-top-color: #2D2D2A;
 }
 
 .mobile-bottom-nav .mob-nav-btn.is-active {
@@ -251,7 +281,7 @@ html.dark .mobile-bottom-nav {
 }
 
 html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
-    color: var(--gold);
+    color: var(--accent-primary);
 }
 
 .mobile-bottom-nav .mob-nav-btn.is-active::before {
@@ -267,7 +297,7 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active {
 }
 
 html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
-    background: var(--gold);
+    background: var(--accent-primary);
 }
 
 /* Desktop filter sidebar: sticky below navbar with independent vertical scroll */
@@ -289,7 +319,7 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
     }
 
     html.dark #filter-sidebar {
-        scrollbar-color: rgba(228, 228, 236, 0.22) transparent;
+        scrollbar-color: #3A3834 transparent;
     }
 
     #filter-sidebar::-webkit-scrollbar {
@@ -310,11 +340,11 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
     }
 
     html.dark #filter-sidebar::-webkit-scrollbar-thumb {
-        background-color: rgba(228, 228, 236, 0.2);
+        background-color: #3A3834;
     }
 
     html.dark #filter-sidebar::-webkit-scrollbar-thumb:hover {
-        background-color: rgba(217, 176, 108, 0.45);
+        background-color: var(--accent-primary);
     }
 
     #filter-backdrop,
@@ -380,8 +410,8 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
     }
 
     html.dark .filter-drawer-header {
-        background: #141420;
-        border-bottom-color: rgba(255, 255, 255, 0.1);
+        background: var(--bg-surface);
+        border-bottom-color: var(--border-subtle);
     }
 
     .filter-drawer-footer {
@@ -399,8 +429,8 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
     }
 
     html.dark .filter-drawer-footer {
-        background: #141420;
-        border-top-color: rgba(255, 255, 255, 0.1);
+        background: var(--bg-surface);
+        border-top-color: var(--border-subtle);
     }
 
     #filter-sidebar.is-open + .filter-drawer-footer,
@@ -720,8 +750,8 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
 }
 
 html.dark .product-modal-mobile-footer {
-    background: rgba(21, 21, 34, 0.96);
-    border-top-color: var(--border-color);
+    background: rgba(28, 28, 26, 0.96);
+    border-top-color: var(--border-subtle);
 }
 
 .product-carousel-dot {
@@ -733,7 +763,7 @@ html.dark .product-modal-mobile-footer {
 }
 
 html.dark .product-carousel-dot {
-    background: rgba(228, 228, 236, 0.3);
+    background: rgba(241, 239, 234, 0.28);
 }
 
 .product-carousel-dot.is-active {
@@ -742,7 +772,7 @@ html.dark .product-carousel-dot {
 }
 
 html.dark .product-carousel-dot.is-active {
-    background: var(--gold);
+    background: var(--accent-primary);
 }
 
 /* Voice search active pulsing animation */
@@ -767,8 +797,8 @@ html.dark .product-carousel-dot.is-active {
 
 html.dark .media-dropzone:hover,
 html.dark .media-dropzone.is-dragover {
-    border-color: var(--gold);
-    background-color: rgba(217, 176, 108, 0.08);
+    border-color: var(--accent-primary);
+    background-color: rgba(217, 119, 82, 0.08);
 }
 
 @keyframes mediaSpin {
@@ -794,4 +824,748 @@ html.dark .media-dropzone.is-dragover {
         color: #000 !important;
         padding-bottom: 0 !important;
     }
+}
+
+/* ==========================================================================
+   Dark Mode Warm Matte Theme Overrides (Claude.ai-inspired Charcoal & Terracotta)
+   Strictly scoped to html.dark — Light Mode styles remain completely untouched.
+   ========================================================================== */
+
+html.dark body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+}
+
+html.dark .custom-scroll::-webkit-scrollbar-thumb {
+    background-color: #3A3834;
+}
+
+html.dark .custom-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--accent-primary);
+}
+
+/* 1. Top Navbar & Sub-Nav */
+html.dark header > div:first-child {
+    background-color: var(--bg-nav);
+    color: var(--text-primary);
+    border-bottom-color: var(--border-subtle);
+}
+
+html.dark header > div:nth-child(2) {
+    background: var(--bg-nav-sub);
+    color: var(--text-primary);
+    border-bottom-color: var(--border-subtle);
+}
+
+@media (max-width: 767px) {
+    html.dark .subnav-fade-wrap::after {
+        background: linear-gradient(to left, #181816 0%, transparent 100%);
+    }
+}
+
+html.dark header button:hover {
+    border-color: var(--border-focus);
+}
+
+html.dark header [onclick*="resetFilters"] > span:first-child,
+html.dark footer .bg-signature {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-primary);
+}
+
+html.dark #header-deliver-to,
+html.dark header [class*="text-[#9E9EB3]"],
+html.dark header [class*="text-[#A1A1B5]"] {
+    color: var(--text-secondary);
+}
+
+html.dark #header-location-text,
+html.dark header [class*="text-white"] {
+    color: var(--text-primary);
+}
+
+/* Search Bar (Dark Warm Charcoal) */
+html.dark #search-wrapper > div:first-child {
+    background-color: var(--bg-input);
+    border: 1px solid #333330;
+}
+
+html.dark #search-wrapper > div:first-child:focus-within {
+    border-color: var(--border-focus);
+    --tw-ring-color: rgba(217, 119, 82, 0.35);
+    box-shadow: 0 0 0 2px rgba(217, 119, 82, 0.25);
+}
+
+html.dark #header-cat-select {
+    background-color: #181816;
+    color: var(--text-primary);
+    border-right-color: var(--border-subtle);
+}
+
+html.dark #header-cat-select:hover {
+    background-color: var(--bg-surface-elevated);
+}
+
+html.dark #search-input {
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+}
+
+html.dark #search-input::placeholder {
+    color: var(--text-muted);
+}
+
+html.dark #search-wrapper kbd {
+    background-color: var(--bg-surface-elevated);
+    color: var(--text-secondary);
+    border-color: #3A3834;
+}
+
+html.dark #clear-search-btn {
+    color: var(--text-muted);
+}
+
+html.dark #clear-search-btn:hover {
+    color: var(--text-primary);
+}
+
+html.dark #voice-search-btn {
+    color: var(--accent-primary);
+}
+
+html.dark #voice-search-btn:hover {
+    background-color: var(--accent-soft);
+}
+
+html.dark #search-wrapper button[aria-label="Search"] {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #search-wrapper button[aria-label="Search"]:hover {
+    background-color: var(--btn-primary-hover);
+}
+
+html.dark #search-dropdown {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
+
+/* Header Badges, Pills & Controls */
+html.dark #wishlist-badge,
+html.dark #orders-badge,
+html.dark #cart-count,
+html.dark #mob-orders-badge,
+html.dark #mob-cart-count,
+html.dark #mobile-filters-count {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #nav-sell-btn {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #nav-sell-btn:hover {
+    background-color: var(--btn-primary-hover);
+}
+
+html.dark #nav-admin-btn,
+html.dark #nav-become-seller-btn {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark #nav-admin-btn:hover,
+html.dark #nav-become-seller-btn:hover {
+    background-color: #442C23;
+}
+
+html.dark header button[onclick*="copyCoupon"],
+html.dark #flash-timer-pill,
+html.dark header button[onclick="toggleTheme()"] {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+    color: var(--text-secondary);
+}
+
+html.dark header button[onclick*="copyCoupon"]:hover,
+html.dark header button[onclick="toggleTheme()"]:hover {
+    background-color: var(--bg-surface-elevated);
+    color: var(--text-primary);
+}
+
+html.dark #flash-timer-pill [class*="text-[#E4E4EC]"] {
+    color: var(--accent-soft-text);
+}
+
+/* Primary Buttons (.btn-wine) */
+html.dark .btn-wine {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark .btn-wine:hover {
+    background-color: var(--btn-primary-hover);
+}
+
+/* 2. Hero Banner & ShopEase Pick Card */
+html.dark #hero-banner > div > div:first-child {
+    background: radial-gradient(circle at 0% 0%, rgba(217, 119, 82, 0.08) 0%, transparent 52%), var(--bg-surface);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark #hero-banner [class*="bg-white/10"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark #hero-banner .font-editorial,
+html.dark #hero-banner button[onclick*="copyCoupon"],
+html.dark #hero-flash-timer-wrap {
+    color: var(--accent-primary);
+}
+
+html.dark #hero-banner p {
+    color: var(--text-secondary);
+}
+
+html.dark #hero-banner button[onclick="openCartDrawer()"] {
+    background-color: #222220;
+    border-color: #3A3834;
+    color: var(--text-primary);
+}
+
+html.dark #hero-banner button[onclick="openCartDrawer()"]:hover {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--border-focus);
+}
+
+html.dark #hero-featured-card {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
+
+html.dark #hero-featured-card [class*="text-[#D9B06C]"] {
+    color: var(--accent-primary);
+}
+
+html.dark #hero-featured-card [class*="bg-[#642444]"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+    border: 1px solid var(--accent-soft-border);
+}
+
+/* 3. Trust Strip, Results Toolbar & Filter Chips */
+html.dark .search-toolbar {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
+
+html.dark #mobile-filters-btn {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark #view-btn-list,
+html.dark #view-btn-grid {
+    background-color: var(--bg-surface);
+    color: var(--text-secondary);
+}
+
+html.dark #view-btn-list[class*="bg-[#642444]"],
+html.dark #view-btn-grid[class*="bg-[#642444]"] {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #sort-select {
+    background-color: var(--bg-input);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark #sort-select:focus {
+    border-color: var(--border-focus);
+}
+
+html.dark .filter-chip-btn {
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark .filter-chip-btn:hover {
+    background-color: #442C23;
+}
+
+html.dark #results-count [class*="bg-[#44142C]"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+}
+
+html.dark .narrow-tag-btn {
+    background-color: var(--bg-input);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark .narrow-tag-btn:hover {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--border-focus);
+}
+
+html.dark .narrow-tag-btn[class*="bg-[#642444]"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark .popular-idea-btn {
+    background-color: var(--bg-input);
+    border-color: var(--border-subtle);
+    color: var(--text-secondary);
+}
+
+html.dark .popular-idea-btn:hover {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--border-focus);
+    color: var(--text-primary);
+}
+
+html.dark #narrow-search-strip button[aria-label="Scroll right"]:hover {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--border-focus);
+    color: var(--text-primary);
+}
+
+html.dark #empty-products button[onclick*="handleSearch"]:hover {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--border-focus);
+    color: var(--text-primary);
+}
+
+/* 4. Sidebar Filters */
+html.dark #filter-sidebar {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
+
+html.dark #filter-sidebar input[type="number"],
+html.dark #filter-sidebar input[type="text"],
+html.dark #filter-sidebar select {
+    background-color: var(--bg-input);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark #filter-sidebar input[type="number"]:focus,
+html.dark #filter-sidebar input[type="text"]:focus {
+    border-color: var(--border-focus);
+}
+
+html.dark #filter-sidebar input[type="checkbox"] {
+    accent-color: var(--accent-primary);
+    background-color: var(--bg-input);
+    border-color: #3A3834;
+}
+
+html.dark #filter-sidebar button[onclick="applyMinMaxInputs()"] {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #filter-sidebar button[onclick="applyMinMaxInputs()"]:hover {
+    background-color: var(--btn-primary-hover);
+}
+
+html.dark #price-range {
+    accent-color: var(--accent-primary);
+}
+
+html.dark #price-range::-webkit-slider-runnable-track {
+    background: #2D2D2A;
+    border-radius: 9999px;
+}
+
+html.dark #price-range::-webkit-slider-thumb {
+    background: var(--accent-primary);
+}
+
+html.dark #price-range::-moz-range-track {
+    background: #2D2D2A;
+    border-radius: 9999px;
+}
+
+html.dark #price-range::-moz-range-thumb {
+    background: var(--accent-primary);
+    border: none;
+}
+
+html.dark .rating-filter-btn:hover,
+html.dark .discount-filter-btn:hover,
+html.dark .filter-tap-row:hover {
+    background-color: var(--bg-surface-elevated);
+}
+
+html.dark .rating-filter-btn[class*="bg-[#642444]"],
+html.dark .discount-filter-btn[class*="bg-[#642444]"] {
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark .rating-filter-btn[class*="bg-[#642444]"] .rating-count {
+    color: var(--accent-soft-text);
+}
+
+html.dark #filter-sidebar button[onclick*="setPriceBracket"]:hover {
+    color: var(--accent-primary);
+}
+
+html.dark #filter-sidebar [class*="text-[#642444]"],
+html.dark #clear-filters-wrap button,
+html.dark #price-range-label {
+    color: var(--accent-primary);
+}
+
+/* Pagination */
+html.dark #pagination-controls button[class*="bg-[#642444]"] {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #pagination-controls button:hover:not([class*="bg-[#642444]"]) {
+    border-color: var(--border-focus);
+}
+
+/* 5. Product Cards & Featured Carousels */
+html.dark .product-card {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+}
+
+html.dark .product-card .product-card-badge,
+html.dark .product-card span[class*="bg-[#642444]"],
+html.dark #spotlight-banner span[class*="bg-[#642444]"],
+html.dark #product-modal-body span[class*="bg-[#642444]"],
+html.dark #adm-images-grid span[class*="bg-[#642444]"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+    border: 1px solid var(--accent-soft-border);
+}
+
+html.dark .product-card .product-wish-btn,
+html.dark .product-card button[aria-label="Save to Wishlist"] {
+    background-color: rgba(28, 28, 26, 0.9);
+    border-color: #3A3834;
+}
+
+html.dark .product-card .product-wish-btn svg,
+html.dark .product-card button[aria-label="Save to Wishlist"] svg {
+    color: var(--text-secondary);
+}
+
+html.dark .product-card .product-wish-btn svg[class*="fill-[#642444]"],
+html.dark .product-card button[aria-label="Save to Wishlist"] svg[class*="fill-[#642444]"] {
+    color: var(--accent-primary);
+    fill: var(--accent-primary);
+}
+
+html.dark .product-card button[onclick^="openProductModal"]:not(h3),
+html.dark #catalog-main button[onclick^="openProductModal"]:not(h3):not(.btn-wine) {
+    background-color: var(--bg-surface);
+    border-color: #3A3834;
+    color: var(--text-primary);
+}
+
+html.dark .product-card button[onclick^="openProductModal"]:hover,
+html.dark #catalog-main button[onclick^="openProductModal"]:hover:not(.btn-wine) {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--border-focus);
+}
+
+html.dark .product-card [class*="bg-[#44142C]/20"],
+html.dark .product-card [class*="dark:bg-[#35231C]"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark .product-card .cart-action-btn:hover {
+    color: var(--accent-primary);
+}
+
+html.dark .product-card h3:hover {
+    color: var(--accent-primary);
+}
+
+html.dark .product-card [class*="text-[#642444]"] {
+    color: var(--accent-primary);
+}
+
+/* Soft muted olive for Free Delivery & Success states */
+html.dark [class*="text-emerald-"],
+html.dark [class*="text-[#2ECC8B]"] {
+    color: var(--accent-success);
+}
+
+html.dark [class*="bg-[#2ECC8B]/15"],
+html.dark [class*="bg-[#2ECC8B]/20"] {
+    background-color: var(--accent-success-soft);
+}
+
+html.dark [class*="bg-[#2ECC8B]"]:not([class*="bg-[#2ECC8B]/"]) {
+    background-color: var(--accent-success);
+}
+
+html.dark [class*="border-[#2ECC8B]"] {
+    border-color: rgba(141, 166, 122, 0.35);
+}
+
+/* 6. Secondary Views, Forms, Overlays & Admin AI Ops Desk */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="submit"]),
+html.dark select,
+html.dark textarea {
+    background-color: var(--bg-input);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="submit"])::placeholder,
+html.dark textarea::placeholder {
+    color: var(--text-muted);
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):focus,
+html.dark select:focus,
+html.dark textarea:focus {
+    border-color: var(--border-focus);
+}
+
+html.dark #cart-drawer button[aria-label="Close shopping bag"]:hover {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+/* Shared wine/plum buttons & pills across Cart, Checkout, Orders, Auth, Admin, AI Ops Desk */
+html.dark button[class*="bg-[#44142C]"],
+html.dark button[class*="bg-[#642444]"] {
+    background-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+    border-color: var(--btn-primary-bg);
+}
+
+html.dark button[class*="bg-[#44142C]"]:hover,
+html.dark button[class*="bg-[#642444]"]:hover {
+    background-color: var(--btn-primary-hover);
+    border-color: var(--btn-primary-hover);
+}
+
+html.dark button[class*="bg-[#642444]/"],
+html.dark button[class*="bg-[#44142C]/"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark span[class*="bg-[#642444]"],
+html.dark span[class*="bg-[#44142C]"],
+html.dark div[class*="bg-[#642444]"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+    border-color: var(--accent-soft-border);
+}
+
+html.dark [class*="bg-[#642444]/12"],
+html.dark [class*="bg-[#642444]/15"],
+html.dark [class*="bg-[#44142C]/10"],
+html.dark [class*="bg-[#44142C]/15"],
+html.dark [class*="bg-[#E5A93B]/15"],
+html.dark [class*="bg-[#E5A93B]/20"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+html.dark [class*="text-[#642444]"],
+html.dark [class*="text-[#44142C]"],
+html.dark [class*="text-[#D9B06C]"] {
+    color: var(--accent-primary);
+}
+
+html.dark [class*="hover:border-[#642444]"]:hover {
+    border-color: var(--border-focus);
+}
+
+html.dark [class*="hover:text-[#642444]"]:hover {
+    color: var(--accent-primary);
+}
+
+html.dark [class*="border-[#642444]"] {
+    border-color: var(--accent-soft-border);
+}
+
+html.dark .payment-option[class*="border-[#642444]"] {
+    border-color: var(--accent-primary);
+    background-color: var(--accent-soft);
+}
+
+html.dark .payment-option input[type="radio"] {
+    accent-color: var(--accent-primary);
+}
+
+html.dark .variant-pill[class*="border-[#642444]"] {
+    border-color: var(--accent-primary);
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+}
+
+html.dark #view-admin span[class*="bg-[#642444]"],
+html.dark #view-checkout span[class*="bg-[#642444]"] {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+    border: 1px solid var(--accent-soft-border);
+}
+
+html.dark #razorpay-mode-banner > span:first-child {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-primary);
+}
+
+html.dark #cart-drawer [style*="width:"] {
+    background-color: var(--accent-primary);
+}
+
+html.dark #cart-drawer [class*="bg-[#2ECC8B]"][style*="width:"] {
+    background-color: var(--accent-success);
+}
+
+html.dark #view-orders [class*="bg-[#642444]"]:not(button) {
+    background-color: var(--accent-primary);
+}
+
+/* Override stray light-colored utility fills on dark-mode chrome (without overriding explicit dark:bg-* classes) */
+html.dark #view-home .bg-white:not([class*="dark:bg-"]):not(input):not(select):not(textarea),
+html.dark #view-cart .bg-white:not([class*="dark:bg-"]),
+html.dark #view-checkout .bg-white:not([class*="dark:bg-"]),
+html.dark #view-success .bg-white:not([class*="dark:bg-"]),
+html.dark #view-wishlist .bg-white:not([class*="dark:bg-"]),
+html.dark #view-orders .bg-white:not([class*="dark:bg-"]),
+html.dark #view-admin .bg-white:not([class*="dark:bg-"]),
+html.dark #view-policy .bg-white:not([class*="dark:bg-"]),
+html.dark #view-reset-password .bg-white:not([class*="dark:bg-"]) {
+    background-color: var(--bg-surface);
+}
+
+html.dark .text-amber-500,
+html.dark .text-amber-400 {
+    color: var(--accent-primary);
+}
+
+/* Footer */
+html.dark footer {
+    background-color: var(--bg-page);
+    border-top-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark footer [class*="bg-[#151522]"] {
+    background-color: var(--bg-surface);
+    border-color: var(--border-subtle);
+    color: var(--text-primary);
+}
+
+html.dark footer [class*="text-[#9E9EB3]"] {
+    color: var(--text-secondary);
+}
+
+html.dark footer [class*="text-[#E4E4EC]"] {
+    color: var(--text-primary);
+}
+
+html.dark footer button:hover {
+    color: var(--accent-primary);
+}
+
+/* Toast Notification */
+html.dark #toast {
+    background-color: var(--bg-surface-elevated);
+    border-color: var(--accent-soft-border);
+    color: var(--text-primary);
+}
+
+/* Keep all product photos strictly un-inverted and color-accurate */
+html.dark img {
+    filter: none;
+}
+
+/* Modal & drawer backdrops */
+html.dark #cart-drawer-backdrop,
+html.dark #product-modal,
+html.dark #auth-modal,
+html.dark #seller-apply-modal,
+html.dark #return-request-modal,
+html.dark #admin-modal {
+    background-color: rgba(12, 12, 11, 0.78);
+}
+
+html.dark #filter-backdrop {
+    background-color: rgba(12, 12, 11, 0.72);
+}
+
+/* Secondary View Link Buttons */
+html.dark #view-cart button[onclick="navigate('home')"],
+html.dark #view-checkout button[onclick="navigate('cart')"],
+html.dark #view-wishlist button[onclick="navigate('home')"],
+html.dark #view-orders button[onclick="navigate('home')"],
+html.dark #view-admin button[onclick="navigate('home')"],
+html.dark #view-policy button[onclick="navigate('home')"] {
+    color: var(--accent-primary);
+}
+
+/* Ensure active Admin & AI Ops Desk tab buttons stay terracotta */
+html.dark #admin-tab-ai button[class*="bg-[#642444]"]:not([class*="/"]),
+html.dark #admin-dashboard-content button[class*="bg-[#642444]"]:not([class*="/"]) {
+    background-color: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--text-primary);
+}
+
+html.dark #admin-tab-ai button[class*="bg-[#642444]"]:not([class*="/"]):hover,
+html.dark #admin-dashboard-content button[class*="bg-[#642444]"]:not([class*="/"]):hover {
+    background-color: var(--btn-primary-hover);
+    border-color: var(--btn-primary-hover);
+}
+
+html.dark #admin-tab-ai button[class*="bg-[#642444]/"],
+html.dark #admin-dashboard-content button[class*="bg-[#642444]/"],
+html.dark #admin-dashboard-content [class*="bg-[#44142C]/40"] {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-soft-text);
+}
+
+/* Spotlight card gradient & accent overrides */
+html.dark #spotlight-banner [class*="bg-signature"] {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft-border);
+    color: var(--accent-primary);
+}
+
+/* Variant & Carousel thumbnails */
+html.dark [class*="border-[#642444]"]:not(.payment-option):not(.variant-pill) {
+    border-color: var(--accent-primary);
+}
+
+/* Keep focus-visible outline warm and crisp */
+html.dark :focus-visible {
+    outline-color: var(--accent-primary);
 }

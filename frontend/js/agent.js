@@ -31,32 +31,32 @@ function clearNode(node) {
 
 function statusBadgeStyle(status) {
     if (status === "approved" || status === "edited_approved") {
-        return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]";
+        return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A]";
     }
     if (status === "draft_ready") {
-        return "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]";
+        return "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752]";
     }
     if (status === "escalated" || status === "fallback_manual") {
-        return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+        return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]";
     }
     if (status === "rejected" || status === "failed") {
         return "bg-[#E05263]/15 text-[#E05263]";
     }
-    return "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#9E9EB3]";
+    return "bg-[#E4E4EC] dark:bg-[#262623] text-slate-600 dark:text-[#9B9890]";
 }
 
 function riskBadgeStyle(riskLevel) {
     if (riskLevel === "high") return "bg-[#E05263]/15 text-[#E05263] border border-[#E05263]/30";
-    if (riskLevel === "medium") return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] border border-[#E5A93B]/30";
-    return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30";
+    if (riskLevel === "medium") return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#F2A784] border border-[#E5A93B]/30";
+    return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] border border-[#2ECC8B]/30";
 }
 
 function confidencePillStyle(confidence) {
     if (confidence === null || confidence === undefined) {
-        return "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-500 dark:text-[#9E9EB3]";
+        return "bg-[#E4E4EC] dark:bg-[#262623] text-slate-500 dark:text-[#9B9890]";
     }
-    if (confidence >= 0.8) return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]";
-    if (confidence >= 0.6) return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+    if (confidence >= 0.8) return "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A]";
+    if (confidence >= 0.6) return "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]";
     return "bg-[#E05263]/15 text-[#E05263]";
 }
 
@@ -68,13 +68,13 @@ function recommendedActionMeta(action) {
     if (action === "approve_live") {
         return {
             label: "Approve Live",
-            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30"
+            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] border border-[#2ECC8B]/30"
         };
     }
     if (action === "request_edit") {
         return {
             label: "Request Edit",
-            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] border border-[#E5A93B]/30"
+            cls: "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#F2A784] border border-[#E5A93B]/30"
         };
     }
     if (action === "hold") {
@@ -86,7 +86,7 @@ function recommendedActionMeta(action) {
     if (action === "approve_dispatch") {
         return {
             label: "Approve Dispatch",
-            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/30"
+            cls: "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] border border-[#2ECC8B]/30"
         };
     }
     if (action === "hold_and_verify") {
@@ -116,17 +116,17 @@ function buildAuditedImagesStrip(imageUrls, visionDegraded = false) {
 
     const box = el(
         "div",
-        "rounded-xl bg-[#E4E4EC]/35 dark:bg-[#1E1E2E]/50 border border-[#D6D6E2] dark:border-white/10 p-3 space-y-2"
+        "rounded-xl bg-[#E4E4EC]/35 dark:bg-[#262623]/50 border border-[#D6D6E2] dark:border-[#2D2D2A] p-3 space-y-2"
     );
     const headerRow = el("div", "flex flex-wrap items-center gap-2");
     headerRow.appendChild(
-        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "Audited Image(s)")
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]", "Audited Image(s)")
     );
     if (visionDegraded) {
         headerRow.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] border border-[#E5A93B]/35",
                 "Text-only fallback — verify image manually"
             )
         );
@@ -139,7 +139,7 @@ function buildAuditedImagesStrip(imageUrls, visionDegraded = false) {
         img.alt = `Audited product image ${idx + 1}`;
         img.loading = "lazy";
         img.referrerPolicy = "no-referrer";
-        img.className = "w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-white/15 bg-white dark:bg-[#151522]";
+        img.className = "w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] bg-white dark:bg-[#1C1C1A]";
         row.appendChild(img);
     });
     box.appendChild(row);
@@ -157,7 +157,7 @@ export function switchAdminTab(tab) {
     if (aiPanel) aiPanel.classList.toggle("hidden", activeAdminTab !== "ai");
 
     const activeClasses = ["bg-[#642444]", "text-white", "border-[#642444]"];
-    const idleClasses = ["bg-white", "dark:bg-[#151522]", "text-[#0C0C14]", "dark:text-[#E4E4EC]", "border-[#D6D6E2]", "dark:border-white/15"];
+    const idleClasses = ["bg-white", "dark:bg-[#1C1C1A]", "text-[#0C0C14]", "dark:text-[#F1EFEA]", "border-[#D6D6E2]", "dark:border-[#2D2D2A]"];
     if (btnOverview && btnAi) {
         const setActive = (btn, active) => {
             btn.classList.remove(...activeClasses, ...idleClasses);
@@ -261,20 +261,20 @@ async function clearAgentTasks(scope) {
 function buildHealthBanner(health) {
     const card = el(
         "div",
-        "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3"
+        "bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3"
     );
 
     const left = el("div", "space-y-1 min-w-0");
     const titleRow = el("div", "flex flex-wrap items-center gap-2");
-    titleRow.appendChild(el("h2", "text-base font-extrabold text-[#0C0C14] dark:text-white", "AI Ops Copilot Status"));
+    titleRow.appendChild(el("h2", "text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]", "AI Ops Copilot Status"));
 
     const statusText = formatStatusLabel(health?.status || "disabled");
     const statusCls =
         health?.status === "ready"
-            ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]"
+            ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A]"
             : health?.status === "disabled"
-                ? "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#9E9EB3]"
-                : "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C]";
+                ? "bg-[#E4E4EC] dark:bg-[#262623] text-slate-600 dark:text-[#9B9890]"
+                : "bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752]";
     titleRow.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusCls}`, statusText));
 
     if (isDemoAdminSession() || health?.demo_admin_lockdown) {
@@ -293,13 +293,13 @@ function buildHealthBanner(health) {
     const cap = Number(health?.daily_cost_cap_usd || 0).toFixed(2);
     const pending = Number(health?.pending_review_count || 0);
     const subtitle = `Daily spend: $${spend} / $${cap} • Pending review: ${pending} • DB: ${health?.database || "sqlite"}`;
-    left.appendChild(el("p", "text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums", subtitle));
+    left.appendChild(el("p", "text-xs text-slate-500 dark:text-[#9B9890] tabular-nums", subtitle));
     card.appendChild(left);
 
     const right = el("div", "flex flex-wrap items-center gap-2 shrink-0");
     const refreshBtn = el(
         "button",
-        "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer",
+        "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] cursor-pointer",
         "Refresh Queue"
     );
     refreshBtn.type = "button";
@@ -313,7 +313,7 @@ function buildHealthBanner(health) {
     if (!demoLocked) {
         const clearResolvedBtn = el(
             "button",
-            "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] cursor-pointer",
             "Clear Resolved"
         );
         clearResolvedBtn.type = "button";
@@ -355,7 +355,7 @@ function buildFiltersBar() {
             `px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition ${
                 active
                     ? "bg-[#642444] text-white"
-                    : "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-slate-600 dark:text-[#E4E4EC]"
+                    : "bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] text-slate-600 dark:text-[#F1EFEA]"
             }`,
             label
         );
@@ -370,7 +370,7 @@ function buildFiltersBar() {
 
     const skillSelect = el(
         "select",
-        "px-3 py-1.5 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none"
+        "px-3 py-1.5 rounded-lg bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] outline-none"
     );
     skillSelect.setAttribute("aria-label", "Filter by AI skill");
     for (const [val, label] of [
@@ -426,14 +426,14 @@ function buildGroundingStrip(task) {
 
     const box = el(
         "div",
-        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]/60 border border-[#D6D6E2] dark:border-white/10 p-3 space-y-2"
+        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#262623]/60 border border-[#D6D6E2] dark:border-[#2D2D2A] p-3 space-y-2"
     );
 
     const headerRow = el("div", "flex flex-wrap items-center gap-1.5");
     headerRow.appendChild(
         el(
             "span",
-            "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mr-1",
+            "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890] mr-1",
             "Catalog Grounding (DB Facts)"
         )
     );
@@ -441,7 +441,7 @@ function buildGroundingStrip(task) {
         headerRow.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/25 dark:border-[#D9B06C]/30",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#523529]",
                 `Brand: ${brand}`
             )
         );
@@ -450,7 +450,7 @@ function buildGroundingStrip(task) {
         headerRow.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A]",
                 `Category: ${category}`
             )
         );
@@ -460,13 +460,13 @@ function buildGroundingStrip(task) {
     if (specs.length > 0) {
         const specsRow = el("div", "flex flex-wrap items-center gap-1.5");
         specsRow.appendChild(
-            el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Specs:")
+            el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9B9890] mr-0.5", "Specs:")
         );
         for (const spec of specs) {
             specsRow.appendChild(
                 el(
                     "span",
-                    "px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/10",
+                    "px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A]",
                     spec
                 )
             );
@@ -477,13 +477,13 @@ function buildGroundingStrip(task) {
     if (variants.length > 0) {
         const varRow = el("div", "flex flex-wrap items-center gap-1.5");
         varRow.appendChild(
-            el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Variants:")
+            el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9B9890] mr-0.5", "Variants:")
         );
         for (const variant of variants) {
             varRow.appendChild(
                 el(
                     "span",
-                    "px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#2ECC8B]/12 text-[#0F7650] dark:text-[#2ECC8B] border border-[#2ECC8B]/25",
+                    "px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#2ECC8B]/12 text-[#0F7650] dark:text-[#8DA67A] border border-[#2ECC8B]/25",
                     variant
                 )
             );
@@ -497,15 +497,15 @@ function buildGroundingStrip(task) {
 function buildCodTriageBar() {
     const bar = el(
         "div",
-        "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
+        "bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3"
     );
 
     const left = el("div", "min-w-0");
-    left.appendChild(el("div", "text-xs font-extrabold text-[#0C0C14] dark:text-white", "Triage COD Order"));
+    left.appendChild(el("div", "text-xs font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]", "Triage COD Order"));
     left.appendChild(
         el(
             "div",
-            "text-[11px] text-slate-500 dark:text-[#9E9EB3]",
+            "text-[11px] text-slate-500 dark:text-[#9B9890]",
             "Deterministic-first risk check (LLM invoked only on borderline scores)."
         )
     );
@@ -514,7 +514,7 @@ function buildCodTriageBar() {
     const form = el("div", "flex flex-wrap items-center gap-2 w-full sm:w-auto");
     const orderInput = el(
         "input",
-        "flex-1 sm:w-48 min-w-[160px] px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+        "flex-1 sm:w-48 min-w-[160px] px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]"
     );
     orderInput.type = "text";
     orderInput.placeholder = "Order ID (e.g. SE-123456)";
@@ -573,22 +573,22 @@ function buildCodTriageBar() {
 function buildOrderRiskBox(snapshot, out) {
     const box = el(
         "div",
-        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]/60 border border-[#D6D6E2] dark:border-white/10 p-3.5 space-y-2.5"
+        "rounded-xl bg-[#E4E4EC]/40 dark:bg-[#262623]/60 border border-[#D6D6E2] dark:border-[#2D2D2A] p-3.5 space-y-2.5"
     );
     box.appendChild(
-        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]", "COD Risk Signals (Non-PII)")
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]", "COD Risk Signals (Non-PII)")
     );
 
     const grid = el("div", "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2");
     const addMetric = (label, value, ok = null) => {
-        const cell = el("div", "rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 px-2.5 py-2");
-        cell.appendChild(el("div", "text-[10px] text-slate-500 dark:text-[#9E9EB3]", label));
+        const cell = el("div", "rounded-lg bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] px-2.5 py-2");
+        cell.appendChild(el("div", "text-[10px] text-slate-500 dark:text-[#9B9890]", label));
         const valCls =
             ok === true
-                ? "text-xs font-bold text-[#0F7650] dark:text-[#2ECC8B] tabular-nums"
+                ? "text-xs font-bold text-[#0F7650] dark:text-[#8DA67A] tabular-nums"
                 : ok === false
                     ? "text-xs font-bold text-[#E05263] tabular-nums"
-                    : "text-xs font-bold text-[#0C0C14] dark:text-white tabular-nums";
+                    : "text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] tabular-nums";
         cell.appendChild(el("div", valCls, value));
         grid.appendChild(cell);
     };
@@ -605,10 +605,10 @@ function buildOrderRiskBox(snapshot, out) {
     const rules = Array.isArray(out.deterministic_rules) ? out.deterministic_rules : [];
     if (rules.length > 0) {
         const ruleRow = el("div", "flex flex-wrap items-center gap-1.5");
-        ruleRow.appendChild(el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9E9EB3] mr-0.5", "Rules:"));
+        ruleRow.appendChild(el("span", "text-[10px] font-semibold text-slate-500 dark:text-[#9B9890] mr-0.5", "Rules:"));
         for (const r of rules) {
             ruleRow.appendChild(
-                el("span", "px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/10", r)
+                el("span", "px-2 py-0.5 rounded-md text-[10px] font-medium bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A]", r)
             );
         }
         box.appendChild(ruleRow);
@@ -616,7 +616,7 @@ function buildOrderRiskBox(snapshot, out) {
 
     const reasons = Array.isArray(out.reasons) ? out.reasons : [];
     if (reasons.length > 0) {
-        const list = el("ul", "list-disc list-inside space-y-1 text-xs text-[#0C0C14] dark:text-[#E4E4EC]");
+        const list = el("ul", "list-disc list-inside space-y-1 text-xs text-[#0C0C14] dark:text-[#F1EFEA]");
         for (const reason of reasons) {
             list.appendChild(el("li", "", reason));
         }
@@ -629,20 +629,20 @@ function buildOrderRiskBox(snapshot, out) {
 function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
     const grid = el("div", "grid grid-cols-1 md:grid-cols-2 gap-3");
 
-    const curCol = el("div", "bg-[#E4E4EC]/50 dark:bg-[#1E1E2E]/70 border border-[#D6D6E2] dark:border-white/10 rounded-xl p-3");
-    curCol.appendChild(el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mb-1", `Current ${label}`));
+    const curCol = el("div", "bg-[#E4E4EC]/50 dark:bg-[#262623]/70 border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl p-3");
+    curCol.appendChild(el("div", "text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890] mb-1", `Current ${label}`));
     curCol.appendChild(
-        el("div", "text-xs text-[#0C0C14] dark:text-[#E4E4EC] whitespace-pre-wrap break-words leading-relaxed", currentVal || "—")
+        el("div", "text-xs text-[#0C0C14] dark:text-[#F1EFEA] whitespace-pre-wrap break-words leading-relaxed", currentVal || "—")
     );
 
-    const propCol = el("div", "bg-white dark:bg-[#0C0C14]/70 border border-[#642444]/35 dark:border-[#D9B06C]/30 rounded-xl p-3");
+    const propCol = el("div", "bg-white dark:bg-[#141413]/85 border border-[#642444]/35 dark:border-[#523529] rounded-xl p-3");
     propCol.appendChild(
-        el("div", "text-[10px] font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C] mb-1", `Proposed ${label} (editable)`)
+        el("div", "text-[10px] font-bold uppercase tracking-wider text-[#642444] dark:text-[#D97752] mb-1", `Proposed ${label} (editable)`)
     );
 
     const inputEl = multiline
-        ? el("textarea", "w-full px-2.5 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444] resize-y")
-        : el("input", "w-full px-2.5 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]");
+        ? el("textarea", "w-full px-2.5 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444] resize-y")
+        : el("input", "w-full px-2.5 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]");
     if (multiline) {
         inputEl.rows = 3;
     } else {
@@ -659,16 +659,16 @@ function buildDiffRow(label, currentVal, proposedVal, multiline = false) {
 function buildTaskCard(task) {
     const card = el(
         "article",
-        "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"
+        "bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4"
     );
 
     // Header row
-    const header = el("div", "flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#D6D6E2] dark:border-white/10");
+    const header = el("div", "flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#D6D6E2] dark:border-[#2D2D2A]");
     const headLeft = el("div", "space-y-1 min-w-0");
     const titleLine = el("div", "flex flex-wrap items-center gap-2");
-    titleLine.appendChild(el("span", "font-extrabold text-sm text-[#0C0C14] dark:text-white", `Task #${task.id}`));
+    titleLine.appendChild(el("span", "font-extrabold text-sm text-[#0C0C14] dark:text-[#F1EFEA]", `Task #${task.id}`));
     titleLine.appendChild(
-        el("span", "px-2 py-0.5 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[10px] font-bold text-[#0C0C14] dark:text-[#E4E4EC]", task.skill)
+        el("span", "px-2 py-0.5 rounded-full bg-[#E4E4EC] dark:bg-[#262623] text-[10px] font-bold text-[#0C0C14] dark:text-[#F1EFEA]", task.skill)
     );
     titleLine.appendChild(el("span", `px-2.5 py-0.5 rounded-full text-[10px] font-bold ${statusBadgeStyle(task.status)}`, formatStatusLabel(task.status)));
     headLeft.appendChild(titleLine);
@@ -680,7 +680,7 @@ function buildTaskCard(task) {
     const metaLine = isOrderRisk
         ? `Order ${cur.order_id || "—"} • COD ₹${cur.total ?? "—"} • ${task.created_at || ""}`
         : `Product #${task.entity_id ?? "—"} • ${cur.name || "Untitled"} • ${task.created_at || ""}`;
-    headLeft.appendChild(el("div", "text-xs text-slate-500 dark:text-[#9E9EB3] break-words", metaLine));
+    headLeft.appendChild(el("div", "text-xs text-slate-500 dark:text-[#9B9890] break-words", metaLine));
 
     const headRight = el("div", "flex flex-wrap items-center gap-1.5");
     const recMeta = recommendedActionMeta(out.recommended_action);
@@ -699,7 +699,7 @@ function buildTaskCard(task) {
         headRight.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A]",
                 modeLabel
             )
         );
@@ -707,7 +707,7 @@ function buildTaskCard(task) {
             headRight.appendChild(
                 el(
                     "span",
-                    "px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A]",
                     `Risk Score: ${out.risk_score}/100`
                 )
             );
@@ -717,7 +717,7 @@ function buildTaskCard(task) {
         headRight.appendChild(
             el(
                 "span",
-                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/25 dark:border-[#D9B06C]/30",
+                "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#642444]/12 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/25 dark:border-[#523529]",
                 "Vision fallback"
             )
         );
@@ -750,7 +750,7 @@ function buildTaskCard(task) {
             flagsWrap.appendChild(
                 el(
                     "span",
-                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/30",
+                    "px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#D97752] border border-[#E5A93B]/30",
                     f
                 )
             );
@@ -761,7 +761,7 @@ function buildTaskCard(task) {
     // Summary / fallback / policy notes (strictly textContent)
     const summaryText = out.seo_summary || out.message || out.notes || "";
     if (summaryText) {
-        card.appendChild(el("p", "text-xs text-slate-600 dark:text-[#E4E4EC] leading-relaxed", summaryText));
+        card.appendChild(el("p", "text-xs text-slate-600 dark:text-[#F1EFEA] leading-relaxed", summaryText));
     }
 
     if (Array.isArray(out.violations) && out.violations.length > 0) {
@@ -769,7 +769,7 @@ function buildTaskCard(task) {
         violBox.appendChild(el("div", "text-[11px] font-bold text-[#E05263]", "Policy Findings"));
         for (const v of out.violations) {
             const line = `[${v.severity || "medium"}] ${v.code || "policy"}: ${v.recommendation || v.evidence || ""}`;
-            violBox.appendChild(el("div", "text-xs text-[#0C0C14] dark:text-[#E4E4EC]", line));
+            violBox.appendChild(el("div", "text-xs text-[#0C0C14] dark:text-[#F1EFEA]", line));
         }
         card.appendChild(violBox);
     }
@@ -781,7 +781,7 @@ function buildTaskCard(task) {
         card.appendChild(buildOrderRiskBox(cur, out));
 
         if (!canDecide) {
-            const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9E9EB3] pt-1");
+            const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9B9890] pt-1");
             const opsDecision = task.applied_patch?.ops_decision ? ` (${formatStatusLabel(task.applied_patch.ops_decision)})` : "";
             doneLine.textContent = `Decision recorded: ${formatStatusLabel(task.status)}${opsDecision}${task.reviewed_at ? ` at ${task.reviewed_at}` : ""}${task.review_note ? ` — ${task.review_note}` : ""}`;
             card.appendChild(doneLine);
@@ -790,18 +790,18 @@ function buildTaskCard(task) {
 
         const noteInput = el(
             "input",
-            "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+            "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]"
         );
         noteInput.type = "text";
         noteInput.placeholder = "Optional reviewer note...";
 
-        const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-white/10");
+        const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-[#2D2D2A]");
         actions.appendChild(noteInput);
 
         const btnRow = el("div", "flex flex-wrap items-center gap-2 shrink-0");
         const approveDispatchBtn = el(
             "button",
-            "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer",
+            "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#8DA67A] text-xs font-bold cursor-pointer",
             "Approve Dispatch"
         );
         approveDispatchBtn.type = "button";
@@ -840,7 +840,7 @@ function buildTaskCard(task) {
             card.appendChild(
                 el(
                     "span",
-                    "inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] border border-[#E5A93B]/35",
+                    "inline-block w-fit px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] border border-[#E5A93B]/35",
                     "Text-only fallback — verify image manually"
                 )
             );
@@ -863,7 +863,7 @@ function buildTaskCard(task) {
     card.appendChild(tagsRow.grid);
 
     if (!canDecide) {
-        const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9E9EB3] pt-1");
+        const doneLine = el("div", "text-xs font-semibold text-slate-500 dark:text-[#9B9890] pt-1");
         doneLine.textContent = `Decision recorded: ${formatStatusLabel(task.status)}${task.reviewed_at ? ` at ${task.reviewed_at}` : ""}${task.review_note ? ` — ${task.review_note}` : ""}`;
         card.appendChild(doneLine);
         nameRow.inputEl.disabled = true;
@@ -874,17 +874,17 @@ function buildTaskCard(task) {
 
     const noteInput = el(
         "input",
-        "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]"
+        "w-full px-3 py-2 rounded-lg bg-[#F4F4F8] dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]"
     );
     noteInput.type = "text";
     noteInput.placeholder = "Optional reviewer note...";
 
-    const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-white/10");
+    const actions = el("div", "flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#D6D6E2] dark:border-[#2D2D2A]");
     actions.appendChild(noteInput);
 
     const btnRow = el("div", "flex flex-wrap items-center gap-2 shrink-0");
 
-    const approveBtn = el("button", "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer", "Approve");
+    const approveBtn = el("button", "min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#2ECC8B]/20 hover:bg-[#2ECC8B]/30 text-[#0F7650] dark:text-[#8DA67A] text-xs font-bold cursor-pointer", "Approve");
     approveBtn.type = "button";
     approveBtn.addEventListener("click", () => submitTaskDecision(task.id, "approve", null, noteInput.value.trim()));
 
@@ -926,7 +926,7 @@ function buildTaskCard(task) {
 export async function renderAIReviewQueue(container) {
     if (!container) return;
     clearNode(container);
-    container.appendChild(el("div", "text-sm text-slate-500 dark:text-[#9E9EB3] py-6", "Loading AI Review Queue..."));
+    container.appendChild(el("div", "text-sm text-slate-500 dark:text-[#9B9890] py-6", "Loading AI Review Queue..."));
 
     try {
         const params = new URLSearchParams();
@@ -951,13 +951,13 @@ export async function renderAIReviewQueue(container) {
         if (tasks.length === 0) {
             const empty = el(
                 "div",
-                "bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-8 text-center"
+                "bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-8 text-center"
             );
-            empty.appendChild(el("div", "text-sm font-bold text-[#0C0C14] dark:text-white", "No AI review tasks match this filter."));
+            empty.appendChild(el("div", "text-sm font-bold text-[#0C0C14] dark:text-[#F1EFEA]", "No AI review tasks match this filter."));
             empty.appendChild(
                 el(
                     "p",
-                    "text-xs text-slate-500 dark:text-[#9E9EB3] mt-1",
+                    "text-xs text-slate-500 dark:text-[#9B9890] mt-1",
                     "Use \"Draft with AI\" or \"Policy Audit\" on any product row in Inventory Management to queue an SEO or multimodal policy review."
                 )
             );
@@ -974,7 +974,7 @@ export async function renderAIReviewQueue(container) {
         clearNode(container);
         const errCard = el(
             "div",
-            "bg-white dark:bg-[#151522] border border-[#E05263]/40 rounded-2xl p-6 text-sm text-[#E05263]",
+            "bg-white dark:bg-[#1C1C1A] border border-[#E05263]/40 rounded-2xl p-6 text-sm text-[#E05263]",
             err.message || "Unable to load AI Review Queue."
         );
         container.appendChild(errCard);

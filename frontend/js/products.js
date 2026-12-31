@@ -134,11 +134,11 @@ function renderFacetControls() {
                 <label class="filter-tap-row flex items-center justify-between gap-2 px-1 py-0.5 rounded-lg ${disabled ? "opacity-45 cursor-not-allowed" : "hover:bg-[#44142C]/10 cursor-pointer"}">
                     <span class="flex items-center gap-2 min-w-0">
                         <input type="checkbox" data-cat-facet="${escapeHTML(cat.name)}" ${checked ? "checked" : ""} ${disabled ? "disabled" : ""} class="category-facet-checkbox accent-[#642444] rounded w-4 h-4 shrink-0">
-                        <span class="truncate text-[#0C0C14] dark:text-[#E4E4EC] ${checked ? "font-bold text-[#642444] dark:text-[#D9B06C]" : ""}">${escapeHTML(cat.name)}</span>
+                        <span class="truncate text-[#0C0C14] dark:text-[#F1EFEA] ${checked ? "font-bold text-[#642444] dark:text-[#D97752]" : ""}">${escapeHTML(cat.name)}</span>
                     </span>
-                    <span class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums shrink-0">${cat.count}</span>
+                    <span class="text-[11px] text-slate-500 dark:text-[#9B9890] tabular-nums shrink-0">${cat.count}</span>
                 </label>`;
-        }).join("") || `<div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">No categories</div>`;
+        }).join("") || `<div class="text-[11px] text-slate-500 dark:text-[#9B9890]">No categories</div>`;
     }
 
     // 2. Price range placeholder hints (keep concise so narrow sidebar inputs never clip)
@@ -170,7 +170,7 @@ function renderFacetControls() {
             countEl.textContent = `(${cnt})`;
             countEl.classList.toggle("text-white/80", active);
             countEl.classList.toggle("text-slate-500", !active);
-            countEl.classList.toggle("dark:text-[#9E9EB3]", !active);
+            countEl.classList.toggle("dark:text-[#9B9890]", !active);
         }
     });
 
@@ -207,12 +207,12 @@ function renderPagination() {
 
     el.classList.remove("hidden");
     el.innerHTML = `
-        <button type="button" ${page <= 1 ? "disabled" : ""} onclick="setPage(${page - 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-white/15 bg-white dark:bg-[#141420] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] ${page <= 1 ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">← Previous</button>
+        <button type="button" ${page <= 1 ? "disabled" : ""} onclick="setPage(${page - 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-[#2D2D2A] bg-white dark:bg-[#1C1C1A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] ${page <= 1 ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">← Previous</button>
         ${pages.map((p) => p === "..."
-            ? `<span class="px-1.5 text-xs text-slate-500 dark:text-[#9E9EB3]">…</span>`
-            : `<button type="button" onclick="setPage(${p})" aria-current="${p === page ? "page" : "false"}" class="pagination-btn min-w-[36px] px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${p === page ? "bg-[#642444] border-[#642444] text-white shadow-sm" : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"}">${p}</button>`
+            ? `<span class="px-1.5 text-xs text-slate-500 dark:text-[#9B9890]">…</span>`
+            : `<button type="button" onclick="setPage(${p})" aria-current="${p === page ? "page" : "false"}" class="pagination-btn min-w-[36px] px-2.5 py-1.5 rounded-lg border text-xs font-bold tabular-nums cursor-pointer ${p === page ? "bg-[#642444] border-[#642444] text-white shadow-sm" : "bg-white dark:bg-[#1C1C1A] border-[#D5D5E0] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#F1EFEA] hover:border-[#642444]"}">${p}</button>`
         ).join("")}
-        <button type="button" ${page >= totalPages ? "disabled" : ""} onclick="setPage(${page + 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-white/15 bg-white dark:bg-[#141420] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] ${page >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">Next →</button>
+        <button type="button" ${page >= totalPages ? "disabled" : ""} onclick="setPage(${page + 1})" class="pagination-btn px-3 py-1.5 rounded-lg border border-[#D5D5E0] dark:border-[#2D2D2A] bg-white dark:bg-[#1C1C1A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] ${page >= totalPages ? "opacity-40 cursor-not-allowed" : "hover:border-[#642444] cursor-pointer"}">Next →</button>
     `;
 }
 
@@ -262,10 +262,10 @@ export async function loadProducts() {
         if (grid) {
             grid.className = "space-y-4";
             grid.innerHTML = `
-                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-10 text-center">
+                <div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#E05263]/40 p-10 text-center">
                     <div class="text-3xl mb-2">⚠️</div>
-                    <h3 class="text-base font-bold text-[#0C0C14] dark:text-white">Unable to load products</h3>
-                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">${escapeHTML(err.message || "The server may still be waking up. Please try again.")}</p>
+                    <h3 class="text-base font-bold text-[#0C0C14] dark:text-[#F1EFEA]">Unable to load products</h3>
+                    <p class="text-xs text-slate-500 dark:text-[#9B9890] mt-1 mb-4">${escapeHTML(err.message || "The server may still be waking up. Please try again.")}</p>
                     <button onclick="loadProducts()" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full cursor-pointer">Retry</button>
                 </div>`;
         }
@@ -278,13 +278,13 @@ function renderSkeletons(showWakeMessage = false) {
     if (!grid) return;
     grid.className = "space-y-4";
     const notice = showWakeMessage
-        ? `<div class="bg-[#44142C]/15 dark:bg-[#44142C]/45 border border-[#642444] text-[#642444] dark:text-[#D9B06C] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
+        ? `<div class="bg-[#44142C]/15 dark:bg-[#35231C] border border-[#642444] text-[#642444] dark:text-[#D97752] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
                 <span class="inline-block w-2 h-2 rounded-full bg-[#D9B06C] animate-pulse"></span>
                 <span>Waking up server... First load on free hosting can take up to 50 seconds.</span>
            </div>`
         : "";
     grid.innerHTML = notice + [1, 2, 3].map(() => `
-        <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex flex-col sm:flex-row gap-4">
+        <div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D6D6E2] dark:border-[#2D2D2A] p-4 flex flex-col sm:flex-row gap-4">
             <div class="w-full sm:w-44 h-40 sm:h-36 rounded-xl skeleton-shimmer shrink-0"></div>
             <div class="flex-1 space-y-3 py-1">
                 <div class="h-3 w-24 rounded skeleton-shimmer"></div>
@@ -303,22 +303,22 @@ function renderHeroFeatured() {
     const specLine = (p.specs && p.specs.length) ? p.specs.slice(0, 2).join(" • ") : p.category;
     el.innerHTML = `
         <div class="flex items-center justify-between mb-1.5 md:mb-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A6B16] dark:text-[#D9B06C]">✦ ShopEase Pick</span>
-            <span class="text-[11px] font-bold text-[#0F7650] dark:text-[#2ECC8B]">★ ${p.rating} (${p.reviews})</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#9A6B16] dark:text-[#D97752]">✦ ShopEase Pick</span>
+            <span class="text-[11px] font-bold text-[#0F7650] dark:text-[#8DA67A]">★ ${p.rating} (${p.reviews})</span>
         </div>
         <div class="flex items-center gap-3 my-auto">
-            <div onclick="openProductModal(${p.id})" class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1.5 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center">
+            <div onclick="openProductModal(${p.id})" class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[#E4E4EC] dark:bg-[#262623] p-1.5 shrink-0 cursor-pointer overflow-hidden flex items-center justify-center">
                 <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain rounded-lg">
             </div>
             <div class="min-w-0 flex-1">
-                <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
-                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-white truncate cursor-pointer hover:text-[#642444] dark:hover:text-[#D9B06C]">${escapeHTML(p.name)}</h3>
-                <p class="text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">${escapeHTML(specLine)}</p>
+                <div class="text-[11px] text-slate-500 dark:text-[#9B9890] font-semibold">${escapeHTML(p.brand || "ShopEase")}</div>
+                <h3 onclick="openProductModal(${p.id})" class="text-sm font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate cursor-pointer hover:text-[#642444] dark:hover:text-[#F2A784]">${escapeHTML(p.name)}</h3>
+                <p class="text-[11px] text-slate-500 dark:text-[#9B9890] truncate mt-0.5">${escapeHTML(specLine)}</p>
                 <div class="flex items-baseline gap-2 mt-1 tabular-nums">
-                    <span class="text-base font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
+                    <span class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${formatINR(p.price)}</span>
                     ${discountPct > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#642444] text-white">${discountPct}% OFF</span>` : ""}
                 </div>
-                <div class="text-[11px] text-[#0F7650] dark:text-[#2ECC8B] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
+                <div class="text-[11px] text-[#0F7650] dark:text-[#8DA67A] font-semibold mt-0.5">${p.price >= 499 ? "FREE Delivery" : "Fast Dispatch"}</div>
             </div>
         </div>
         <button onclick="addToCart(${p.id})" class="mt-2 md:mt-3 w-full btn-wine text-xs font-bold py-2 rounded-full cursor-pointer">Quick Add to Cart</button>`;
@@ -335,15 +335,15 @@ export function renderRecentlyViewed() {
     }
     el.classList.remove("hidden");
     el.innerHTML = `
-        <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-3">Recently Viewed</h2>
+        <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mb-3">Recently Viewed</h2>
         <div class="touch-carousel flex gap-3 overflow-x-auto no-scrollbar pb-2">
             ${items.map((p) => `
-                <div onclick="openProductModal(${p.id})" class="snap-start min-w-[160px] max-w-[160px] sm:min-w-[180px] sm:max-w-[180px] bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
-                    <div class="bg-[#E4E4EC] dark:bg-[#1E1E2E] rounded-lg h-28 overflow-hidden mb-2 p-1 flex items-center justify-center">
+                <div onclick="openProductModal(${p.id})" class="snap-start min-w-[160px] max-w-[160px] sm:min-w-[180px] sm:max-w-[180px] bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-xl p-2.5 cursor-pointer hover:border-[#642444] transition shrink-0">
+                    <div class="bg-[#E4E4EC] dark:bg-[#262623] rounded-lg h-28 overflow-hidden mb-2 p-1 flex items-center justify-center">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                     </div>
-                    <div class="text-xs font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
-                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#D9B06C] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
+                    <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate">${escapeHTML(p.name)}</div>
+                    <div class="text-xs font-extrabold text-[#642444] dark:text-[#D97752] mt-0.5 tabular-nums">${formatINR(p.price)}</div>
                 </div>`).join("")}
         </div>`;
 }
@@ -354,7 +354,7 @@ function getStockBadge(stock) {
         return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[10px] font-bold">Out of Stock</span>`;
     }
     if (qty <= 5) {
-        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold">Only ${qty} left</span>`;
+        return `<span class="inline-block px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[10px] font-bold">Only ${qty} left</span>`;
     }
     return "";
 }
@@ -425,7 +425,7 @@ function renderAdminImagesGrid() {
     syncAdminSubmitLock();
     if (!grid) return;
     if (admGallery.length === 0) {
-        grid.innerHTML = `<div class="col-span-3 text-[11px] text-slate-500 dark:text-[#9E9EB3] text-center py-1.5">No photos added yet — auto placeholder will be used if left blank.</div>`;
+        grid.innerHTML = `<div class="col-span-3 text-[11px] text-slate-500 dark:text-[#9B9890] text-center py-1.5">No photos added yet — auto placeholder will be used if left blank.</div>`;
         return;
     }
     grid.innerHTML = admGallery.map((item, idx) => {
@@ -434,9 +434,9 @@ function renderAdminImagesGrid() {
         const isError = item.status === "error";
         const borderCls = isError
             ? "border-[#E05263] ring-1 ring-[#E05263]"
-            : (idx === 0 ? "border-[#642444] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-white/15");
+            : (idx === 0 ? "border-[#642444] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-[#2D2D2A]");
         return `
-        <div class="relative rounded-lg overflow-hidden border ${borderCls} bg-white dark:bg-[#151522] aspect-square">
+        <div class="relative rounded-lg overflow-hidden border ${borderCls} bg-white dark:bg-[#1C1C1A] aspect-square">
             <img src="${escapeHTML(displaySrc)}" onerror="this.src='https://placehold.co/120x120/e4e4ec/44142c?text=Image'" alt="Product photo ${idx + 1}" class="w-full h-full object-cover ${isUploading ? "opacity-60" : ""}">
             <button type="button" onclick="removeAdminImage(${idx})" aria-label="Remove photo ${idx + 1}" class="absolute top-1 right-1 z-10 w-6 h-6 rounded-full bg-[#0C0C14]/85 text-white text-xs font-bold flex items-center justify-center hover:bg-[#E05263] cursor-pointer">×</button>
             ${idx === 0 && !isError
@@ -895,10 +895,10 @@ export async function renderAdminDashboard() {
 
     if (!canManageCatalog()) {
         el.innerHTML = `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-10 text-center max-w-lg mx-auto">
+            <div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D6D6E2] dark:border-[#2D2D2A] p-10 text-center max-w-lg mx-auto">
                 <div class="text-4xl mb-3">🛡️</div>
-                <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Seller or admin access required</h2>
-                <p class="text-sm text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">Sign in as an approved seller or administrator to manage inventory, earnings, and store metrics.</p>
+                <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Seller or admin access required</h2>
+                <p class="text-sm text-slate-500 dark:text-[#9B9890] mt-1 mb-5">Sign in as an approved seller or administrator to manage inventory, earnings, and store metrics.</p>
                 ${config.demoAdminEnabled ? `
                 <button onclick="loginDemoAdmin().then(() => renderAdminDashboard())" class="btn-wine font-bold px-6 py-2.5 rounded-full text-sm cursor-pointer">
                     🛡️ 1-Click Demo Admin Login
@@ -911,7 +911,7 @@ export async function renderAdminDashboard() {
     }
 
     const isAdminUser = state.user?.role === "admin";
-    el.innerHTML = `<div class="text-sm text-slate-500 dark:text-[#9E9EB3] py-6">Loading store analytics...</div>`;
+    el.innerHTML = `<div class="text-sm text-slate-500 dark:text-[#9B9890] py-6">Loading store analytics...</div>`;
 
     try {
         const returnsUrl = adminReturnsFilter ? `/api/returns?status=${encodeURIComponent(adminReturnsFilter)}` : "/api/returns";
@@ -937,27 +937,27 @@ export async function renderAdminDashboard() {
             const stockBadge = stock <= 0
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
                 : stock <= 5
-                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">${stock} left</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">${stock} in stock</span>`;
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[11px] font-bold">${stock} left</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[11px] font-bold">${stock} in stock</span>`;
             return `
-                <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
+                <tr class="border-t border-[#D6D6E2] dark:border-[#2D2D2A] hover:bg-[#E4E4EC]/30 dark:hover:bg-[#262623]/70 transition">
                     <td class="px-4 py-3">
                         <div class="flex items-center gap-3">
-                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-0.5 shrink-0">
+                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-10 h-10 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#262623] p-0.5 shrink-0">
                             <div class="min-w-0">
-                                <div class="font-bold text-[#0C0C14] dark:text-white truncate max-w-[220px]">${escapeHTML(p.name)}</div>
-                                <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.brand || "ShopEase")} • #${p.id}</div>
+                                <div class="font-bold text-[#0C0C14] dark:text-[#F1EFEA] truncate max-w-[220px]">${escapeHTML(p.name)}</div>
+                                <div class="text-[11px] text-slate-500 dark:text-[#9B9890]">${escapeHTML(p.brand || "ShopEase")} • #${p.id}</div>
                             </div>
                         </div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#E4E4EC] whitespace-nowrap">${escapeHTML(p.category)}</td>
-                    <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(p.price)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#F1EFEA] whitespace-nowrap">${escapeHTML(p.category)}</td>
+                    <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-[#F1EFEA] tabular-nums whitespace-nowrap">${formatINR(p.price)}</td>
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-2">
-                            <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#642444]/35 border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Draft with AI</button>
-                            <button onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#E5A93B]/20 border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#D9B06C] cursor-pointer">Policy Audit</button>
-                            <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
+                            <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#35231C] border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D97752] cursor-pointer">Draft with AI</button>
+                            <button onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#35231C] border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#D97752] cursor-pointer">Policy Audit</button>
+                            <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] cursor-pointer">Edit</button>
                             <button onclick="deleteProduct(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
                         </div>
                     </td>
@@ -983,7 +983,7 @@ export async function renderAdminDashboard() {
         const initialFiltered = getFilteredInventory();
         const rowsHtml = initialFiltered.length
             ? initialFiltered.map(buildProductRowHtml).join("")
-            : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
+            : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9B9890]">No products match your inventory filters.</td></tr>`;
 
         const pendingAppsCount = isAdminUser ? applications.filter((a) => a.status === "pending").length : 0;
         const openReturnsCount = returnItems.filter((rr) => rr.status === "requested" || rr.status === "approved").length;
@@ -992,28 +992,28 @@ export async function renderAdminDashboard() {
         const subTabBtnClass = (key) =>
             `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
                 adminOverviewSubTab === key
-                    ? "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/40 dark:border-[#D9B06C]/40"
-                    : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"
+                    ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#523529]"
+                    : "bg-white dark:bg-[#1C1C1A] text-slate-600 dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/40"
             }`;
 
         const subTabsHtml = `
-            <div class="flex flex-wrap items-center gap-2 mb-5 pb-3 border-b border-[#D6D6E2] dark:border-white/10">
+            <div class="flex flex-wrap items-center gap-2 mb-5 pb-3 border-b border-[#D6D6E2] dark:border-[#2D2D2A]">
                 <button type="button" data-admin-subtab="overview" class="${subTabBtnClass("overview")}">Overview &amp; Analytics</button>
                 <button type="button" data-admin-subtab="inventory" class="${subTabBtnClass("inventory")}">Inventory (${visibleProducts.length})</button>
-                <button type="button" data-admin-subtab="moderation" class="${subTabBtnClass("moderation")}">Sellers &amp; Returns ${moderationCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E5A93B]/25 text-[#8A5A12] dark:text-[#D9B06C] tabular-nums">${moderationCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(0)</span>`}</button>
+                <button type="button" data-admin-subtab="moderation" class="${subTabBtnClass("moderation")}">Sellers &amp; Returns ${moderationCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E5A93B]/25 text-[#8A5A12] dark:text-[#D97752] tabular-nums">${moderationCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(0)</span>`}</button>
             </div>`;
 
         const flashCardHtml = isAdminUser ? `
-            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-5 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <div class="flex items-center gap-2">
-                        <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Flash Sale Timer</h3>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${config.flashSaleEnabled ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-500 dark:text-[#9E9EB3]"}">${config.flashSaleEnabled ? "Live" : "Hidden"}</span>
+                        <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Flash Sale Timer</h3>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${config.flashSaleEnabled ? "bg-[#2ECC8B]/15 text-[#2ECC8B]" : "bg-[#E4E4EC] dark:bg-[#262623] text-slate-500 dark:text-[#9B9890]"}">${config.flashSaleEnabled ? "Live" : "Hidden"}</span>
                     </div>
-                    <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">${config.flashSaleEnabled && config.flashSaleEndsAt ? `Countdown active until ${escapeHTML(config.flashSaleEndsAt.slice(0, 16).replace("T", " "))} UTC` : "Hidden from storefront visitors by default."}</p>
+                    <p class="text-xs text-slate-500 dark:text-[#9B9890] mt-0.5">${config.flashSaleEnabled && config.flashSaleEndsAt ? `Countdown active until ${escapeHTML(config.flashSaleEndsAt.slice(0, 16).replace("T", " "))} UTC` : "Hidden from storefront visitors by default."}</p>
                 </div>
                 <div class="flex items-center gap-2.5">
-                    <select id="admin-flash-duration" aria-label="Flash sale duration" class="px-2.5 py-2 rounded-lg bg-[#E4E4EC] dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none">
+                    <select id="admin-flash-duration" aria-label="Flash sale duration" class="px-2.5 py-2 rounded-lg bg-[#E4E4EC] dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] outline-none">
                         <option value="1">1h</option>
                         <option value="3">3h</option>
                         <option value="5" selected>5h</option>
@@ -1027,14 +1027,14 @@ export async function renderAdminDashboard() {
             </div>` : "";
 
         const appsSectionHtml = isAdminUser ? `
-            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
-                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex items-center justify-between">
-                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Seller Applications (${applications.length})</h2>
-                    <span class="text-xs text-slate-500 dark:text-[#9E9EB3]">Founder Moderation</span>
+            <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl overflow-hidden shadow-sm mb-6">
+                <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-[#2D2D2A] flex items-center justify-between">
+                    <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Seller Applications (${applications.length})</h2>
+                    <span class="text-xs text-slate-500 dark:text-[#9B9890]">Founder Moderation</span>
                 </div>
                 <div class="table-scroll-wrap">
                     <table class="w-full min-w-[560px] text-sm text-left">
-                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                        <thead class="bg-[#E4E4EC]/60 dark:bg-[#262623] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">
                             <tr>
                                 <th class="px-4 py-3">Store</th>
                                 <th class="px-4 py-3">Owner</th>
@@ -1044,21 +1044,21 @@ export async function renderAdminDashboard() {
                         </thead>
                         <tbody>
                             ${applications.length === 0
-                                ? `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No seller applications yet.</td></tr>`
+                                ? `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9B9890]">No seller applications yet.</td></tr>`
                                 : applications.map((a) => {
                                     const badge = a.status === "approved"
-                                        ? `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">Approved</span>`
+                                        ? `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[11px] font-bold">Approved</span>`
                                         : a.status === "pending"
-                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Pending</span>`
+                                            ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[11px] font-bold">Pending</span>`
                                             : `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">${escapeHTML(a.status)}</span>`;
                                     return `
-                                    <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
-                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div></td>
-                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(a.user_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(a.user_email || "")}</div></td>
+                                    <tr class="border-t border-[#D6D6E2] dark:border-[#2D2D2A] hover:bg-[#E4E4EC]/30 dark:hover:bg-[#262623]/70 transition">
+                                        <td class="px-4 py-3"><div class="font-bold text-[#0C0C14] dark:text-[#F1EFEA]">${escapeHTML(a.store_name)}</div><div class="text-[11px] text-slate-500 dark:text-[#9B9890]">${escapeHTML(a.phone)} • ${escapeHTML(a.pickup_address)}</div></td>
+                                        <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-[#F1EFEA]">${escapeHTML(a.user_name || "")}</div><div class="text-slate-500 dark:text-[#9B9890]">${escapeHTML(a.user_email || "")}</div></td>
                                         <td class="px-4 py-3 whitespace-nowrap">${badge}</td>
                                         <td class="px-4 py-3 text-right whitespace-nowrap">
                                             <div class="inline-flex items-center gap-1.5">
-                                                ${a.status !== "approved" ? `<button onclick="approveSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button>` : ""}
+                                                ${a.status !== "approved" ? `<button onclick="approveSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#8DA67A] text-xs font-bold cursor-pointer">Approve</button>` : ""}
                                                 ${a.status === "pending" ? `<button onclick="rejectSellerApp(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
                                                 ${a.status === "approved" && a.user_role !== "admin" ? `<button onclick="suspendSellerAccount(${a.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Suspend</button>` : ""}
                                             </div>
@@ -1073,8 +1073,8 @@ export async function renderAdminDashboard() {
         const currentAdminTab = isAdminUser ? getActiveAdminTab() : "overview";
         const tabBarHtml = isAdminUser ? `
             <div class="flex flex-wrap items-center gap-2 mb-5">
-                <button id="admin-tab-btn-overview" type="button" onclick="switchAdminTab('overview')" class="min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${currentAdminTab === "overview" ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15"}">Overview &amp; Inventory</button>
-                <button id="admin-tab-btn-ai" type="button" onclick="switchAdminTab('ai')" class="min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${currentAdminTab === "ai" ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-[#0C0C14] dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15"}">AI Review Queue</button>
+                <button id="admin-tab-btn-overview" type="button" onclick="switchAdminTab('overview')" class="min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${currentAdminTab === "overview" ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA] border-[#D6D6E2] dark:border-[#2D2D2A]"}">Overview &amp; Inventory</button>
+                <button id="admin-tab-btn-ai" type="button" onclick="switchAdminTab('ai')" class="min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition ${currentAdminTab === "ai" ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA] border-[#D6D6E2] dark:border-[#2D2D2A]"}">AI Review Queue</button>
             </div>` : "";
 
         el.innerHTML = `
@@ -1084,79 +1084,79 @@ export async function renderAdminDashboard() {
 
                 <div id="admin-subtab-overview" class="${adminOverviewSubTab === "overview" ? "" : "hidden"}">
                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Total Revenue</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#8DA67A] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
                         </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Total Orders</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mt-1 tabular-nums">${analytics.totalOrders}</div>
                         </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Avg Order Value</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D97752] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
                         </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
-                            <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#E5A93B]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Low Stock Alerts</div>
+                            <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#F2A784]" : "text-[#0F7650] dark:text-[#8DA67A]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Gross Sales</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
                         </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#F2A784] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
                         </div>
-                        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">Net Payout</div>
+                            <div class="text-lg sm:text-xl font-extrabold text-[#0F7650] dark:text-[#8DA67A] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
                         </div>
                     </div>
 
                     ${flashCardHtml}
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-5 shadow-sm">
+                            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mb-3">Orders by Stage</h3>
                             <div class="h-56 relative"><canvas id="chart-orders-stage"></canvas></div>
                         </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
-                            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Top Selling Products</h3>
+                        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl p-5 shadow-sm">
+                            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mb-3">Top Selling Products</h3>
                             <div class="h-56 relative"><canvas id="chart-top-products"></canvas></div>
                         </div>
                     </div>
                 </div>
 
                 <div id="admin-subtab-inventory" class="${adminOverviewSubTab === "inventory" ? "" : "hidden"}">
-                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
-                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                    <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl overflow-hidden shadow-sm">
+                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-[#2D2D2A] flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2.5">
-                                <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management</h2>
-                                <span id="admin-inv-count" class="text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums">Showing ${initialFiltered.length} of ${visibleProducts.length} products</span>
+                                <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Inventory Management</h2>
+                                <span id="admin-inv-count" class="text-xs text-slate-500 dark:text-[#9B9890] tabular-nums">Showing ${initialFiltered.length} of ${visibleProducts.length} products</span>
                             </div>
-                            <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
+                            <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">Manage Customer Orders →</button>
                         </div>
-                        <div class="px-5 py-3 border-b border-[#D6D6E2] dark:border-white/10 bg-[#E4E4EC]/30 dark:bg-[#1E1E2E]/40 flex flex-wrap items-center gap-2.5">
-                            <input id="admin-inv-search" type="search" value="${escapeHTML(adminInvSearch)}" placeholder="Search by name, brand, or ID..." aria-label="Search inventory" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
-                            <select id="admin-inv-category" aria-label="Filter inventory by category" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                        <div class="px-5 py-3 border-b border-[#D6D6E2] dark:border-[#2D2D2A] bg-[#E4E4EC]/30 dark:bg-[#262623]/40 flex flex-wrap items-center gap-2.5">
+                            <input id="admin-inv-search" type="search" value="${escapeHTML(adminInvSearch)}" placeholder="Search by name, brand, or ID..." aria-label="Search inventory" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
+                            <select id="admin-inv-category" aria-label="Filter inventory by category" class="px-3 py-2 rounded-lg bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
                                 <option value="">All Categories</option>
                                 ${inventoryCategories.map((c) => `<option value="${escapeHTML(c)}" ${adminInvCategory === c ? "selected" : ""}>${escapeHTML(c)}</option>`).join("")}
                             </select>
-                            <select id="admin-inv-stock" aria-label="Filter inventory by stock" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            <select id="admin-inv-stock" aria-label="Filter inventory by stock" class="px-3 py-2 rounded-lg bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] outline-none focus:border-[#642444]">
                                 <option value="" ${adminInvStockFilter === "" ? "selected" : ""}>All Stock</option>
                                 <option value="in" ${adminInvStockFilter === "in" ? "selected" : ""}>In Stock (&gt;5)</option>
                                 <option value="low" ${adminInvStockFilter === "low" ? "selected" : ""}>Low Stock (1-5)</option>
                                 <option value="out" ${adminInvStockFilter === "out" ? "selected" : ""}>Out of Stock (0)</option>
                             </select>
-                            <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter) ? "" : "hidden"}">Reset Filters</button>
+                            <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#D97752] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter) ? "" : "hidden"}">Reset Filters</button>
                         </div>
                         <div class="table-scroll-wrap">
                             <table class="w-full min-w-[680px] text-sm text-left">
-                                <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                                <thead class="bg-[#E4E4EC]/60 dark:bg-[#262623] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">
                                     <tr>
                                         <th class="px-4 py-3">Product</th>
                                         <th class="px-4 py-3">Category</th>
@@ -1174,17 +1174,17 @@ export async function renderAdminDashboard() {
                 <div id="admin-subtab-moderation" class="${adminOverviewSubTab === "moderation" ? "" : "hidden"}">
                     ${appsSectionHtml}
 
-                    <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
-                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                            <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Returns &amp; Refunds (${returnItems.length})</h2>
+                    <div class="bg-white dark:bg-[#1C1C1A] border border-[#D6D6E2] dark:border-[#2D2D2A] rounded-2xl overflow-hidden shadow-sm">
+                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-[#2D2D2A] flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Returns &amp; Refunds (${returnItems.length})</h2>
                             <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
                                 ${[["", "All"], ["requested", "Requested"], ["approved", "Approved"], ["refunded", "Refunded"], ["rejected", "Rejected"]].map(([val, label]) => `
-                                    <button onclick="filterAdminReturns('${val}')" class="px-2.5 py-1 rounded-full cursor-pointer ${adminReturnsFilter === val ? "bg-[#642444] text-white" : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-slate-600 dark:text-[#E4E4EC]"}">${label}</button>`).join("")}
+                                    <button onclick="filterAdminReturns('${val}')" class="px-2.5 py-1 rounded-full cursor-pointer ${adminReturnsFilter === val ? "bg-[#642444] text-white" : "bg-[#E4E4EC] dark:bg-[#262623] text-slate-600 dark:text-[#F1EFEA]"}">${label}</button>`).join("")}
                             </div>
                         </div>
                         <div class="table-scroll-wrap">
                             <table class="w-full min-w-[680px] text-sm text-left">
-                                <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
+                                <thead class="bg-[#E4E4EC]/60 dark:bg-[#262623] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9B9890]">
                                     <tr>
                                         <th class="px-4 py-3">Order</th>
                                         <th class="px-4 py-3">Customer</th>
@@ -1196,25 +1196,25 @@ export async function renderAdminDashboard() {
                                 </thead>
                                 <tbody>
                                     ${returnItems.length === 0
-                                        ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No return requests found.</td></tr>`
+                                        ? `<tr><td colspan="6" class="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#9B9890]">No return requests found.</td></tr>`
                                         : returnItems.map((rr) => {
                                             const badge = rr.status === "refunded"
-                                                ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">Refunded</span>`
+                                                ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[11px] font-bold">Refunded</span>`
                                                 : rr.status === "approved"
-                                                    ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#642444]/35 text-[#642444] dark:text-[#D9B06C] text-[11px] font-bold">Approved</span>`
+                                                    ? `<span class="px-2 py-0.5 rounded-full bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] text-[11px] font-bold">Approved</span>`
                                                     : rr.status === "rejected"
                                                         ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Rejected</span>`
-                                                        : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">Requested</span>`;
+                                                        : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D97752] text-[11px] font-bold">Requested</span>`;
                                             return `
-                                            <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
-                                                <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
-                                                <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.customer_name || "")}</div><div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(rr.customer_email || "")}</div></td>
-                                                <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-white">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-slate-500 dark:text-[#9E9EB3] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
-                                                <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
-                                                <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
+                                            <tr class="border-t border-[#D6D6E2] dark:border-[#2D2D2A] hover:bg-[#E4E4EC]/30 dark:hover:bg-[#262623]/70 transition">
+                                                <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-[#F1EFEA] whitespace-nowrap">${escapeHTML(rr.order_id)}</td>
+                                                <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-[#F1EFEA]">${escapeHTML(rr.customer_name || "")}</div><div class="text-slate-500 dark:text-[#9B9890]">${escapeHTML(rr.customer_email || "")}</div></td>
+                                                <td class="px-4 py-3 text-xs"><div class="font-semibold text-[#0C0C14] dark:text-[#F1EFEA]">${escapeHTML(rr.reason)}</div>${rr.details ? `<div class="text-slate-500 dark:text-[#9B9890] max-w-[200px] truncate">${escapeHTML(rr.details)}</div>` : ""}</td>
+                                                <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-[#F1EFEA] tabular-nums whitespace-nowrap">${formatINR(rr.refund_amount)}</td>
+                                                <td class="px-4 py-3 whitespace-nowrap">${badge}${rr.razorpay_refund_id ? `<div class="font-mono text-[10px] text-slate-500 dark:text-[#9B9890] mt-0.5">${escapeHTML(rr.razorpay_refund_id)}</div>` : ""}</td>
                                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                                     <div class="inline-flex items-center gap-1.5">
-                                                        ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
+                                                        ${rr.status === "requested" ? `<button onclick="approveReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#8DA67A] text-xs font-bold cursor-pointer">Approve</button><button onclick="rejectReturnRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-[#E05263] text-xs font-bold cursor-pointer">Reject</button>` : ""}
                                                         ${rr.status === "approved" && isAdminUser ? `<button onclick="issueRefundRequest(${rr.id})" class="min-h-[34px] px-2.5 py-1 rounded-lg btn-wine text-xs font-bold cursor-pointer">Issue Refund</button>` : ""}
                                                     </div>
                                                 </td>
@@ -1238,21 +1238,21 @@ export async function renderAdminDashboard() {
 
             if (typeof Chart === "undefined") return;
             const isDark = document.documentElement.classList.contains("dark");
-            const textColor = isDark ? "#E4E4EC" : "#0C0C14";
-            const gridColor = isDark ? "rgba(228,228,236,0.08)" : "rgba(12,12,20,0.08)";
+            const textColor = isDark ? "#F1EFEA" : "#0C0C14";
+            const gridColor = isDark ? "rgba(241,239,234,0.08)" : "rgba(12,12,20,0.08)";
 
             const stageCtx = document.getElementById("chart-orders-stage")?.getContext("2d");
             if (stageCtx) {
                 const stageLabels = Object.keys(analytics.ordersByStage || {});
                 const stageValues = Object.values(analytics.ordersByStage || {});
                 const stageColorMap = {
-                    Confirmed: "#7c1d43",
+                    Confirmed: isDark ? "#D97752" : "#7c1d43",
                     Packed: "#3b82f6",
                     Shipped: "#f59e0b",
-                    Delivered: "#10b981",
+                    Delivered: isDark ? "#8DA67A" : "#10b981",
                     Cancelled: "#ef4444"
                 };
-                const stageColors = stageLabels.map((lbl, i) => stageColorMap[lbl] || ["#7c1d43", "#3b82f6", "#f59e0b", "#10b981", "#ef4444"][i % 5]);
+                const stageColors = stageLabels.map((lbl, i) => stageColorMap[lbl] || [isDark ? "#D97752" : "#7c1d43", "#3b82f6", "#f59e0b", isDark ? "#8DA67A" : "#10b981", "#ef4444"][i % 5]);
                 stageChartInstance = new Chart(stageCtx, {
                     type: "doughnut",
                     data: {
@@ -1261,7 +1261,7 @@ export async function renderAdminDashboard() {
                             data: stageValues,
                             backgroundColor: stageColors,
                             borderWidth: isDark ? 2 : 1,
-                            borderColor: isDark ? "#151522" : "#FFFFFF"
+                            borderColor: isDark ? "#1C1C1A" : "#FFFFFF"
                         }]
                     },
                     options: {
@@ -1284,8 +1284,8 @@ export async function renderAdminDashboard() {
                         datasets: [{
                             label: "Units Sold",
                             data: top.length ? top.map((p) => p.unitsSold) : [0],
-                            backgroundColor: isDark ? "#9F2C59" : "#7c1d43",
-                            borderColor: isDark ? "rgba(217,176,108,0.4)" : "#7c1d43",
+                            backgroundColor: isDark ? "#C96843" : "#7c1d43",
+                            borderColor: isDark ? "rgba(217,119,82,0.45)" : "#7c1d43",
                             borderWidth: isDark ? 1 : 0,
                             borderRadius: 6
                         }]
@@ -1322,7 +1322,7 @@ export async function renderAdminDashboard() {
             if (tbody) {
                 tbody.innerHTML = filtered.length
                     ? filtered.map(buildProductRowHtml).join("")
-                    : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
+                    : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9B9890]">No products match your inventory filters.</td></tr>`;
             }
             if (countEl) countEl.textContent = `Showing ${filtered.length} of ${visibleProducts.length} products`;
             if (resetBtn) resetBtn.classList.toggle("hidden", !(adminInvSearch || adminInvCategory || adminInvStockFilter));
@@ -1340,8 +1340,8 @@ export async function renderAdminDashboard() {
                     const active = b.dataset.adminSubtab === target;
                     b.className = `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
                         active
-                            ? "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/40 dark:border-[#D9B06C]/40"
-                            : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"
+                            ? "bg-[#642444]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752] border border-[#642444]/40 dark:border-[#523529]"
+                            : "bg-white dark:bg-[#1C1C1A] text-slate-600 dark:text-[#F1EFEA] border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444]/40"
                     }`;
                 });
                 if (target === "overview") renderAdminCharts();
@@ -1377,7 +1377,7 @@ export async function renderAdminDashboard() {
             renderAdminCharts();
         }
     } catch (err) {
-        el.innerHTML = `<div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#E05263]/40 p-6 text-sm text-[#E05263]">${escapeHTML(err.message)}</div>`;
+        el.innerHTML = `<div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#E05263]/40 p-6 text-sm text-[#E05263]">${escapeHTML(err.message)}</div>`;
     }
 }
 
@@ -1543,21 +1543,21 @@ export function renderSearchDropdown(apiMatches = null) {
             .slice(0, 6);
 
     if (matches.length === 0) {
-        dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 dark:text-[#9E9EB3] text-center">No matching products for "${escapeHTML(q)}"</div>`;
+        dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 dark:text-[#9B9890] text-center">No matching products for "${escapeHTML(q)}"</div>`;
     } else {
         dropdown.innerHTML = matches.map((p) => {
             const title = p.title || p.name || "";
             return `
-            <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-[#E4E4EC]/50 dark:hover:bg-[#1E1E2E] text-left transition cursor-pointer border-b border-[#D6D6E2] dark:border-white/10">
-                <img src="${escapeHTML(p.image)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" class="w-10 h-10 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-0.5">
+            <button onclick="openProductModal(${p.id}); hideSearchDropdown();" class="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-[#E4E4EC]/50 dark:hover:bg-[#262623] text-left transition cursor-pointer border-b border-[#D6D6E2] dark:border-[#2D2D2A]">
+                <img src="${escapeHTML(p.image)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" class="w-10 h-10 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#262623] p-0.5">
                 <div class="flex-1 min-w-0">
-                    <div class="text-sm font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(title)}</div>
-                    <div class="text-xs text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}${p.seller_store_name ? ` · ${escapeHTML(p.seller_store_name)}` : ""}</div>
+                    <div class="text-sm font-semibold text-[#0C0C14] dark:text-[#F1EFEA] truncate">${escapeHTML(title)}</div>
+                    <div class="text-xs text-slate-500 dark:text-[#9B9890]">${escapeHTML(p.category)}${p.seller_store_name ? ` · ${escapeHTML(p.seller_store_name)}` : ""}</div>
                 </div>
-                <div class="text-sm font-bold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
+                <div class="text-sm font-bold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(p.price)}</div>
             </button>`;
         }).join("") + `
-            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#D9B06C] hover:bg-[#44142C]/10 dark:hover:bg-[#44142C]/40 text-center transition cursor-pointer">
+            <button onclick="hideSearchDropdown(); scrollToProducts();" class="w-full px-4 py-2.5 text-xs font-bold text-[#642444] dark:text-[#D97752] hover:bg-[#44142C]/10 dark:hover:bg-[#3F2A22] text-center transition cursor-pointer">
                 View all results →
             </button>`;
     }
@@ -1633,8 +1633,8 @@ export function setViewMode(mode) {
     const gridBtn = document.getElementById("view-btn-grid");
     if (listBtn && gridBtn) {
         const isList = mode === "list";
-        listBtn.className = `px-2.5 py-1.5 min-h-[36px] cursor-pointer ${isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
-        gridBtn.className = `px-2.5 py-1.5 min-h-[36px] cursor-pointer ${!isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#141420] text-[#0C0C14] dark:text-[#E4E4EC]"}`;
+        listBtn.className = `px-2.5 py-1.5 min-h-[36px] cursor-pointer ${isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA]"}`;
+        gridBtn.className = `px-2.5 py-1.5 min-h-[36px] cursor-pointer ${!isList ? "bg-[#642444] text-white" : "bg-white dark:bg-[#1C1C1A] text-[#0C0C14] dark:text-[#F1EFEA]"}`;
     }
     renderProducts();
 }
@@ -1773,12 +1773,12 @@ export function renderBrandFilters() {
     const brands = [...new Set(state.products.map((p) => p.brand || "ShopEase"))].sort();
     const visible = state.showAllBrands ? brands : brands.slice(0, 6);
     container.innerHTML = visible.map((b) => `
-        <label class="flex items-center gap-2 text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+        <label class="flex items-center gap-2 text-[#0C0C14] dark:text-[#F1EFEA] cursor-pointer">
             <input type="checkbox" data-brand="${escapeHTML(b)}" ${state.selectedBrands.includes(b) ? "checked" : ""} class="brand-filter-checkbox accent-[#642444] rounded">
             <span>${escapeHTML(b)}</span>
         </label>
     `).join("") + (brands.length > 6 ? `
-        <button onclick="toggleShowAllBrands()" class="text-[11px] font-bold text-[#642444] dark:text-[#E4E4EC] hover:underline mt-1 cursor-pointer">
+        <button onclick="toggleShowAllBrands()" class="text-[11px] font-bold text-[#642444] dark:text-[#F1EFEA] hover:underline mt-1 cursor-pointer">
             ${state.showAllBrands ? "See less" : `See more (${brands.length - 6})`}
         </button>` : "");
 }
@@ -1845,7 +1845,7 @@ export function renderCategories() {
         return `<button data-category="${escapeHTML(cat)}" class="category-pill-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
             active
                 ? "bg-[#642444] text-white shadow-xs"
-                : "bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-[#E4E4EC] hover:bg-[#44142C]/20"
+                : "bg-[#E4E4EC] dark:bg-[#262623] text-[#0C0C14] dark:text-[#F1EFEA] hover:bg-[#44142C]/20"
         }">${escapeHTML(cat)}</button>`;
     }).join("");
 }
@@ -1856,9 +1856,9 @@ function getDeliveryLabel(p) {
     d.setDate(d.getDate() + days);
     const dateStr = d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
     if (p.price >= 499) {
-        return `<span class="font-bold text-emerald-700 dark:text-emerald-400">FREE delivery</span> <span class="font-bold text-slate-900 dark:text-white">${dateStr}</span>`;
+        return `<span class="font-bold text-emerald-700 dark:text-[#8DA67A]">FREE delivery</span> <span class="font-bold text-slate-900 dark:text-[#F1EFEA]">${dateStr}</span>`;
     }
-    return `₹49 delivery <span class="font-bold text-slate-900 dark:text-white">${dateStr}</span>`;
+    return `₹49 delivery <span class="font-bold text-slate-900 dark:text-[#F1EFEA]">${dateStr}</span>`;
 }
 
 function renderPopularIdeas(list) {
@@ -1866,7 +1866,7 @@ function renderPopularIdeas(list) {
     if (!el) return;
     const tags = [...new Set(list.flatMap((p) => (p.tags || "").split(",").map((t) => t.trim()).filter(Boolean)))].slice(0, 6);
     el.innerHTML = tags.map((t) => `
-        <button data-search-tag="${escapeHTML(t)}" class="popular-idea-btn px-2.5 py-1 rounded-full border border-[#D5D5E0] dark:border-white/15 bg-[#E4E4EC]/60 dark:bg-[#0C0C14] hover:bg-[#44142C] hover:text-white text-xs font-medium transition cursor-pointer">
+        <button data-search-tag="${escapeHTML(t)}" class="popular-idea-btn px-2.5 py-1 rounded-full border border-[#D5D5E0] dark:border-[#2D2D2A] bg-[#E4E4EC]/60 dark:bg-[#141413] hover:bg-[#44142C] hover:text-white text-xs font-medium transition cursor-pointer">
             ${escapeHTML(t)}
         </button>`).join("");
 }
@@ -1927,34 +1927,34 @@ function renderSpotlight(list) {
     const leadBrand = top[0].brand || "ShopEase";
     const initial = leadBrand.charAt(0).toUpperCase();
     el.innerHTML = `
-        <div class="bg-white dark:bg-[#141420] border border-[#D5D5E0] dark:border-white/10 rounded-2xl p-4 shadow-sm">
+        <div class="bg-white dark:bg-[#1C1C1A] border border-[#D5D5E0] dark:border-[#2D2D2A] rounded-2xl p-4 shadow-sm">
             <div class="flex items-center justify-between gap-3 mb-3">
                 <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-lg bg-signature text-white font-black text-sm flex items-center justify-center border border-[#642444]">${escapeHTML(initial)}</div>
                     <div>
-                        <div class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(leadBrand)} Top Picks</div>
-                        <button data-spotlight-brand="${escapeHTML(leadBrand)}" class="spotlight-brand-btn text-[11px] font-semibold text-[#642444] dark:text-[#E4E4EC] hover:underline cursor-pointer">
+                        <div class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${escapeHTML(leadBrand)} Top Picks</div>
+                        <button data-spotlight-brand="${escapeHTML(leadBrand)}" class="spotlight-brand-btn text-[11px] font-semibold text-[#642444] dark:text-[#F1EFEA] hover:underline cursor-pointer">
                             Featured Collection · Shop ${escapeHTML(leadBrand)} ›
                         </button>
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <button onclick="scrollSpotlight(-1)" aria-label="Previous" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">‹</button>
-                    <button onclick="scrollSpotlight(1)" aria-label="Next" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
+                    <button onclick="scrollSpotlight(-1)" aria-label="Previous" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-[#2D2D2A] flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">‹</button>
+                    <button onclick="scrollSpotlight(1)" aria-label="Next" class="w-7 h-7 rounded-full border border-[#D5D5E0] dark:border-[#2D2D2A] flex items-center justify-center text-sm hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
                 </div>
             </div>
             <div id="spotlight-track" class="touch-carousel flex gap-3 overflow-x-auto no-scrollbar scroll-smooth">
                 ${top.map((p) => `
-                    <div onclick="openProductModal(${p.id})" class="w-[86%] sm:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#0C0C14] border border-[#D5D5E0] dark:border-white/10 hover:border-[#642444] cursor-pointer transition">
-                        <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] dark:bg-[#1E1E2E] shrink-0 overflow-hidden p-1 flex items-center justify-center">
+                    <div onclick="openProductModal(${p.id})" class="w-[86%] sm:w-[calc(50%-0.375rem)] shrink-0 snap-start flex items-center gap-3 p-2.5 rounded-xl bg-[#E4E4EC]/50 dark:bg-[#141413] border border-[#D5D5E0] dark:border-[#2D2D2A] hover:border-[#642444] cursor-pointer transition">
+                        <div class="w-20 h-20 rounded-lg bg-[#E4E4EC] dark:bg-[#262623] shrink-0 overflow-hidden p-1 flex items-center justify-center">
                             <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                         </div>
                         <div class="min-w-0 flex-1">
-                            <div class="text-xs font-bold text-[#0C0C14] dark:text-white line-clamp-2">${escapeHTML(p.name)}</div>
-                            <div class="text-[11px] text-amber-500 dark:text-amber-400 font-bold mt-0.5">★ ${p.rating} <span class="text-slate-500 dark:text-[#9E9EB3] font-normal">(${p.reviews})</span></div>
+                            <div class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA] line-clamp-2">${escapeHTML(p.name)}</div>
+                            <div class="text-[11px] text-amber-500 dark:text-[#D97752] font-bold mt-0.5">★ ${p.rating} <span class="text-slate-500 dark:text-[#9B9890] font-normal">(${p.reviews})</span></div>
                             <div class="flex items-baseline gap-1.5 mt-1 tabular-nums">
-                                <span class="text-sm font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                                ${p.mrp > p.price ? `<span class="text-[11px] text-slate-500 dark:text-[#9E9EB3] line-through">${formatINR(p.mrp)}</span>` : ""}
+                                <span class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${formatINR(p.price)}</span>
+                                ${p.mrp > p.price ? `<span class="text-[11px] text-slate-500 dark:text-[#9B9890] line-through">${formatINR(p.mrp)}</span>` : ""}
                             </div>
                         </div>
                     </div>`).join("")}
@@ -1986,8 +1986,8 @@ function renderNarrowSearchStrip(list) {
 
     el.innerHTML = `
         <div class="flex items-center justify-between mb-2">
-            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Narrow your search</h3>
-            <button onclick="scrollNarrowStrip(1)" aria-label="Scroll right" class="w-6 h-6 rounded-full border border-[#D5D5E0] dark:border-white/15 flex items-center justify-center text-xs hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
+            <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">Narrow your search</h3>
+            <button onclick="scrollNarrowStrip(1)" aria-label="Scroll right" class="w-6 h-6 rounded-full border border-[#D5D5E0] dark:border-[#2D2D2A] flex items-center justify-center text-xs hover:bg-[#44142C] hover:text-white cursor-pointer">›</button>
         </div>
         <div id="narrow-track" class="touch-carousel flex gap-2.5 overflow-x-auto no-scrollbar scroll-smooth pb-1">
             ${pills.map((pill) => {
@@ -1996,9 +1996,9 @@ function renderNarrowSearchStrip(list) {
                     <button data-narrow-tag="${escapeHTML(pill.label)}" class="narrow-tag-btn snap-start shrink-0 flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border text-xs font-semibold transition cursor-pointer ${
                         active
                             ? "bg-[#642444] border-[#642444] text-white"
-                            : "bg-white dark:bg-[#141420] border-[#D5D5E0] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"
+                            : "bg-white dark:bg-[#1C1C1A] border-[#D5D5E0] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#F1EFEA] hover:border-[#642444]"
                     }">
-                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#E4E4EC] dark:bg-[#1E1E2E]">
+                        <img src="${pill.image}" onerror="this.src='${pill.fallback}'" class="w-6 h-6 rounded-full object-cover bg-[#E4E4EC] dark:bg-[#262623]">
                         <span class="whitespace-nowrap">${escapeHTML(pill.label)}</span>
                     </button>`;
             }).join("")}
@@ -2064,8 +2064,8 @@ export function renderProducts() {
 
         if (isList) {
             return `
-                <article class="product-card product-list-card bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col sm:flex-row">
-                    <div class="product-list-media relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] sm:p-3 flex items-center justify-center">
+                <article class="product-card product-list-card bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D5D5E0] dark:border-[#2D2D2A] overflow-hidden shadow-sm hover:border-[#642444] flex flex-col sm:flex-row">
+                    <div class="product-list-media relative w-full sm:w-[230px] shrink-0 bg-[#E4E4EC] dark:bg-[#262623] sm:p-3 flex items-center justify-center">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-48 sm:h-48 object-cover object-center sm:rounded-xl cursor-pointer hover:scale-105 transition-transform duration-300 block">
                         ${badgeText ? `<span class="product-card-badge absolute top-2 left-2 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[10px] font-bold px-2 py-0.5 sm:px-2.5 rounded-full shadow truncate">${escapeHTML(badgeText)}</span>` : ""}
                         <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-wish-btn press-scale absolute top-2 right-2 sm:top-3 sm:right-3 w-8 h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
@@ -2074,12 +2074,12 @@ export function renderProducts() {
                     </div>
                     <div class="product-list-body sm:p-5 flex-1 min-w-0 flex flex-col justify-between gap-2 sm:gap-3">
                         <div class="min-w-0">
-                            <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
-                            <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-lg font-bold text-[#0C0C14] dark:text-white hover:text-[#642444] dark:hover:text-[#E4E4EC] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
-                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5 truncate">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                            <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#737069] truncate">${escapeHTML(p.brand || "ShopEase")} · ${escapeHTML(p.category)}</div>
+                            <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-lg font-bold text-[#0C0C14] dark:text-[#F1EFEA] hover:text-[#642444] dark:hover:text-[#F1EFEA] cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9B9890] mt-0.5 truncate">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                             <div class="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs mt-1 flex-wrap">
                                 ${renderCardRating(p, true)}
-                                ${p.boughtLabel ? `<span class="hidden sm:inline text-slate-500 dark:text-[#A1A1B5]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
+                                ${p.boughtLabel ? `<span class="hidden sm:inline text-slate-500 dark:text-[#737069]">• ${escapeHTML(p.boughtLabel)}</span>` : ""}
                                 ${getStockBadge(p.stock)}
                             </div>
                             ${discountPct >= 20 ? `<span class="inline-block mt-1.5 sm:mt-2 bg-[#642444] text-white text-[10px] font-bold px-2 py-0.5 rounded">Limited time deal</span>` : ""}
@@ -2087,19 +2087,19 @@ export function renderProducts() {
                         <div class="product-list-price-row flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-3 pt-0.5 sm:pt-1">
                             <div class="min-w-0">
                                 <div class="flex items-baseline gap-1.5 sm:gap-2 flex-wrap tabular-nums">
-                                    <span class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white">${formatINR(p.price)}</span>
-                                    ${p.mrp > p.price ? `<span class="text-[11px] sm:text-xs text-slate-500 dark:text-[#A1A1B5] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-[11px] sm:text-xs font-bold text-[#642444] dark:text-[#E4E4EC]">(${discountPct}% off)</span>` : ""}
+                                    <span class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA]">${formatINR(p.price)}</span>
+                                    ${p.mrp > p.price ? `<span class="text-[11px] sm:text-xs text-slate-500 dark:text-[#737069] line-through">M.R.P.: ${formatINR(p.mrp)}</span> <span class="text-[11px] sm:text-xs font-bold text-[#642444] dark:text-[#F1EFEA]">(${discountPct}% off)</span>` : ""}
                                 </div>
-                                <div class="text-[11px] sm:text-xs text-slate-600 dark:text-[#A1A1B5] mt-0.5">${getDeliveryLabel(p)}</div>
+                                <div class="text-[11px] sm:text-xs text-slate-600 dark:text-[#737069] mt-0.5">${getDeliveryLabel(p)}</div>
                             </div>
                             <div class="product-list-actions-desktop hidden sm:flex items-center gap-2 shrink-0">
                                 ${(() => {
                                     if ((p.stock ?? 15) <= 0) {
-                                        return `<button disabled class="px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
+                                        return `<button disabled class="px-5 py-2.5 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9B9890] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
                                     }
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
-                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
+                                        return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#35231C] text-xs font-bold">
                                             <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
                                             <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
@@ -2107,18 +2107,18 @@ export function renderProducts() {
                                     }
                                     return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
                                 })()}
-                                <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">Quick View</button>
+                                <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-2.5 rounded-full border border-[#D5D5E0] dark:border-[#3A3834] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] hover:border-[#642444] cursor-pointer">Quick View</button>
                             </div>
                         </div>
                     </div>
                     <div class="product-list-actions-mobile product-card-actions sm:hidden">
                         ${(() => {
                             if ((p.stock ?? 15) <= 0) {
-                                return `<button disabled class="w-full px-4 py-2 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
+                                return `<button disabled class="w-full px-4 py-2 rounded-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9B9890] text-xs font-bold cursor-not-allowed">Out of Stock</button>`;
                             }
                             const cartItem = state.cart.find((c) => c.id === p.id);
                             if (cartItem) {
-                                return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold min-h-[40px]">
+                                return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#35231C] text-xs font-bold min-h-[40px]">
                                     <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">−</button>
                                     <span class="px-2 tabular-nums">${cartItem.qty}</span>
                                     <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">+</button>
@@ -2126,14 +2126,14 @@ export function renderProducts() {
                             }
                             return `<button onclick="addToCart(${p.id})" class="w-full btn-wine text-xs font-bold px-4 py-2 rounded-full shadow cursor-pointer">Add to Cart</button>`;
                         })()}
-                        <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-2 rounded-full border border-[#D5D5E0] dark:border-white/20 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer whitespace-nowrap">Quick View</button>
+                        <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-2 rounded-full border border-[#D5D5E0] dark:border-[#3A3834] text-xs font-semibold text-[#0C0C14] dark:text-[#F1EFEA] hover:border-[#642444] cursor-pointer whitespace-nowrap">Quick View</button>
                     </div>
                 </article>`;
         }
 
         return `
-            <article class="product-card group bg-white dark:bg-[#141420] rounded-2xl border border-[#D5D5E0] dark:border-white/10 overflow-hidden shadow-sm hover:border-[#642444] flex flex-col">
-                <div class="product-grid-media relative overflow-hidden bg-[#E4E4EC] dark:bg-[#1E1E2E] p-2 sm:p-3">
+            <article class="product-card group bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D5D5E0] dark:border-[#2D2D2A] overflow-hidden shadow-sm hover:border-[#642444] flex flex-col">
+                <div class="product-grid-media relative overflow-hidden bg-[#E4E4EC] dark:bg-[#262623] p-2 sm:p-3">
                     <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-full sm:h-44 object-cover object-center rounded-xl cursor-pointer group-hover:scale-105 transition-transform duration-300 block">
                     ${badgeText ? `<span class="product-card-badge absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-[#44142C] text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full truncate">${escapeHTML(badgeText)}</span>` : ""}
                     <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="press-scale absolute top-2.5 right-2.5 sm:top-3 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow-sm border border-[#0C0C14]/10 flex items-center justify-center cursor-pointer">
@@ -2142,9 +2142,9 @@ export function renderProducts() {
                 </div>
                 <div class="p-2.5 sm:p-4 flex flex-col flex-grow justify-between gap-2 min-w-0">
                     <div class="min-w-0">
-                        <div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#A1A1B5] truncate">${escapeHTML(p.brand || "ShopEase")}</div>
-                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-white text-xs sm:text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5 min-h-[2rem] sm:min-h-0">${escapeHTML(p.name)}</h3>
-                        <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9E9EB3] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                        <div class="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-[#737069] truncate">${escapeHTML(p.brand || "ShopEase")}</div>
+                        <h3 onclick="openProductModal(${p.id})" class="font-bold text-[#0C0C14] dark:text-[#F1EFEA] text-xs sm:text-sm leading-snug cursor-pointer hover:text-[#642444] line-clamp-2 mt-0.5 min-h-[2rem] sm:min-h-0">${escapeHTML(p.name)}</h3>
+                        <div class="hidden sm:block text-[11px] text-slate-500 dark:text-[#9B9890] truncate mt-0.5">Sold by <button type="button" onclick="filterBySeller(${p.seller_id || "null"})" class="font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                         <div class="flex items-center gap-1 text-[10px] sm:text-xs font-bold mt-1 flex-wrap">
                             ${renderCardRating(p, false)}
                             ${getStockBadge(p.stock)}
@@ -2152,12 +2152,12 @@ export function renderProducts() {
                     </div>
                     <div class="min-w-0">
                         <div class="flex items-baseline gap-1 sm:gap-1.5 mb-0.5 sm:mb-1 tabular-nums overflow-hidden whitespace-nowrap">
-                            <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price)}</span>
-                            ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-500 dark:text-[#9E9EB3] line-through truncate">${formatINR(p.mrp)}</span>` : ""}
+                            <span class="text-sm sm:text-lg font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] shrink-0">${formatINR(p.price)}</span>
+                            ${p.mrp > p.price ? `<span class="text-[10px] sm:text-xs text-slate-500 dark:text-[#9B9890] line-through truncate">${formatINR(p.mrp)}</span>` : ""}
                         </div>
-                        <div class="text-[10px] sm:text-[11px] text-slate-600 dark:text-[#A1A1B5] mb-2 line-clamp-1">${getDeliveryLabel(p)}</div>
+                        <div class="text-[10px] sm:text-[11px] text-slate-600 dark:text-[#737069] mb-2 line-clamp-1">${getDeliveryLabel(p)}</div>
                         ${(p.stock ?? 15) <= 0
-                            ? `<button disabled class="product-card-cta w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] text-[11px] sm:text-xs font-bold py-2 sm:py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
+                            ? `<button disabled class="product-card-cta w-full bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9B9890] text-[11px] sm:text-xs font-bold py-2 sm:py-2.5 rounded-full cursor-not-allowed">Out of Stock</button>`
                             : `<button onclick="addToCart(${p.id})" class="product-card-cta w-full btn-wine text-[11px] sm:text-xs font-bold py-2 sm:py-2.5 rounded-full cursor-pointer">Add to Cart</button>`}
                     </div>
                 </div>
@@ -2171,11 +2171,11 @@ export function selectVariant(variant) {
         const active = btn.dataset.variant === variant;
         btn.classList.toggle("border-[#642444]", active);
         btn.classList.toggle("bg-[#44142C]/15", active);
-        btn.classList.toggle("dark:bg-[#44142C]/60", active);
+        btn.classList.toggle("dark:bg-[#35231C]", active);
         btn.classList.toggle("text-[#642444]", active);
-        btn.classList.toggle("dark:text-[#D9B06C]", active);
+        btn.classList.toggle("dark:text-[#D97752]", active);
         btn.classList.toggle("border-[#D6D6E2]", !active);
-        btn.classList.toggle("dark:border-white/15", !active);
+        btn.classList.toggle("dark:border-[#2D2D2A]", !active);
     });
 }
 
@@ -2189,7 +2189,7 @@ function syncCarouselActiveUI(index) {
     document.querySelectorAll(".product-carousel-thumb").forEach((thumb) => {
         const active = Number(thumb.dataset.slide) === index;
         thumb.classList.toggle("border-[#642444]", active);
-        thumb.classList.toggle("dark:border-[#D9B06C]", active);
+        thumb.classList.toggle("dark:border-[#D97752]", active);
         thumb.classList.toggle("ring-1", active);
         thumb.classList.toggle("ring-[#642444]", active);
         thumb.classList.toggle("opacity-60", !active);
@@ -2269,20 +2269,20 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
     if (!modalBody) return;
 
     modalBody.innerHTML = `
-        <button type="button" onclick="closeProductModal()" aria-label="Close product view" class="press-scale sticky md:absolute top-3 right-3 float-right md:float-none z-20 mr-3 mt-3 md:mr-0 md:mt-0 w-9 h-9 rounded-full bg-white/95 dark:bg-[#1E1E2E]/95 border border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-white shadow flex items-center justify-center font-bold text-sm cursor-pointer">✕</button>
+        <button type="button" onclick="closeProductModal()" aria-label="Close product view" class="press-scale sticky md:absolute top-3 right-3 float-right md:float-none z-20 mr-3 mt-3 md:mr-0 md:mt-0 w-9 h-9 rounded-full bg-white/95 dark:bg-[#262623]/95 border border-[#D6D6E2] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#F1EFEA] shadow flex items-center justify-center font-bold text-sm cursor-pointer">✕</button>
         <div class="md:grid md:grid-cols-2 -mt-12 md:mt-0">
-        <div class="product-carousel-wrap bg-[#E4E4EC] dark:bg-[#1E1E2E] flex flex-col justify-center">
+        <div class="product-carousel-wrap bg-[#E4E4EC] dark:bg-[#262623] flex flex-col justify-center">
             <div class="relative w-full overflow-hidden">
                 <div id="product-carousel-track" class="product-carousel-track">
                     ${images.map((imgUrl, idx) => `
-                        <div class="product-carousel-slide bg-[#E4E4EC] dark:bg-[#1E1E2E] p-3" data-slide="${idx}">
+                        <div class="product-carousel-slide bg-[#E4E4EC] dark:bg-[#262623] p-3" data-slide="${idx}">
                             <img src="${escapeHTML(imgUrl)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" alt="${escapeHTML(p.name)} — photo ${idx + 1}" loading="${idx === 0 ? "eager" : "lazy"}" class="w-full h-full object-contain rounded-lg">
                         </div>`).join("")}
                 </div>
                 ${discountPct > 0 ? `<span class="absolute top-4 left-4 bg-[#642444] text-white text-xs font-bold px-3 py-1 rounded-full shadow pointer-events-none">${discountPct}% OFF</span>` : ""}
                 ${hasMultiple ? `
-                    <button type="button" onclick="stepCarousel(-1)" aria-label="Previous photo" class="hidden md:flex items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-[#0C0C14]/80 border border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-white shadow hover:bg-white cursor-pointer text-xl leading-none">‹</button>
-                    <button type="button" onclick="stepCarousel(1)" aria-label="Next photo" class="hidden md:flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-[#0C0C14]/80 border border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-white shadow hover:bg-white cursor-pointer text-xl leading-none">›</button>
+                    <button type="button" onclick="stepCarousel(-1)" aria-label="Previous photo" class="hidden md:flex items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-[#141413]/90 border border-[#D6D6E2] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#F1EFEA] shadow hover:bg-white cursor-pointer text-xl leading-none">‹</button>
+                    <button type="button" onclick="stepCarousel(1)" aria-label="Next photo" class="hidden md:flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 dark:bg-[#141413]/90 border border-[#D6D6E2] dark:border-[#2D2D2A] text-[#0C0C14] dark:text-[#F1EFEA] shadow hover:bg-white cursor-pointer text-xl leading-none">›</button>
                 ` : ""}
             </div>
             ${hasMultiple ? `
@@ -2292,7 +2292,7 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                 </div>
                 <div class="hidden md:flex items-center justify-center gap-2 px-3 pb-3 overflow-x-auto no-scrollbar">
                     ${images.map((imgUrl, idx) => `
-                        <button type="button" data-slide="${idx}" onclick="goToCarouselSlide(${idx})" aria-label="Thumbnail ${idx + 1}" class="product-carousel-thumb w-12 h-12 rounded-lg overflow-hidden border bg-white dark:bg-[#151522] shrink-0 transition cursor-pointer ${idx === 0 ? "border-[#642444] dark:border-[#D9B06C] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-white/15 opacity-60 hover:opacity-100"}">
+                        <button type="button" data-slide="${idx}" onclick="goToCarouselSlide(${idx})" aria-label="Thumbnail ${idx + 1}" class="product-carousel-thumb w-12 h-12 rounded-lg overflow-hidden border bg-white dark:bg-[#1C1C1A] shrink-0 transition cursor-pointer ${idx === 0 ? "border-[#642444] dark:border-[#D97752] ring-1 ring-[#642444]" : "border-[#D6D6E2] dark:border-[#2D2D2A] opacity-60 hover:opacity-100"}">
                             <img src="${escapeHTML(imgUrl)}" onerror="this.src='${escapeHTML(p.fallback || "")}'" alt="" loading="lazy" class="w-full h-full object-cover">
                         </button>`).join("")}
                 </div>
@@ -2301,35 +2301,35 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
         <div class="p-5 sm:p-7 md:pb-6 flex flex-col justify-between gap-4">
             <div>
                 <div class="flex items-center justify-between pr-8">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
-                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-500 dark:text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-slate-500 dark:text-[#9E9EB3]">No reviews yet</span>`}</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-[#642444] dark:text-[#D97752]">${escapeHTML(p.category)}</span>
+                    <span id="modal-header-rating" class="text-xs">${Number(p.review_count || 0) > 0 ? `<span class="text-amber-500 dark:text-[#D97752] font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)} (${p.review_count} ${p.review_count === 1 ? "review" : "reviews"})</span>` : `<span class="text-slate-500 dark:text-[#9B9890]">No reviews yet</span>`}</span>
                 </div>
-                <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1">${escapeHTML(p.name)}</h2>
-                <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
+                <h2 class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] mt-1">${escapeHTML(p.name)}</h2>
+                <div class="text-xs text-slate-500 dark:text-[#9B9890] mt-0.5">Sold by <button type="button" onclick="closeProductModal(); filterBySeller(${p.seller_id || "null"});" class="font-semibold text-[#642444] dark:text-[#D97752] hover:underline cursor-pointer">${escapeHTML(p.seller_store_name || "ShopEase Official")}</button></div>
                 <div class="flex items-baseline gap-2.5 mt-2 tabular-nums">
-                    <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D9B06C]">${formatINR(p.price)}</span>
-                    ${p.mrp > p.price ? `<span class="text-sm text-slate-500 dark:text-[#9E9EB3] line-through">${formatINR(p.mrp)}</span>` : ""}
+                    <span class="text-2xl font-extrabold text-[#642444] dark:text-[#D97752]">${formatINR(p.price)}</span>
+                    ${p.mrp > p.price ? `<span class="text-sm text-slate-500 dark:text-[#9B9890] line-through">${formatINR(p.mrp)}</span>` : ""}
                 </div>
-                <p class="text-slate-600 dark:text-[#E4E4EC]/85 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
+                <p class="text-slate-600 dark:text-[#F1EFEA]/85 text-sm mt-3 leading-relaxed">${escapeHTML(p.description)}</p>
 
                 <div class="mt-4">
-                    <div class="text-xs font-bold text-slate-500 dark:text-[#9E9EB3] uppercase mb-2">Select Option / Size</div>
+                    <div class="text-xs font-bold text-slate-500 dark:text-[#9B9890] uppercase mb-2">Select Option / Size</div>
                     <div class="flex flex-wrap gap-2">
                         ${variants.map((v) => `
-                            <button type="button" data-variant="${escapeHTML(v)}" class="variant-pill px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${v === state.selectedVariant ? "border-[#642444] bg-[#44142C]/15 dark:bg-[#44142C]/60 text-[#642444] dark:text-[#D9B06C]" : "border-[#D6D6E2] dark:border-white/15 text-slate-700 dark:text-[#E4E4EC]"}">
+                            <button type="button" data-variant="${escapeHTML(v)}" class="variant-pill px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${v === state.selectedVariant ? "border-[#642444] bg-[#44142C]/15 dark:bg-[#35231C] text-[#642444] dark:text-[#D97752]" : "border-[#D6D6E2] dark:border-[#2D2D2A] text-slate-700 dark:text-[#F1EFEA]"}">
                                 ${escapeHTML(v)}
                             </button>`).join("")}
                     </div>
                 </div>
 
-                <ul class="mt-4 grid grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-[#E4E4EC]/85">
+                <ul class="mt-4 grid grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-[#F1EFEA]/85">
                     ${p.specs.map((s) => `<li class="flex items-center gap-1.5"><span class="text-[#2ECC8B]">✔</span> ${escapeHTML(s)}</li>`).join("")}
                 </ul>
 
-                <div class="mt-5 pt-4 border-t border-[#D6D6E2] dark:border-white/10">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] mb-2">Customer Reviews</h4>
+                <div class="mt-5 pt-4 border-t border-[#D6D6E2] dark:border-[#2D2D2A]">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890] mb-2">Customer Reviews</h4>
                     <div id="modal-reviews-section">
-                        <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">Loading reviews...</p>
+                        <p class="text-xs text-slate-500 dark:text-[#9B9890]">Loading reviews...</p>
                     </div>
                 </div>
             </div>
@@ -2340,22 +2340,22 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                 </div>
                 <div class="flex gap-2.5 pt-2">
                     ${(p.stock ?? 15) <= 0
-                        ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
+                        ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9B9890] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
                         : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
-                    <button onclick="toggleModalWishlist(${p.id})" aria-label="Toggle wishlist" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
+                    <button onclick="toggleModalWishlist(${p.id})" aria-label="Toggle wishlist" class="px-4 py-3 rounded-xl border border-[#D6D6E2] dark:border-[#3A3834] text-sm font-semibold cursor-pointer">${isWished ? "❤️" : "🤍"}</button>
                 </div>
             </div>
         </div>
         </div>
         <div class="product-modal-mobile-footer md:hidden flex items-center gap-2.5">
             <div class="shrink-0 leading-tight">
-                <div class="text-[10px] text-slate-500 dark:text-[#9E9EB3] uppercase font-bold">Price</div>
-                <div class="text-base font-extrabold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
+                <div class="text-[10px] text-slate-500 dark:text-[#9B9890] uppercase font-bold">Price</div>
+                <div class="text-base font-extrabold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(p.price)}</div>
             </div>
             ${(p.stock ?? 15) <= 0
-                ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9E9EB3] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
+                ? `<button disabled class="flex-1 bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-[#9B9890] font-semibold py-3 rounded-xl text-sm cursor-not-allowed">Out of Stock</button>`
                 : `<button onclick="addModalProductToCart(${p.id})" class="flex-1 btn-wine font-semibold py-3 rounded-xl text-sm transition cursor-pointer">Add to Cart</button>`}
-            <button onclick="toggleModalWishlist(${p.id})" aria-label="Toggle wishlist" class="px-3.5 py-3 rounded-xl border border-[#D6D6E2] dark:border-white/20 text-sm font-semibold cursor-pointer shrink-0">${isWished ? "❤️" : "🤍"}</button>
+            <button onclick="toggleModalWishlist(${p.id})" aria-label="Toggle wishlist" class="px-3.5 py-3 rounded-xl border border-[#D6D6E2] dark:border-[#3A3834] text-sm font-semibold cursor-pointer shrink-0">${isWished ? "❤️" : "🤍"}</button>
         </div>`;
 
     document.getElementById("product-modal")?.classList.remove("hidden");
@@ -2391,10 +2391,10 @@ function renderCardRating(p, withStars = false) {
     if (count > 0) {
         const avg = Number(p.avg_rating || 0).toFixed(1);
         return withStars
-            ? `<span class="font-bold text-amber-400">${avg} ${renderStars(avg)}</span><span class="text-slate-500 dark:text-[#A1A1B5]">(${count})</span>`
-            : `<span class="text-amber-500 dark:text-amber-400 font-bold">★ ${avg} <span class="text-slate-500 dark:text-[#9E9EB3] font-normal">(${count})</span></span>`;
+            ? `<span class="font-bold text-amber-400">${avg} ${renderStars(avg)}</span><span class="text-slate-500 dark:text-[#737069]">(${count})</span>`
+            : `<span class="text-amber-500 dark:text-[#D97752] font-bold">★ ${avg} <span class="text-slate-500 dark:text-[#9B9890] font-normal">(${count})</span></span>`;
     }
-    return `<span class="text-slate-400 dark:text-[#9E9EB3] font-normal">No reviews yet</span>`;
+    return `<span class="text-slate-400 dark:text-[#9B9890] font-normal">No reviews yet</span>`;
 }
 
 let selectedReviewRating = 5;
@@ -2423,7 +2423,7 @@ function renderModalReviewsSection(productId, data) {
     if (headerRating) {
         headerRating.innerHTML = count > 0
             ? `<span class="text-amber-400 font-semibold">★ ${avg.toFixed(1)} (${count} ${count === 1 ? "review" : "reviews"})</span>`
-            : `<span class="text-slate-500 dark:text-[#9E9EB3] font-normal">No reviews yet</span>`;
+            : `<span class="text-slate-500 dark:text-[#9B9890] font-normal">No reviews yet</span>`;
     }
 
     const existingMine = state.user
@@ -2436,11 +2436,11 @@ function renderModalReviewsSection(productId, data) {
         const pct = count > 0 ? Math.round((n / count) * 100) : 0;
         return `
             <div class="flex items-center gap-2 text-[11px] tabular-nums">
-                <span class="w-6 text-right font-semibold text-slate-600 dark:text-[#E4E4EC]">${star}★</span>
+                <span class="w-6 text-right font-semibold text-slate-600 dark:text-[#F1EFEA]">${star}★</span>
                 <div class="flex-1 h-2 rounded-full bg-[#D6D6E2] dark:bg-white/10 overflow-hidden">
                     <div class="h-full bg-amber-400 rounded-full" style="width:${pct}%"></div>
                 </div>
-                <span class="w-6 text-slate-500 dark:text-[#9E9EB3]">${n}</span>
+                <span class="w-6 text-slate-500 dark:text-[#9B9890]">${n}</span>
             </div>`;
     }).join("");
 
@@ -2450,49 +2450,49 @@ function renderModalReviewsSection(productId, data) {
             const author = r.author_name || r.author || "Verified Buyer";
             const comment = r.comment || r.text || "";
             return `
-                <div class="bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl text-xs space-y-1.5">
+                <div class="bg-[#E4E4EC]/50 dark:bg-[#262623] p-3 rounded-xl text-xs space-y-1.5">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="font-bold text-[#0C0C14] dark:text-white">${escapeHTML(author)}</span>
+                            <span class="font-bold text-[#0C0C14] dark:text-[#F1EFEA]">${escapeHTML(author)}</span>
                             ${r.verified_purchase ? `<span class="px-1.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">✓ Verified Purchase</span>` : ""}
-                            ${dateStr ? `<span class="text-[10px] text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(dateStr)}</span>` : ""}
+                            ${dateStr ? `<span class="text-[10px] text-slate-500 dark:text-[#9B9890]">${escapeHTML(dateStr)}</span>` : ""}
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <span class="text-amber-400 font-bold">${renderStars(r.rating)}</span>
                             ${r.can_delete ? `<button type="button" onclick="handleDeleteReview(${r.id}, ${productId})" class="text-[10px] font-semibold text-[#E05263] hover:underline cursor-pointer">Delete</button>` : ""}
                         </div>
                     </div>
-                    <p class="text-slate-700 dark:text-[#E4E4EC]/90 leading-relaxed">${escapeHTML(comment)}</p>
-                    ${r.image_url ? `<a href="${escapeHTML(r.image_url)}" target="_blank" rel="noopener" class="inline-block pt-1"><img src="${escapeHTML(r.image_url)}" alt="Review photo" class="w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:opacity-90 transition"></a>` : ""}
+                    <p class="text-slate-700 dark:text-[#F1EFEA]/90 leading-relaxed">${escapeHTML(comment)}</p>
+                    ${r.image_url ? `<a href="${escapeHTML(r.image_url)}" target="_blank" rel="noopener" class="inline-block pt-1"><img src="${escapeHTML(r.image_url)}" alt="Review photo" class="w-16 h-16 object-cover rounded-lg border border-[#D6D6E2] dark:border-[#2D2D2A] hover:opacity-90 transition"></a>` : ""}
                 </div>`;
         }).join("")
-        : `<p class="text-xs text-slate-500 dark:text-[#9E9EB3]">No reviews yet.</p>`;
+        : `<p class="text-xs text-slate-500 dark:text-[#9B9890]">No reviews yet.</p>`;
 
     const formHtml = data.can_review
         ? `
-            <form onsubmit="handleAddReview(event, ${productId})" class="space-y-2.5 pt-3 border-t border-[#D6D6E2] dark:border-white/10">
+            <form onsubmit="handleAddReview(event, ${productId})" class="space-y-2.5 pt-3 border-t border-[#D6D6E2] dark:border-[#2D2D2A]">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#0C0C14] dark:text-white">${existingMine ? "Edit Your Review" : "Write a Verified Review"}</span>
+                    <span class="text-xs font-bold text-[#0C0C14] dark:text-[#F1EFEA]">${existingMine ? "Edit Your Review" : "Write a Verified Review"}</span>
                     <div class="flex items-center gap-0.5" role="radiogroup" aria-label="Star rating">
                         <input type="hidden" id="rev-rating" value="${selectedReviewRating}">
                         ${[1, 2, 3, 4, 5].map((s) => `
                             <button type="button" data-star="${s}" onclick="setReviewRating(${s})" class="rev-star-btn text-lg leading-none cursor-pointer ${s <= selectedReviewRating ? "text-amber-400" : "text-slate-300 dark:text-white/20"}">★</button>`).join("")}
                     </div>
                 </div>
-                <textarea id="rev-text" required maxlength="1000" rows="2" placeholder="Share your experience with this product..." class="w-full px-3 py-2 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-xs outline-none focus:border-[#642444]">${escapeHTML(existingMine ? (existingMine.comment || existingMine.text || "") : "")}</textarea>
+                <textarea id="rev-text" required maxlength="1000" rows="2" placeholder="Share your experience with this product..." class="w-full px-3 py-2 rounded-lg bg-[#E4E4EC]/70 dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-xs outline-none focus:border-[#642444]">${escapeHTML(existingMine ? (existingMine.comment || existingMine.text || "") : "")}</textarea>
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <input id="rev-photo" type="file" accept="image/png,image/jpeg,image/webp" class="text-[11px] text-slate-600 dark:text-[#9E9EB3] max-w-[210px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#44142C]/20 file:text-[#642444] dark:file:text-[#D9B06C] file:cursor-pointer">
+                    <input id="rev-photo" type="file" accept="image/png,image/jpeg,image/webp" class="text-[11px] text-slate-600 dark:text-[#9B9890] max-w-[210px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#44142C]/20 file:text-[#642444] dark:file:text-[#F2A784] file:cursor-pointer">
                     <button type="submit" class="px-4 py-1.5 rounded-lg btn-wine text-xs font-semibold cursor-pointer">${existingMine ? "Update Review" : "Submit Review"}</button>
                 </div>
             </form>`
-        : `<div class="mt-2 p-2.5 rounded-lg bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/10 text-[11px] text-slate-600 dark:text-[#9E9EB3]">${escapeHTML(data.can_review_reason || "Only verified buyers can post a review.")}</div>`;
+        : `<div class="mt-2 p-2.5 rounded-lg bg-[#E4E4EC]/50 dark:bg-[#262623] border border-[#D6D6E2] dark:border-[#2D2D2A] text-[11px] text-slate-600 dark:text-[#9B9890]">${escapeHTML(data.can_review_reason || "Only verified buyers can post a review.")}</div>`;
 
     wrap.innerHTML = `
         <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center mb-3">
             <div class="text-center shrink-0 min-w-[72px]">
-                <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${count > 0 ? avg.toFixed(1) : "—"}</div>
+                <div class="text-2xl font-extrabold text-[#0C0C14] dark:text-[#F1EFEA] tabular-nums">${count > 0 ? avg.toFixed(1) : "—"}</div>
                 <div class="text-xs text-amber-400">${count > 0 ? renderStars(avg) : "☆☆☆☆☆"}</div>
-                <div class="text-[10px] text-slate-500 dark:text-[#9E9EB3]">${count} ${count === 1 ? "review" : "reviews"}</div>
+                <div class="text-[10px] text-slate-500 dark:text-[#9B9890]">${count} ${count === 1 ? "review" : "reviews"}</div>
             </div>
             <div class="flex-1 w-full space-y-1">${breakdownBars}</div>
         </div>
@@ -2596,9 +2596,9 @@ export function renderWishlist() {
     if (!el) return;
     if (state.wishlist.length === 0) {
         el.innerHTML = `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-12 text-center">
+            <div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D6D6E2] dark:border-[#2D2D2A] p-12 text-center">
                 <div class="text-5xl mb-3">🤍</div>
-                <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white">Your wishlist is empty</h2>
+                <h2 class="text-lg font-bold text-[#0C0C14] dark:text-[#F1EFEA]">Your wishlist is empty</h2>
                 <button onclick="navigate('home')" class="mt-4 btn-wine font-semibold px-6 py-2.5 rounded-full cursor-pointer">Browse Products</button>
             </div>`;
         return;
@@ -2608,24 +2608,24 @@ export function renderWishlist() {
         state.wishlist.map((id) => {
             const p = getProduct(id);
             if (!p) return "";
-            const stockBadge = getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[10px] font-bold">In Stock</span>`;
+            const stockBadge = getStockBadge(p.stock) || `<span class="inline-block px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#8DA67A] text-[10px] font-bold">In Stock</span>`;
             const ratingHtml = Number(p.review_count || 0) > 0
-                ? `<span class="text-xs text-amber-500 dark:text-amber-400 font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)}</span>`
+                ? `<span class="text-xs text-amber-500 dark:text-[#D97752] font-semibold">★ ${Number(p.avg_rating || 0).toFixed(1)}</span>`
                 : "";
             return `
-                <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444] shadow-sm transition overflow-hidden flex flex-col">
-                    <div class="w-full aspect-[4/3] bg-[#E4E4EC] dark:bg-[#1E1E2E] p-3 flex items-center justify-center cursor-pointer" onclick="openProductModal(${p.id})">
+                <div class="bg-white dark:bg-[#1C1C1A] rounded-2xl border border-[#D6D6E2] dark:border-[#2D2D2A] hover:border-[#642444] shadow-sm transition overflow-hidden flex flex-col">
+                    <div class="w-full aspect-[4/3] bg-[#E4E4EC] dark:bg-[#262623] p-3 flex items-center justify-center cursor-pointer" onclick="openProductModal(${p.id})">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-contain">
                     </div>
                     <div class="p-4 flex flex-col flex-grow justify-between gap-3">
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3] truncate">${escapeHTML(p.brand || p.category)}</span>
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9B9890] truncate">${escapeHTML(p.brand || p.category)}</span>
                                 ${ratingHtml}
                             </div>
-                            <h3 class="font-bold text-sm text-[#0C0C14] dark:text-white line-clamp-2 cursor-pointer" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
+                            <h3 class="font-bold text-sm text-[#0C0C14] dark:text-[#F1EFEA] line-clamp-2 cursor-pointer" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
                             <div class="flex items-center justify-between gap-2 mt-2">
-                                <div class="font-extrabold text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(p.price)}</div>
+                                <div class="font-extrabold text-[#642444] dark:text-[#D97752] tabular-nums">${formatINR(p.price)}</div>
                                 ${stockBadge}
                             </div>
                         </div>
@@ -2641,17 +2641,26 @@ export function renderWishlist() {
 // Keep active Chart.js instances synchronized when Light/Dark mode is toggled live
 window.addEventListener("shopease:themechange", () => {
     const isDark = document.documentElement.classList.contains("dark");
-    const textColor = isDark ? "#E4E4EC" : "#0C0C14";
-    const gridColor = isDark ? "rgba(228,228,236,0.08)" : "rgba(12,12,20,0.08)";
+    const textColor = isDark ? "#F1EFEA" : "#0C0C14";
+    const gridColor = isDark ? "rgba(241,239,234,0.08)" : "rgba(12,12,20,0.08)";
     if (stageChartInstance) {
-        stageChartInstance.data.datasets[0].borderColor = isDark ? "#151522" : "#FFFFFF";
+        const stageColorMap = {
+            Confirmed: isDark ? "#D97752" : "#7c1d43",
+            Packed: "#3b82f6",
+            Shipped: "#f59e0b",
+            Delivered: isDark ? "#8DA67A" : "#10b981",
+            Cancelled: "#ef4444"
+        };
+        const stageLabels = stageChartInstance.data.labels || [];
+        stageChartInstance.data.datasets[0].backgroundColor = stageLabels.map((lbl, i) => stageColorMap[lbl] || [isDark ? "#D97752" : "#7c1d43", "#3b82f6", "#f59e0b", isDark ? "#8DA67A" : "#10b981", "#ef4444"][i % 5]);
+        stageChartInstance.data.datasets[0].borderColor = isDark ? "#1C1C1A" : "#FFFFFF";
         stageChartInstance.data.datasets[0].borderWidth = isDark ? 2 : 1;
         stageChartInstance.options.plugins.legend.labels.color = textColor;
         stageChartInstance.update();
     }
     if (topProductsChartInstance) {
-        topProductsChartInstance.data.datasets[0].backgroundColor = isDark ? "#9F2C59" : "#7c1d43";
-        topProductsChartInstance.data.datasets[0].borderColor = isDark ? "rgba(217,176,108,0.4)" : "#7c1d43";
+        topProductsChartInstance.data.datasets[0].backgroundColor = isDark ? "#C96843" : "#7c1d43";
+        topProductsChartInstance.data.datasets[0].borderColor = isDark ? "rgba(217,119,82,0.45)" : "#7c1d43";
         topProductsChartInstance.data.datasets[0].borderWidth = isDark ? 1 : 0;
         topProductsChartInstance.options.scales.x.ticks.color = textColor;
         topProductsChartInstance.options.scales.x.grid.color = gridColor;
