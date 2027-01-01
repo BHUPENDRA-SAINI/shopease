@@ -26,23 +26,77 @@ def _can_access_order(order_row):
 
 
 class StockError(ValueError):
-    """Raised when requested order quantity exceeds available product stock."""
+    """Raised when requested order quantity exceeds available product stock or item input is invalid."""
+
+
+def _parse_strict_int(value):
+    """Parse an integer strictly (rejecting booleans, floats, and non-integer strings)."""
+    if isinstance(value, bool) or isinstance(value, float) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            return int(stripped)
+        except ValueError:
+            return None
+    return None
+
+
+def _get_json_dict():
+    """Return request JSON as dict, {} if empty/None, or None if non-dict JSON."""
+    raw = request.get_json(silent=True)
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        return None
+    return raw
 
 
 def _calculate_order_pricing(db, cart_items, coupon_code):
     """Verify cart items against database prices, variants & stock, and compute authoritative totals."""
+    if not isinstance(cart_items, list):
+        raise StockError("Cart items must be a list")
+
+    parsed_items = []
+    candidate_pids = set()
+    for item in cart_items:
+        if not isinstance(item, dict):
+            raise StockError("Each cart item must be an object")
+        pid = _parse_strict_int(item.get("id"))
+        if pid is None or pid <= 0:
+            continue
+        if "qty" in item:
+            qty = _parse_strict_int(item.get("qty"))
+        elif "quantity" in item:
+            qty = _parse_strict_int(item.get("quantity"))
+        else:
+            qty = 1
+        if qty is None or qty <= 0:
+            raise StockError("Item quantity must be a positive integer")
+        raw_variant = str(item.get("variant") or "").strip()
+        candidate_pids.add(pid)
+        parsed_items.append((pid, qty, raw_variant))
+
+    products_by_id = {}
+    if candidate_pids:
+        pid_list = sorted(candidate_pids)
+        placeholders = ", ".join("?" for _ in pid_list)
+        rows = db.execute(
+            f"SELECT id, name, price, stock, variants_json, image, fallback FROM products WHERE id IN ({placeholders})",
+            tuple(pid_list),
+        ).fetchall()
+        products_by_id = {r["id"]: r for r in rows}
+
     verified_items = []
     subtotal = 0
     requested_by_product = {}
 
-    for item in cart_items:
-        pid = item.get("id")
-        try:
-            qty = max(1, int(item.get("qty", 1)))
-        except (TypeError, ValueError):
-            qty = 1
-        raw_variant = (item.get("variant") or "").strip()
-        p = db.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone()
+    for pid, qty, raw_variant in parsed_items:
+        p = products_by_id.get(pid)
         if not p:
             continue
 
@@ -253,6 +307,8 @@ def list_orders():
         seller_product_ids = {
             r["id"] for r in db.execute("SELECT id FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
         }
+        if not seller_product_ids:
+            return jsonify([])
         rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
         scoped = []
         for data in _serialize_orders_with_returns(db, rows):
@@ -287,12 +343,20 @@ def list_orders():
 
 @orders_bp.route("", methods=["POST"])
 def create_order():
-    data = request.get_json(silent=True) or {}
-    cart_items = data.get("items") or []
-    address = data.get("address") or {}
-    payment_method = (data.get("paymentMethod") or "COD").strip()
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    cart_items = data.get("items")
+    if not cart_items or not isinstance(cart_items, list):
+        return jsonify({"error": "Cart is empty"}), 400
+    address = data.get("address")
+    if address is None:
+        address = {}
+    if not isinstance(address, dict):
+        return jsonify({"error": "Invalid address payload"}), 400
+    payment_method = str(data.get("paymentMethod") or "COD").strip()
     payment_id = data.get("paymentId")
-    coupon_code = (data.get("coupon") or "").strip().upper()
+    coupon_code = str(data.get("coupon") or "").strip().upper()
     pm_lower = payment_method.lower()
 
     if pm_lower not in ("razorpay", "cod"):
@@ -300,9 +364,6 @@ def create_order():
 
     if get_razorpay_config()["enabled"] and pm_lower != "cod":
         return jsonify({"error": "Online payments must be verified via Razorpay"}), 400
-
-    if not cart_items:
-        return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
     try:
@@ -337,11 +398,13 @@ def create_order():
 
 @orders_bp.route("/razorpay/create", methods=["POST"])
 def create_razorpay_order():
-    data = request.get_json(silent=True) or {}
-    cart_items = data.get("items") or []
-    coupon_code = (data.get("coupon") or "").strip().upper()
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    cart_items = data.get("items")
+    coupon_code = str(data.get("coupon") or "").strip().upper()
 
-    if not cart_items:
+    if not cart_items or not isinstance(cart_items, list):
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
@@ -404,14 +467,20 @@ def create_razorpay_order():
 
 @orders_bp.route("/razorpay/verify", methods=["POST"])
 def verify_razorpay_order():
-    data = request.get_json(silent=True) or {}
-    cart_items = data.get("items") or []
-    address = data.get("address") or {}
-    coupon_code = (data.get("coupon") or "").strip().upper()
-    razorpay_payment_id = (data.get("razorpay_payment_id") or "").strip()
-    razorpay_signature = (data.get("razorpay_signature") or "").strip()
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    cart_items = data.get("items")
+    address = data.get("address")
+    if address is None:
+        address = {}
+    if not isinstance(address, dict):
+        return jsonify({"error": "Invalid address payload"}), 400
+    coupon_code = str(data.get("coupon") or "").strip().upper()
+    razorpay_payment_id = str(data.get("razorpay_payment_id") or "").strip()
+    razorpay_signature = str(data.get("razorpay_signature") or "").strip()
 
-    if not cart_items:
+    if not cart_items or not isinstance(cart_items, list):
         return jsonify({"error": "Cart is empty"}), 400
 
     db = get_db()
@@ -558,11 +627,17 @@ def cancel_order(order_id):
         db.rollback()
         return jsonify({"error": "Order cannot be cancelled"}), 400
 
-    # Atomically restore ordered item quantities back to product stock
+    # Atomically restore ordered item quantities back to product stock (grouped by product id)
+    restore_by_pid = {}
     for item in json.loads(order["items_json"]):
+        pid = item.get("id")
+        qty = int(item.get("qty", 1) or 0)
+        if pid is not None and qty > 0:
+            restore_by_pid[pid] = restore_by_pid.get(pid, 0) + qty
+    for pid, qty in restore_by_pid.items():
         db.execute(
             "UPDATE products SET stock = COALESCE(stock, 0) + ? WHERE id = ?",
-            (int(item.get("qty", 1)), item["id"]),
+            (qty, pid),
         )
 
     db.commit()

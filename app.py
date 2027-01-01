@@ -152,27 +152,33 @@ def create_app(test_config=None):
     @require_admin
     def admin_stats():
         db = get_db()
-        orders = db.execute("SELECT total, status, refund_status FROM orders").fetchall()
-        products = db.execute("SELECT stock FROM products").fetchall()
-
-        total_revenue = sum(
-            o["total"] for o in orders
-            if o["status"] != "Cancelled"
-            and (o["refund_status"] if "refund_status" in o.keys() and o["refund_status"] else "").lower() != "refunded"
-        )
-        total_orders = len(orders)
-        pending_orders = sum(1 for o in orders if o["status"] not in ("Delivered", "Cancelled"))
-        total_products = len(products)
-        low_stock_count = sum(
-            1 for p in products if (p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15) <= 5
-        )
+        order_agg = db.execute(
+            """
+            SELECT COUNT(*) AS total_orders,
+                   COALESCE(SUM(CASE
+                       WHEN status != 'Cancelled'
+                        AND LOWER(COALESCE(refund_status, '')) != 'refunded'
+                       THEN total ELSE 0 END), 0) AS total_revenue,
+                   COALESCE(SUM(CASE
+                       WHEN status NOT IN ('Delivered', 'Cancelled')
+                       THEN 1 ELSE 0 END), 0) AS pending_orders
+            FROM orders
+            """
+        ).fetchone()
+        prod_agg = db.execute(
+            """
+            SELECT COUNT(*) AS total_products,
+                   COALESCE(SUM(CASE WHEN COALESCE(stock, 15) <= 5 THEN 1 ELSE 0 END), 0) AS low_stock_count
+            FROM products
+            """
+        ).fetchone()
         return jsonify(
             {
-                "totalRevenue": total_revenue,
-                "totalOrders": total_orders,
-                "pendingOrders": pending_orders,
-                "totalProducts": total_products,
-                "lowStockCount": low_stock_count,
+                "totalRevenue": int(order_agg["total_revenue"] or 0) if order_agg else 0,
+                "totalOrders": int(order_agg["total_orders"] or 0) if order_agg else 0,
+                "pendingOrders": int(order_agg["pending_orders"] or 0) if order_agg else 0,
+                "totalProducts": int(prod_agg["total_products"] or 0) if prod_agg else 0,
+                "lowStockCount": int(prod_agg["low_stock_count"] or 0) if prod_agg else 0,
             }
         )
 
@@ -184,7 +190,14 @@ def create_app(test_config=None):
         user = get_current_user()
         role = user["role"] or "customer"
         db = get_db()
-        orders = db.execute("SELECT total, status, refund_status, items_json FROM orders").fetchall()
+        orders = db.execute(
+            """
+            SELECT total, status, items_json
+            FROM orders
+            WHERE status != 'Cancelled'
+              AND LOWER(COALESCE(refund_status, '')) != 'refunded'
+            """
+        ).fetchall()
         if role == "admin":
             products = db.execute("SELECT id, name, stock FROM products").fetchall()
             allowed_product_ids = None
@@ -202,10 +215,6 @@ def create_app(test_config=None):
         total_orders = 0
 
         for o in orders:
-            if o["status"] == "Cancelled":
-                continue
-            if (o["refund_status"] if "refund_status" in o.keys() and o["refund_status"] else "").lower() == "refunded":
-                continue
             try:
                 items = _json.loads(o["items_json"])
             except (TypeError, ValueError):

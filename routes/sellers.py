@@ -182,22 +182,29 @@ def seller_earnings():
     role = user["role"] or "customer"
     db = get_db()
 
-    # Build product_id -> seller_id and seller_id -> commission_rate maps
-    product_rows = db.execute("SELECT id, seller_id FROM products").fetchall()
+    # Fetch only relevant product/profile rows and active (non-cancelled, non-refunded) orders
+    if role == "admin":
+        product_rows = db.execute("SELECT id, seller_id FROM products").fetchall()
+        profile_rows = db.execute("SELECT user_id, commission_rate FROM seller_profiles").fetchall()
+    else:
+        product_rows = db.execute("SELECT id, seller_id FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
+        profile_rows = db.execute(
+            "SELECT user_id, commission_rate FROM seller_profiles WHERE user_id = ?", (user["id"],)
+        ).fetchall()
     product_seller = {p["id"]: p["seller_id"] for p in product_rows}
-
-    profile_rows = db.execute("SELECT user_id, commission_rate FROM seller_profiles").fetchall()
     commission_by_seller = {
         r["user_id"]: (float(r["commission_rate"]) if r["commission_rate"] is not None else 10.0)
         for r in profile_rows
     }
 
-    orders = db.execute("SELECT order_id, status, refund_status, items_json FROM orders").fetchall()
-    valid_orders = [
-        o for o in orders
-        if o["status"] != "Cancelled"
-        and (o["refund_status"] if "refund_status" in o.keys() and o["refund_status"] else "").lower() != "refunded"
-    ]
+    valid_orders = db.execute(
+        """
+        SELECT order_id, items_json
+        FROM orders
+        WHERE status != 'Cancelled'
+          AND LOWER(COALESCE(refund_status, '')) != 'refunded'
+        """
+    ).fetchall()
 
     if role == "admin":
         gross_sales = 0.0
