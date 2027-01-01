@@ -3,7 +3,6 @@ from flask import Flask, jsonify, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
 from auth_utils import get_current_user, require_admin, require_seller_or_admin
 from config import (
-    COUPONS,
     DELIVERY_FEE,
     FLASK_DEBUG,
     FREE_SHIPPING_THRESHOLD,
@@ -15,10 +14,20 @@ from config import (
     get_secret_key,
     is_demo_admin_enabled,
 )
-from db import DEFAULT_DB_PATH, close_db, get_db, get_flash_sale_state, init_db, set_setting
+from db import (
+    DEFAULT_DB_PATH,
+    close_db,
+    get_db,
+    get_flash_sale_state,
+    get_public_coupons,
+    get_public_coupons_map,
+    init_db,
+    set_setting,
+)
 from routes.agent import agent_bp
 from routes.auth import auth_bp
 from routes.cart import cart_bp
+from routes.coupons import coupons_bp
 from routes.orders import orders_bp, webhooks_bp
 from routes.products import products_bp, upload_product_image, upload_product_images
 from routes.returns import returns_bp
@@ -63,6 +72,7 @@ def create_app(test_config=None):
     app.register_blueprint(webhooks_bp)
     app.register_blueprint(returns_bp)
     app.register_blueprint(sellers_bp)
+    app.register_blueprint(coupons_bp)
     app.register_blueprint(agent_bp)
 
     @app.route("/")
@@ -85,10 +95,13 @@ def create_app(test_config=None):
     @app.route("/api/config", methods=["GET"])
     def get_config():
         rzp = get_razorpay_config()
-        flash = get_flash_sale_state(get_db())
+        db = get_db()
+        flash = get_flash_sale_state(db)
+        public_coupons = get_public_coupons(db)
         return jsonify(
             {
-                "coupons": COUPONS,
+                "coupons": get_public_coupons_map(public_coupons),
+                "public_coupons": public_coupons,
                 "orderStages": ORDER_STAGES,
                 "freeShippingThreshold": FREE_SHIPPING_THRESHOLD,
                 "deliveryFee": DELIVERY_FEE,

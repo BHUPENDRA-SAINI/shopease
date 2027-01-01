@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { getActiveAdminTab, renderAIReviewQueue } from "./agent.js";
-import { addToCart } from "./cart.js";
+import { addToCart, syncPublicCoupons } from "./cart.js";
 import { MALL_CATEGORIES, MINUTES_CATEGORIES, config, getProduct, saveLocalState, state } from "./state.js";
 import { escapeHTML, formatINR, showToast, syncFlashTimer } from "./ui.js";
 import { buildSearchUrl, syncSearchUrl, syncUrl } from "./router.js";
@@ -16,6 +16,10 @@ let adminOrderStatusFilter = "";
 let quickEditProductId = null;
 let isSubmittingProduct = false;
 let sellerAdvanceBusyIds = new Set();
+let adminCouponFormOpen = false;
+let adminCouponEditingCode = "";
+let adminCouponBusyCodes = new Set();
+let isSubmittingCoupon = false;
 let searchAbortController = null;
 let searchQueryTimer = null;
 let priceInputTimer = null;
@@ -1289,6 +1293,175 @@ export function jumpToAdminOrders(statusFilter = "") {
     renderAdminDashboard();
 }
 
+export function toggleAdminCouponForm(forceOpen = null) {
+    adminCouponFormOpen = forceOpen !== null ? Boolean(forceOpen) : !adminCouponFormOpen;
+    if (!adminCouponFormOpen) adminCouponEditingCode = "";
+    renderAdminDashboard();
+}
+
+export function editAdminCoupon(code) {
+    adminCouponEditingCode = String(code || "").trim().toUpperCase();
+    adminCouponFormOpen = true;
+    renderAdminDashboard();
+    setTimeout(() => document.getElementById("adm-coupon-title")?.focus(), 40);
+}
+
+export function resetAdminCouponForm() {
+    adminCouponEditingCode = "";
+    adminCouponFormOpen = false;
+    renderAdminDashboard();
+}
+
+export async function toggleAdminCouponField(code, field, nextValue) {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    const lockKey = `${cleanCode}:${field}`;
+    if (adminCouponBusyCodes.has(lockKey)) return;
+    adminCouponBusyCodes.add(lockKey);
+    try {
+        const res = await api(`/api/admin/coupons/${encodeURIComponent(cleanCode)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ [field]: Boolean(nextValue) })
+        });
+        if (Array.isArray(res.public_coupons)) {
+            const disabling = field === "is_active" && !nextValue;
+            syncPublicCoupons(res.public_coupons, {
+                clearIfMissing: disabling,
+                invalidatedCodes: disabling ? [cleanCode] : []
+            });
+        }
+        const label = field === "show_to_customers"
+            ? (nextValue ? `${cleanCode} is now visible on storefront` : `${cleanCode} hidden from storefront`)
+            : (nextValue ? `${cleanCode} enabled at checkout` : `${cleanCode} disabled at checkout`);
+        showToast(label);
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message || "Failed to update coupon");
+        renderAdminDashboard();
+    } finally {
+        adminCouponBusyCodes.delete(lockKey);
+    }
+}
+
+export async function deleteAdminCoupon(code) {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    if (!window.confirm(`Delete coupon "${cleanCode}"? This cannot be undone.`)) return;
+    if (adminCouponBusyCodes.has(cleanCode)) return;
+    adminCouponBusyCodes.add(cleanCode);
+    try {
+        const res = await api(`/api/admin/coupons/${encodeURIComponent(cleanCode)}`, { method: "DELETE" });
+        if (Array.isArray(res.public_coupons)) {
+            syncPublicCoupons(res.public_coupons, { clearIfMissing: true, invalidatedCodes: [cleanCode] });
+        }
+        if (adminCouponEditingCode === cleanCode) {
+            adminCouponEditingCode = "";
+            adminCouponFormOpen = false;
+        }
+        showToast(`Deleted coupon ${cleanCode}`);
+        renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message || "Failed to delete coupon");
+    } finally {
+        adminCouponBusyCodes.delete(cleanCode);
+    }
+}
+
+export async function submitAdminCouponForm(e) {
+    e.preventDefault();
+    if (isSubmittingCoupon) return;
+    const errEl = document.getElementById("adm-coupon-form-err");
+    const submitBtn = document.getElementById("adm-coupon-submit-btn");
+    const showErr = (msg) => {
+        if (!errEl) return;
+        errEl.textContent = msg;
+        errEl.classList.toggle("hidden", !msg);
+    };
+    showErr("");
+
+    const isEdit = Boolean(adminCouponEditingCode);
+    const originalCode = adminCouponEditingCode;
+    const code = (document.getElementById("adm-coupon-code")?.value || "").trim().toUpperCase();
+    const title = (document.getElementById("adm-coupon-title")?.value || "").trim();
+    const description = (document.getElementById("adm-coupon-desc")?.value || "").trim();
+    const discount_type = (document.getElementById("adm-coupon-type")?.value || "percent").trim().toLowerCase();
+    const rawVal = (document.getElementById("adm-coupon-value")?.value || "").trim();
+    const discount_value = Number(rawVal);
+    const rawMin = (document.getElementById("adm-coupon-min")?.value || "").trim();
+    const min_order_amount = rawMin === "" ? 0 : Number(rawMin);
+    const rawMax = (document.getElementById("adm-coupon-max")?.value || "").trim();
+    const max_discount = rawMax === "" ? null : Number(rawMax);
+    const rawExpiry = (document.getElementById("adm-coupon-expiry")?.value || "").trim();
+    const show_to_customers = Boolean(document.getElementById("adm-coupon-visible")?.checked);
+    const is_active = Boolean(document.getElementById("adm-coupon-active")?.checked);
+
+    if (!/^[A-Z0-9]{3,20}$/.test(code)) {
+        return showErr("Code must be 3–20 uppercase letters or digits (no spaces).");
+    }
+    if (!title) return showErr("Coupon title is required.");
+    if (!rawVal || !Number.isFinite(discount_value) || discount_value <= 0) {
+        return showErr("Enter a positive discount value.");
+    }
+    if (discount_type === "percent" && (discount_value < 1 || discount_value > 90)) {
+        return showErr("Percentage discount must be between 1 and 90.");
+    }
+    if (!Number.isInteger(min_order_amount) || min_order_amount < 0) {
+        return showErr("Minimum order must be a whole number ≥ ₹0.");
+    }
+    if (max_discount !== null && (!Number.isInteger(max_discount) || max_discount <= 0)) {
+        return showErr("Max discount cap must be a whole number > ₹0 or left empty.");
+    }
+
+    const payload = {
+        code,
+        title,
+        description,
+        discount_type,
+        discount_value,
+        min_order_amount,
+        max_discount: discount_type === "percent" ? max_discount : null,
+        expires_at: rawExpiry ? `${rawExpiry}T23:59:59Z` : "",
+        show_to_customers,
+        is_active
+    };
+
+    isSubmittingCoupon = true;
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add("opacity-70", "cursor-not-allowed");
+        submitBtn.textContent = isEdit ? "Saving..." : "Creating...";
+    }
+    try {
+        const res = isEdit
+            ? await api(`/api/admin/coupons/${encodeURIComponent(originalCode)}`, { method: "PATCH", body: JSON.stringify(payload) })
+            : await api("/api/admin/coupons", { method: "POST", body: JSON.stringify(payload) });
+        if (Array.isArray(res.public_coupons)) {
+            const invalidatedCodes = [];
+            if (isEdit && originalCode !== code) invalidatedCodes.push(originalCode);
+            if (isEdit && !is_active) invalidatedCodes.push(code);
+            syncPublicCoupons(res.public_coupons, {
+                clearIfMissing: isEdit && (!is_active || originalCode !== code),
+                invalidatedCodes
+            });
+        }
+        adminCouponFormOpen = false;
+        adminCouponEditingCode = "";
+        showToast(
+            isEdit
+                ? (originalCode !== code ? `Coupon renamed ${originalCode} → ${code}!` : `Coupon ${code} updated!`)
+                : `Coupon ${code} created!`
+        );
+        renderAdminDashboard();
+    } catch (err) {
+        showErr(err.message || "Unable to save coupon.");
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove("opacity-70", "cursor-not-allowed");
+            submitBtn.textContent = isEdit ? "Save Coupon" : "Create Coupon";
+        }
+    } finally {
+        isSubmittingCoupon = false;
+    }
+}
+
 export async function renderAdminDashboard() {
     const el = document.getElementById("admin-dashboard-content");
     if (!el) return;
@@ -1327,8 +1500,12 @@ export async function renderAdminDashboard() {
             api(returnsUrl),
             api(ordersUrl)
         ];
-        if (isAdminUser) requests.push(api("/api/admin/seller-applications"));
-        const [analytics, earnings, returnItems = [], hubOrders = [], applications = []] = await Promise.all(requests);
+        if (isAdminUser) {
+            requests.push(api("/api/admin/seller-applications"));
+            requests.push(api("/api/admin/coupons"));
+        }
+        const [analytics, earnings, returnItems = [], hubOrders = [], applications = [], adminCouponsResp = {}] = await Promise.all(requests);
+        const adminCoupons = Array.isArray(adminCouponsResp?.coupons) ? adminCouponsResp.coupons : [];
 
         const visibleProducts = isAdminUser
             ? state.products
@@ -1587,6 +1764,123 @@ export async function renderAdminDashboard() {
                 </div>
             </div>` : "";
 
+        const editingCoupon = adminCouponEditingCode
+            ? adminCoupons.find((c) => c.code === adminCouponEditingCode) || null
+            : null;
+        const couponFormHtml = (isAdminUser && adminCouponFormOpen) ? `
+            <form id="adm-coupon-form" novalidate onsubmit="submitAdminCouponForm(event)" class="p-4 bg-[#E4E4EC]/40 dark:bg-[#1E1E2E] border-b border-[#D6D6E2] dark:border-white/10 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#642444] dark:text-[#D9B06C]">${editingCoupon ? `Edit Coupon: ${escapeHTML(editingCoupon.code)}` : "Create New Coupon"}</h4>
+                    <button type="button" onclick="resetAdminCouponForm()" class="text-xs font-semibold text-slate-500 hover:text-[#0C0C14] dark:hover:text-white cursor-pointer">Cancel</button>
+                </div>
+                <div id="adm-coupon-form-err" role="alert" class="hidden rounded-lg border border-[#E05263]/50 bg-[#E05263]/10 px-3 py-2 text-xs font-semibold text-[#E05263]"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                        <label for="adm-coupon-code" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Code *</label>
+                        <input id="adm-coupon-code" type="text" maxlength="20" value="${escapeHTML(editingCoupon?.code || "")}" placeholder="e.g. FESTIVE20" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs uppercase font-mono outline-none focus:border-[#642444]">
+                        ${editingCoupon ? `<p class="text-[10px] text-slate-500 dark:text-[#9E9EB3] mt-1 leading-snug">Renaming updates the storefront code; past orders keep their original code.</p>` : ""}
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="adm-coupon-title" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Title *</label>
+                        <input id="adm-coupon-title" type="text" maxlength="80" value="${escapeHTML(editingCoupon?.title || "")}" placeholder="e.g. Festive 20% Off" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                    </div>
+                </div>
+                <div>
+                    <label for="adm-coupon-desc" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Description</label>
+                    <input id="adm-coupon-desc" type="text" maxlength="240" value="${escapeHTML(editingCoupon?.description || "")}" placeholder="Short promo text shown on storefront coupon card" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                        <label for="adm-coupon-type" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Type</label>
+                        <select id="adm-coupon-type" class="w-full px-2.5 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold outline-none focus:border-[#642444]">
+                            <option value="percent" ${editingCoupon?.discount_type === "flat" ? "" : "selected"}>Percent (%)</option>
+                            <option value="flat" ${editingCoupon?.discount_type === "flat" ? "selected" : ""}>Flat (₹)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="adm-coupon-value" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Value *</label>
+                        <input id="adm-coupon-value" type="number" min="1" step="1" value="${editingCoupon ? editingCoupon.discount_value : ""}" placeholder="15" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                    </div>
+                    <div>
+                        <label for="adm-coupon-min" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Min Order (₹)</label>
+                        <input id="adm-coupon-min" type="number" min="0" step="1" value="${editingCoupon ? editingCoupon.min_order_amount : 0}" placeholder="0" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                    </div>
+                    <div>
+                        <label for="adm-coupon-max" class="block text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Max Cap (₹)</label>
+                        <input id="adm-coupon-max" type="number" min="1" step="1" value="${editingCoupon?.max_discount ?? ""}" placeholder="Optional" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs outline-none focus:border-[#642444]">
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div class="flex flex-wrap items-center gap-3 text-xs">
+                        <div>
+                            <label for="adm-coupon-expiry" class="text-[11px] font-semibold text-slate-600 dark:text-[#E4E4EC] mr-1.5">Expiry (optional):</label>
+                            <input id="adm-coupon-expiry" type="date" value="${escapeHTML(editingCoupon?.expires_at ? String(editingCoupon.expires_at).slice(0, 10) : "")}" class="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs outline-none">
+                        </div>
+                        <label class="inline-flex items-center gap-1.5 font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+                            <input id="adm-coupon-active" type="checkbox" ${!editingCoupon || editingCoupon.is_active ? "checked" : ""} class="accent-[#642444] w-4 h-4 rounded">
+                            <span>Active at checkout</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">
+                            <input id="adm-coupon-visible" type="checkbox" ${editingCoupon?.show_to_customers ? "checked" : ""} class="accent-[#642444] w-4 h-4 rounded">
+                            <span>Show to customers</span>
+                        </label>
+                    </div>
+                    <button id="adm-coupon-submit-btn" type="submit" class="min-h-[36px] px-4 py-1.5 rounded-full btn-wine text-xs font-bold cursor-pointer">${editingCoupon ? "Save Coupon" : "Create Coupon"}</button>
+                </div>
+            </form>` : "";
+
+        const couponsCardHtml = isAdminUser ? `
+            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
+                <div class="px-4 sm:px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white">Coupons &amp; Promos (${adminCoupons.length})</h3>
+                        <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Control storefront visibility and checkout redemption in real time.</p>
+                    </div>
+                    <button type="button" onclick="toggleAdminCouponForm()" class="min-h-[36px] px-3.5 py-1.5 rounded-full ${adminCouponFormOpen ? "border border-[#D6D6E2] dark:border-white/20 text-[#0C0C14] dark:text-white" : "btn-wine"} text-xs font-bold cursor-pointer whitespace-nowrap">${adminCouponFormOpen ? "Close Form" : "+ Create Coupon"}</button>
+                </div>
+                ${couponFormHtml}
+                <div class="divide-y divide-[#D6D6E2]/70 dark:divide-white/10">
+                    ${adminCoupons.length === 0
+                        ? `<div class="p-6 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No coupons configured yet.</div>`
+                        : adminCoupons.map((c) => {
+                            const statusPill = !c.is_active
+                                ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[10px] font-bold">Disabled</span>`
+                                : c.is_expired
+                                    ? `<span class="px-2 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[10px] font-bold">Expired</span>`
+                                    : c.show_to_customers
+                                        ? `<span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[10px] font-bold">Live on Storefront</span>`
+                                        : `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold">Code-Only / Hidden</span>`;
+                            return `
+                                <div class="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-[#44142C] text-[#D9B06C]">${escapeHTML(c.code)}</span>
+                                            <span class="text-xs font-bold text-[#0C0C14] dark:text-white">${escapeHTML(c.label)}</span>
+                                            ${statusPill}
+                                            <span class="text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">${c.redemptions || 0} redeemed</span>
+                                            ${c.expires_at ? `<span class="text-[10px] text-slate-500 dark:text-[#9E9EB3]">Exp: ${escapeHTML(String(c.expires_at).slice(0, 10))}</span>` : ""}
+                                        </div>
+                                        <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1">${escapeHTML(c.title)}${c.description ? ` — ${escapeHTML(c.description)}` : ""}</div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-3 shrink-0">
+                                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer whitespace-nowrap">
+                                            <input type="checkbox" ${c.show_to_customers ? "checked" : ""} onchange="toggleAdminCouponField('${escapeHTML(c.code)}', 'show_to_customers', this.checked)" class="accent-[#2ECC8B] w-4 h-4 rounded cursor-pointer">
+                                            <span>Show to Customers</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer whitespace-nowrap">
+                                            <input type="checkbox" ${c.is_active ? "checked" : ""} onchange="toggleAdminCouponField('${escapeHTML(c.code)}', 'is_active', this.checked)" class="accent-[#642444] w-4 h-4 rounded cursor-pointer">
+                                            <span>Active at Checkout</span>
+                                        </label>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <button type="button" onclick="editAdminCoupon('${escapeHTML(c.code)}')" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
+                                            <button type="button" onclick="deleteAdminCoupon('${escapeHTML(c.code)}')" class="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
+                                        </div>
+                                    </div>
+                                </div>`;
+                        }).join("")}
+                </div>
+            </div>` : "";
+
         const appsSectionHtml = isAdminUser ? `
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm mb-6">
                 <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex items-center justify-between">
@@ -1686,6 +1980,7 @@ export async function renderAdminDashboard() {
                     </div>
 
                     ${flashCardHtml}
+                    ${couponsCardHtml}
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">

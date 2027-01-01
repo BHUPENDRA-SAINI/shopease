@@ -350,6 +350,142 @@ export function renderCartDrawer() {
         </div>`;
 }
 
+export function syncPublicCoupons(publicCoupons = [], { clearIfMissing = false, invalidatedCodes = [] } = {}) {
+    const list = Array.isArray(publicCoupons) ? publicCoupons : [];
+    config.publicCoupons = list;
+    const map = {};
+    for (const c of list) {
+        if (!c || !c.code) continue;
+        map[c.code] = {
+            type: c.discount_type || c.type || "percent",
+            value: Number(c.discount_value ?? c.value ?? 0),
+            minOrder: Number(c.min_order_amount ?? c.minOrder ?? 0),
+            maxDiscount: c.max_discount ?? c.maxDiscount ?? null,
+            label: c.label || c.title || c.code
+        };
+    }
+    config.coupons = map;
+    const invalidated = Array.isArray(invalidatedCodes)
+        ? invalidatedCodes.map((x) => String(x || "").trim().toUpperCase()).filter(Boolean)
+        : [];
+    if (state.coupon) {
+        const applied = String(state.coupon).trim().toUpperCase();
+        if (invalidated.includes(applied) || (clearIfMissing && !config.coupons[applied])) {
+            removeCoupon();
+        }
+    }
+    renderStorefrontCouponsUI();
+}
+
+export function renderStorefrontCouponsUI() {
+    const list = Array.isArray(config.publicCoupons) ? config.publicCoupons : [];
+    const pillBtn = document.getElementById("subnav-coupons-btn");
+    if (pillBtn) {
+        if (list.length === 0) {
+            pillBtn.classList.add("hidden");
+            pillBtn.textContent = "";
+        } else {
+            const shownCodes = list.slice(0, 2).map((c) => c.code);
+            const suffix = list.length > 2 ? ` +${list.length - 2}` : "";
+            pillBtn.textContent = `Coupons: ${shownCodes.join(" / ")}${suffix}`;
+            pillBtn.classList.remove("hidden");
+        }
+    }
+
+    const viewBtn = document.getElementById("cart-view-coupons-btn");
+    if (viewBtn) viewBtn.classList.toggle("hidden", list.length === 0);
+
+    const placeholder = list.length > 0
+        ? list.slice(0, 3).map((c) => c.code).join(" / ")
+        : "Enter coupon code";
+    const cartInput = document.getElementById("coupon-input");
+    if (cartInput) cartInput.placeholder = placeholder;
+
+    const chipsWrap = document.getElementById("cart-coupon-chips");
+    if (chipsWrap) {
+        chipsWrap.innerHTML = list.map((c) => `
+            <button type="button" onclick="applyCouponCode('${escapeHTML(c.code)}')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-[#642444] dark:text-[#D9B06C] cursor-pointer">${escapeHTML(c.code)}</button>
+        `).join("");
+    }
+
+    const modal = document.getElementById("coupons-modal");
+    if (modal && !modal.classList.contains("hidden")) {
+        renderCouponsModalBody();
+    }
+    if (state.currentView === "checkout") {
+        renderCheckoutSummary();
+    }
+}
+
+function renderCouponsModalBody() {
+    const body = document.getElementById("coupons-modal-body");
+    if (!body) return;
+    const list = Array.isArray(config.publicCoupons) ? config.publicCoupons : [];
+    if (list.length === 0) {
+        body.innerHTML = `
+            <div class="rounded-xl border border-[#D6D6E2] dark:border-white/10 p-6 text-center text-sm text-slate-500 dark:text-[#9E9EB3]">
+                No public promo codes are active right now. Check back soon!
+            </div>`;
+        return;
+    }
+    body.innerHTML = list.map((c) => {
+        const isApplied = state.coupon === c.code;
+        const expiryBadge = c.expires_at
+            ? `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold">Ends ${escapeHTML(String(c.expires_at).slice(0, 10))}</span>`
+            : "";
+        return `
+            <div class="rounded-2xl border ${isApplied ? "border-[#2ECC8B] bg-[#2ECC8B]/8" : "border-[#D6D6E2] dark:border-white/15 bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]"} p-4 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-md bg-[#44142C] text-[#D9B06C] tracking-wider">${escapeHTML(c.code)}</span>
+                            <span class="text-xs font-bold text-[#0F7650] dark:text-[#2ECC8B]">${escapeHTML(c.label)}</span>
+                            ${expiryBadge}
+                        </div>
+                        <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mt-1.5">${escapeHTML(c.title)}</h3>
+                        ${c.description ? `<p class="text-xs text-slate-600 dark:text-[#9E9EB3] mt-0.5 leading-snug">${escapeHTML(c.description)}</p>` : ""}
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#D6D6E2]/60 dark:border-white/10">
+                    <span class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${c.min_order_amount > 0 ? `Min order: ${formatINR(c.min_order_amount)}` : "No minimum order"}</span>
+                    <button type="button" onclick="applyCouponFromModal('${escapeHTML(c.code)}')" class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${isApplied ? "bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B]" : "btn-wine"}">
+                        ${isApplied ? "✔ Applied" : "Apply Coupon"}
+                    </button>
+                </div>
+            </div>`;
+    }).join("");
+}
+
+export function openCouponsModal() {
+    renderCouponsModalBody();
+    document.getElementById("coupons-modal")?.classList.remove("hidden");
+}
+
+export function closeCouponsModal() {
+    document.getElementById("coupons-modal")?.classList.add("hidden");
+}
+
+export function applyCouponFromModal(code) {
+    const clean = String(code || "").trim().toUpperCase();
+    if (!clean) return;
+    navigator.clipboard?.writeText(clean).catch(() => {});
+    const cartInput = document.getElementById("coupon-input");
+    const checkoutInput = document.getElementById("checkout-coupon-input");
+    if (cartInput) cartInput.value = clean;
+    if (checkoutInput) checkoutInput.value = clean;
+
+    if (state.currentView === "checkout") {
+        applyCoupon("checkout");
+    } else if (state.currentView === "cart") {
+        applyCoupon("cart");
+    } else {
+        state.coupon = clean;
+        updateCartSummary();
+        showToast(`Coupon ${clean} copied & saved for checkout!`);
+    }
+    closeCouponsModal();
+}
+
 export function applyCouponCode(code) {
     const input = document.getElementById("coupon-input");
     if (input) input.value = code;
@@ -371,7 +507,9 @@ export function applyCoupon(source = "cart") {
     };
 
     if (!coupon) {
-        setCouponFeedback(`<span class="text-[#B42336] dark:text-[#FCA5A5]">Invalid code. Try SAVE10, WELCOME200, or FLASH15</span>`);
+        const visibleCodes = (config.publicCoupons || []).map((c) => c.code);
+        const hint = visibleCodes.length ? ` Try ${visibleCodes.slice(0, 3).join(", ")}.` : "";
+        setCouponFeedback(`<span class="text-[#B42336] dark:text-[#FCA5A5]">Invalid or unavailable coupon code.${escapeHTML(hint)}</span>`);
         return;
     }
 
@@ -508,6 +646,7 @@ export function renderCartPage() {
     }
 
     updateCartSummary();
+    renderStorefrontCouponsUI();
 }
 
 export function updateRazorpayBanner() {
@@ -621,11 +760,15 @@ export function renderCheckoutSummary() {
             ${checkoutGroupsHtml}
         </div>
         <div class="py-3 border-t border-[#D6D6E2] dark:border-white/10 space-y-2">
-            <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Coupon Code</label>
+            <div class="flex items-center justify-between gap-2">
+                <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Coupon Code</label>
+                ${(config.publicCoupons || []).length > 0 ? `<button type="button" onclick="openCouponsModal()" class="text-[11px] font-bold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">View Coupons</button>` : ""}
+            </div>
             <div class="flex gap-2">
-                <input id="checkout-coupon-input" type="text" value="${escapeHTML(state.coupon || "")}" placeholder="FLASH15 / SAVE10" onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyCoupon('checkout'); }" class="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-xs uppercase outline-none focus:border-[#642444]">
+                <input id="checkout-coupon-input" type="text" value="${escapeHTML(state.coupon || "")}" placeholder="${escapeHTML((config.publicCoupons || []).length ? config.publicCoupons.slice(0, 2).map((c) => c.code).join(" / ") : "Enter coupon code")}" onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyCoupon('checkout'); }" class="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-xs uppercase outline-none focus:border-[#642444]">
                 <button type="button" onclick="applyCoupon('checkout')" class="px-3.5 py-2 rounded-xl bg-[#44142C] hover:bg-[#642444] text-white text-xs font-bold cursor-pointer shrink-0">Apply</button>
             </div>
+            ${(config.publicCoupons || []).length > 0 ? `<div class="flex flex-wrap gap-1.5">${config.publicCoupons.map((c) => `<button type="button" onclick="document.getElementById('checkout-coupon-input').value='${escapeHTML(c.code)}'; applyCoupon('checkout');" class="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-[#642444] dark:text-[#D9B06C] cursor-pointer">${escapeHTML(c.code)}</button>`).join("")}</div>` : ""}
             <div id="checkout-coupon-msg" class="text-xs min-h-[1rem]">${state.coupon && config.coupons[state.coupon] && discount > 0 ? `<span class="text-[#0F7650] dark:text-[#2ECC8B] font-semibold">✔ ${escapeHTML(state.coupon)} applied (${escapeHTML(config.coupons[state.coupon].label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-[#B42336] dark:text-[#FCA5A5] cursor-pointer">Remove</button></span>` : ""}</div>
         </div>
         <div class="space-y-1.5 pt-3 border-t border-[#D6D6E2] dark:border-white/10 text-xs tabular-nums">

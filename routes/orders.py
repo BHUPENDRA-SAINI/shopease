@@ -9,8 +9,8 @@ import urllib.request
 from datetime import datetime
 from flask import Blueprint, jsonify, request, session
 from auth_utils import get_current_user, require_admin, require_seller_or_admin
-from config import COUPONS, DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_razorpay_config
-from db import DB_INTEGRITY_ERRORS, get_db, serialize_order, serialize_return_request
+from config import DELIVERY_FEE, FREE_SHIPPING_THRESHOLD, ORDER_STAGES, get_razorpay_config
+from db import DB_INTEGRITY_ERRORS, evaluate_coupon, get_db, serialize_order, serialize_return_request
 
 orders_bp = Blueprint("orders", __name__, url_prefix="/api/orders")
 webhooks_bp = Blueprint("webhooks", __name__, url_prefix="/api/webhooks")
@@ -137,11 +137,10 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
 
     discount = 0
     applied_coupon = ""
-    if coupon_code in COUPONS:
-        c = COUPONS[coupon_code]
-        if subtotal >= c["minOrder"]:
-            discount = round(subtotal * (c["value"] / 100)) if c["type"] == "percent" else c["value"]
-            applied_coupon = coupon_code
+    if coupon_code:
+        discount, applied_coupon, coupon_err = evaluate_coupon(db, coupon_code, subtotal)
+        if coupon_err:
+            raise StockError(coupon_err)
 
     shipping = 0 if (subtotal == 0 or subtotal >= FREE_SHIPPING_THRESHOLD) else DELIVERY_FEE
     total = max(0, subtotal - discount + shipping)
