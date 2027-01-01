@@ -86,7 +86,7 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
         pid_list = sorted(candidate_pids)
         placeholders = ", ".join("?" for _ in pid_list)
         rows = db.execute(
-            f"SELECT id, name, price, stock, variants_json, image, fallback FROM products WHERE id IN ({placeholders})",
+            f"SELECT id, name, price, stock, variants_json, image, fallback, store_section FROM products WHERE id IN ({placeholders})",
             tuple(pid_list),
         ).fetchall()
         products_by_id = {r["id"]: r for r in rows}
@@ -131,6 +131,7 @@ def _calculate_order_pricing(db, cart_items, coupon_code):
                 "qty": qty,
                 "image": p["image"],
                 "fallback": p["fallback"],
+                "store_section": (p["store_section"] if "store_section" in p.keys() and p["store_section"] else "mall"),
             }
         )
 
@@ -312,10 +313,14 @@ def list_orders():
         rows = db.execute("SELECT * FROM orders ORDER BY created_at DESC").fetchall()
         scoped = []
         for data in _serialize_orders_with_returns(db, rows):
-            seller_items = [it for it in data["items"] if it.get("id") in seller_product_ids]
+            all_items = data["items"]
+            seller_items = [it for it in all_items if it.get("id") in seller_product_ids]
             if seller_items:
+                is_mixed = len(seller_items) < len(all_items)
                 data["items"] = seller_items
                 data["sellerSubtotal"] = sum(int(it.get("price", 0)) * int(it.get("qty", 1)) for it in seller_items)
+                data["isMixedSeller"] = is_mixed
+                data["canAdvance"] = (not is_mixed) and data.get("status") != "Cancelled" and (data.get("stageIndex") or 0) < len(ORDER_STAGES) - 1
                 scoped.append(data)
         return jsonify(scoped)
 
@@ -591,8 +596,11 @@ def advance_order(order_id):
             r["id"] for r in db.execute("SELECT id FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
         }
         order_items = json.loads(order["items_json"])
-        if not any(it.get("id") in seller_product_ids for it in order_items):
+        if not order_items or not any(it.get("id") in seller_product_ids for it in order_items):
             return jsonify({"error": "Forbidden"}), 403
+        # Prevent a seller from advancing a mixed-seller order affecting other vendors.
+        if not all(it.get("id") in seller_product_ids for it in order_items):
+            return jsonify({"error": "Mixed-seller orders can only be advanced by an admin."}), 403
     if order["status"] == "Cancelled":
         return jsonify({"error": "Cannot advance a cancelled order"}), 400
 

@@ -184,14 +184,20 @@ def seller_earnings():
 
     # Fetch only relevant product/profile rows and active (non-cancelled, non-refunded) orders
     if role == "admin":
-        product_rows = db.execute("SELECT id, seller_id FROM products").fetchall()
+        product_rows = db.execute("SELECT id, seller_id, stock FROM products").fetchall()
         profile_rows = db.execute("SELECT user_id, commission_rate FROM seller_profiles").fetchall()
     else:
-        product_rows = db.execute("SELECT id, seller_id FROM products WHERE seller_id = ?", (user["id"],)).fetchall()
+        product_rows = db.execute(
+            "SELECT id, seller_id, stock FROM products WHERE seller_id = ?", (user["id"],)
+        ).fetchall()
         profile_rows = db.execute(
             "SELECT user_id, commission_rate FROM seller_profiles WHERE user_id = ?", (user["id"],)
         ).fetchall()
     product_seller = {p["id"]: p["seller_id"] for p in product_rows}
+    active_listings = len(product_rows)
+    low_stock_count = sum(
+        1 for p in product_rows if (p["stock"] if "stock" in p.keys() and p["stock"] is not None else 15) <= 5
+    )
     commission_by_seller = {
         r["user_id"]: (float(r["commission_rate"]) if r["commission_rate"] is not None else 10.0)
         for r in profile_rows
@@ -199,7 +205,7 @@ def seller_earnings():
 
     valid_orders = db.execute(
         """
-        SELECT order_id, items_json
+        SELECT order_id, status, items_json
         FROM orders
         WHERE status != 'Cancelled'
           AND LOWER(COALESCE(refund_status, '')) != 'refunded'
@@ -210,11 +216,13 @@ def seller_earnings():
         gross_sales = 0.0
         platform_fee = 0.0
         matching_orders = set()
+        pending_orders = set()
         for o in valid_orders:
             try:
                 items = json.loads(o["items_json"])
             except (TypeError, ValueError):
                 items = []
+            is_pending = (o["status"] or "") not in ("Delivered", "Cancelled")
             for item in items:
                 pid = item.get("id")
                 line_total = float(item.get("price", 0) or 0) * int(item.get("qty", 1) or 1)
@@ -223,6 +231,8 @@ def seller_earnings():
                 gross_sales += line_total
                 platform_fee += line_total * (rate / 100.0)
                 matching_orders.add(o["order_id"])
+                if is_pending:
+                    pending_orders.add(o["order_id"])
         gross_sales = round(gross_sales, 2)
         platform_fee = round(platform_fee, 2)
         net_payout = round(gross_sales - platform_fee, 2)
@@ -231,6 +241,9 @@ def seller_earnings():
                 "scope": "platform",
                 "commission_rate": 10.0,
                 "orders_count": len(matching_orders),
+                "pending_orders_count": len(pending_orders),
+                "active_listings": active_listings,
+                "low_stock_count": low_stock_count,
                 "gross_sales": gross_sales,
                 "platform_fee": platform_fee,
                 "platform_commission_earned": platform_fee,
@@ -241,17 +254,21 @@ def seller_earnings():
     rate = commission_by_seller.get(user["id"], 10.0)
     gross_sales = 0.0
     matching_orders = set()
+    pending_orders = set()
     for o in valid_orders:
         try:
             items = json.loads(o["items_json"])
         except (TypeError, ValueError):
             items = []
+        is_pending = (o["status"] or "") not in ("Delivered", "Cancelled")
         for item in items:
             pid = item.get("id")
             if product_seller.get(pid) == user["id"]:
                 line_total = float(item.get("price", 0) or 0) * int(item.get("qty", 1) or 1)
                 gross_sales += line_total
                 matching_orders.add(o["order_id"])
+                if is_pending:
+                    pending_orders.add(o["order_id"])
     gross_sales = round(gross_sales, 2)
     platform_fee = round(gross_sales * (rate / 100.0), 2)
     net_payout = round(gross_sales - platform_fee, 2)
@@ -260,6 +277,9 @@ def seller_earnings():
             "scope": "seller",
             "commission_rate": rate,
             "orders_count": len(matching_orders),
+            "pending_orders_count": len(pending_orders),
+            "active_listings": active_listings,
+            "low_stock_count": low_stock_count,
             "gross_sales": gross_sales,
             "platform_fee": platform_fee,
             "net_payout": net_payout,

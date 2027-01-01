@@ -65,8 +65,8 @@
                             <option value="Home">Home</option>
                         </select>
                         <div class="relative flex-1 min-w-0">
-                            <input id="search-input" type="text" autocomplete="off" placeholder="Search electronics, wearables, footwear, home..." oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); navigate('home'); scrollToProducts(); }" class="w-full pl-3 pr-20 sm:pr-28 py-2.5 text-sm text-[#0C0C14] placeholder:text-slate-500 outline-none bg-white">
-                            <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-[#E4E4EC] rounded border border-[#D6D6E2] absolute right-[72px] top-1/2 -translate-y-1/2 pointer-events-none">⌘K</kbd>
+                            <input id="search-input" type="text" autocomplete="off" placeholder="Search tech, wearables, shoes..." oninput="handleSearch(this.value)" onfocus="renderSearchDropdown()" onkeydown="if(event.key==='Enter'){ hideSearchDropdown(); navigate('home'); scrollToProducts(); }" class="w-full pl-3 pr-20 lg:pr-[108px] py-2.5 text-sm text-[#0C0C14] placeholder:text-slate-500 outline-none bg-white">
+                            <kbd class="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-500 bg-[#E4E4EC] rounded border border-[#D6D6E2] absolute right-[76px] top-1/2 -translate-y-1/2 pointer-events-none">⌘K</kbd>
                             <button id="clear-search-btn" type="button" onclick="clearSearch()" aria-label="Clear search" class="hidden absolute right-10 top-1/2 -translate-y-1/2 text-slate-500 hover:text-[#0C0C14] cursor-pointer text-sm font-bold w-7 h-7 flex items-center justify-center">✕</button>
                             <button id="voice-search-btn" type="button" aria-label="Voice search" aria-pressed="false" title="Voice search" class="voice-search-btn absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg text-[#642444] hover:bg-[#44142C]/10 flex items-center justify-center transition cursor-pointer">
                                 <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -581,9 +581,9 @@
         <div id="view-admin" class="app-view hidden view-fade py-8">
             <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white flex items-center gap-2.5">
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white flex items-center gap-2.5 flex-wrap">
                         Seller &amp; Admin Hub
-                        <span class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>
+                        <span id="hub-role-badge" class="px-2 py-0.5 rounded-full bg-[#642444] text-[#D9B06C] text-[10px] font-extrabold tracking-wider">ADMIN</span>
                     </h1>
                     <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Monitor store revenue, shipments, and live inventory stock</p>
                 </div>
@@ -751,11 +751,13 @@
             <button onclick="closeAdminModal()" aria-label="Close product modal" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
             <h2 id="adm-modal-title" class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Add New Product</h2>
             <p id="adm-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
-            <form id="admin-form" onsubmit="handleAddProduct(event)" class="space-y-3">
+            <form id="admin-form" novalidate onsubmit="handleAddProduct(event)" class="space-y-3">
                 <input id="adm-product-id" type="hidden" value="">
+                <div id="adm-form-error" role="alert" class="hidden rounded-lg border border-[#E05263]/50 bg-[#E05263]/10 px-3 py-2 text-xs font-semibold text-[#E05263]"></div>
                 <div>
                     <label for="adm-name" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Product Name *</label>
-                    <input id="adm-name" required placeholder="e.g. Fresh Alphonso Mangoes" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <input id="adm-name" required oninput="clearAdmFieldError('adm-name')" placeholder="e.g. Fresh Alphonso Mangoes" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                    <p id="err-adm-name" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                 </div>
                 <div>
                     <label for="adm-store-section" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Store Section</label>
@@ -792,15 +794,18 @@
                 <div class="grid grid-cols-3 gap-3">
                     <div>
                         <label for="adm-price" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Price (₹) *</label>
-                        <input id="adm-price" required type="number" min="1" placeholder="149" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <input id="adm-price" required type="number" min="1" step="1" oninput="clearAdmFieldError('adm-price')" placeholder="149" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <p id="err-adm-price" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                     </div>
                     <div>
                         <label for="adm-mrp" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">M.R.P. (₹)</label>
-                        <input id="adm-mrp" type="number" min="1" placeholder="199" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <input id="adm-mrp" type="number" min="1" step="1" oninput="clearAdmFieldError('adm-mrp')" placeholder="199" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <p id="err-adm-mrp" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                     </div>
                     <div>
                         <label for="adm-stock" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Stock Qty</label>
-                        <input id="adm-stock" type="number" min="0" value="15" placeholder="15" title="Stock Quantity" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <input id="adm-stock" type="number" min="0" step="1" value="15" oninput="clearAdmFieldError('adm-stock')" placeholder="15" title="Stock Quantity" class="w-full px-3 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                        <p id="err-adm-stock" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                     </div>
                 </div>
                 <div id="adm-grocery-fields" class="hidden space-y-3 p-3 rounded-xl bg-[#2ECC8B]/8 dark:bg-[#2ECC8B]/10 border border-[#2ECC8B]/25">
@@ -872,7 +877,8 @@
                 </div>
                 <div>
                     <label for="adm-desc" class="block text-xs font-semibold text-slate-600 dark:text-[#E4E4EC] mb-1">Description *</label>
-                    <textarea id="adm-desc" required rows="3" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]"></textarea>
+                    <textarea id="adm-desc" required rows="3" oninput="clearAdmFieldError('adm-desc')" placeholder="Short product description..." class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]"></textarea>
+                    <p id="err-adm-desc" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                 </div>
                 <button id="adm-submit-btn" type="submit" class="w-full btn-wine font-bold py-3 rounded-xl text-sm cursor-pointer transition">
                     Publish Product to Store

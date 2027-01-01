@@ -421,3 +421,93 @@ def test_cross_seller_product_and_order_isolation(app):
     cust_orders = buyer.get("/api/orders?scope=seller").get_json()
     assert {o["orderId"] for o in cust_orders} == {ord_a_id, ord_mixed_id}
     assert all("sellerSubtotal" not in o for o in cust_orders)
+
+
+def test_seller_earnings_kpis_and_mixed_seller_advance_rbac(app):
+    # Unauthenticated & customer blocked
+    assert app.test_client().get("/api/seller/earnings").status_code == 401
+    cust = app.test_client()
+    assert cust.post("/api/auth/demo").status_code == 200
+    assert cust.get("/api/seller/earnings").status_code == 403
+
+    seller_a, _ = _create_approved_seller(app, "kpi-a@example.com", "KPI Alpha")
+    seller_b, _ = _create_approved_seller(app, "kpi-b@example.com", "KPI Beta")
+
+    # Newly approved seller with zero listings and zero sales
+    empty_earn = seller_a.get("/api/seller/earnings").get_json()
+    assert empty_earn["gross_sales"] == 0.0
+    assert empty_earn["platform_fee"] == 0.0
+    assert empty_earn["net_payout"] == 0.0
+    assert empty_earn["active_listings"] == 0
+    assert empty_earn["low_stock_count"] == 0
+    assert empty_earn["pending_orders_count"] == 0
+
+    # Seller A lists 1 Mall item (low stock = 3) & 1 Minutes item (stock = 10)
+    pa_mall = seller_a.post(
+        "/api/products",
+        json={"name": "Alpha Lamp", "category": "Home", "store_section": "mall", "price": 1000, "description": "Warm LED", "stock": 3},
+    ).get_json()
+    pa_min = seller_a.post(
+        "/api/products",
+        json={"name": "Alpha Apples", "category": "Fruits & Vegetables", "store_section": "minutes", "price": 200, "description": "Crisp apples", "stock": 10},
+    ).get_json()
+    pb_mall = seller_b.post(
+        "/api/products",
+        json={"name": "Beta Bottle", "category": "Home", "store_section": "mall", "price": 500, "description": "Steel bottle", "stock": 8},
+    ).get_json()
+
+    addr = {"name": "Aarav", "phone": "9876543210", "street": "42 MG Rd", "city": "Bengaluru", "pin": "560038"}
+
+    # Exclusive Seller A order (contains Minutes + Mall items)
+    ord_excl = cust.post(
+        "/api/orders",
+        json={"items": [{"id": pa_mall["id"], "qty": 1}, {"id": pa_min["id"], "qty": 1}], "address": addr, "paymentMethod": "COD"},
+    )
+    assert ord_excl.status_code == 201
+    excl_data = ord_excl.get_json()
+    excl_id = excl_data["orderId"]
+    sections = {it["id"]: it["store_section"] for it in excl_data["items"]}
+    assert sections[pa_mall["id"]] == "mall"
+    assert sections[pa_min["id"]] == "minutes"
+
+    # Mixed Seller A + Seller B order
+    ord_mixed = cust.post(
+        "/api/orders",
+        json={"items": [{"id": pa_min["id"], "qty": 1}, {"id": pb_mall["id"], "qty": 1}], "address": addr, "paymentMethod": "COD"},
+    )
+    assert ord_mixed.status_code == 201
+    mixed_id = ord_mixed.get_json()["orderId"]
+
+    # Seller A KPIs reflect listings, low stock (lamp dropped from 3 -> 2), pending orders (2), and exact earnings (1000+200+200 = 1400)
+    earn_a = seller_a.get("/api/seller/earnings").get_json()
+    assert earn_a["active_listings"] == 2
+    assert earn_a["low_stock_count"] == 1
+    assert earn_a["pending_orders_count"] == 2
+    assert earn_a["orders_count"] == 2
+    assert earn_a["gross_sales"] == 1400.0
+    assert earn_a["platform_fee"] == 140.0
+    assert earn_a["net_payout"] == 1260.0
+
+    # Seller A sees isMixedSeller/canAdvance metadata accurately
+    a_orders = {o["orderId"]: o for o in seller_a.get("/api/orders?scope=seller").get_json()}
+    assert a_orders[excl_id]["isMixedSeller"] is False
+    assert a_orders[excl_id]["canAdvance"] is True
+    assert a_orders[mixed_id]["isMixedSeller"] is True
+    assert a_orders[mixed_id]["canAdvance"] is False
+    assert all(it["id"] != pb_mall["id"] for it in a_orders[mixed_id]["items"])
+
+    # Seller A CAN advance exclusive order, CANNOT advance mixed-seller order
+    adv_excl = seller_a.patch(f"/api/orders/{excl_id}/advance")
+    assert adv_excl.status_code == 200
+    assert adv_excl.get_json()["status"] == "Packed"
+
+    adv_mixed_seller = seller_a.patch(f"/api/orders/{mixed_id}/advance")
+    assert adv_mixed_seller.status_code == 403
+    assert "mixed-seller" in adv_mixed_seller.get_json()["error"].lower()
+
+    # Admin CAN advance mixed-seller order
+    admin = app.test_client()
+    assert admin.post("/api/auth/demo-admin").status_code == 200
+    adv_mixed_admin = admin.patch(f"/api/orders/{mixed_id}/advance")
+    assert adv_mixed_admin.status_code == 200
+    assert adv_mixed_admin.get_json()["status"] == "Packed"
