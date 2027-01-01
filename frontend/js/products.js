@@ -11,6 +11,11 @@ let adminOverviewSubTab = "overview";
 let adminInvSearch = "";
 let adminInvCategory = "";
 let adminInvStockFilter = "";
+let adminInvSectionFilter = "";
+let adminOrderStatusFilter = "";
+let quickEditProductId = null;
+let isSubmittingProduct = false;
+let sellerAdvanceBusyIds = new Set();
 let searchAbortController = null;
 let searchQueryTimer = null;
 let priceInputTimer = null;
@@ -58,8 +63,8 @@ function renderStoreSwitcherUI() {
     const searchIn = document.getElementById("search-input");
     if (searchIn) {
         searchIn.placeholder = isMinutes
-            ? "Search groceries, fruits, chips, dairy, drinks..."
-            : "Search electronics, wearables, footwear, home...";
+            ? "Search fruits, dairy, snacks..."
+            : "Search tech, wearables, shoes...";
     }
 
     const heroTitle = document.getElementById("hero-title");
@@ -603,6 +608,53 @@ let carouselObserver = null;
 let carouselActiveIndex = 0;
 let carouselTotalSlides = 0;
 
+function setAdmFieldError(inputId, message = "") {
+    const input = document.getElementById(inputId);
+    const errEl = document.getElementById(`err-${inputId}`);
+    if (input) {
+        input.classList.toggle("border-[#E05263]", Boolean(message));
+        input.classList.toggle("border-[#D6D6E2]", !message);
+        input.classList.toggle("dark:border-white/15", !message);
+        input.setAttribute("aria-invalid", message ? "true" : "false");
+    }
+    if (errEl) {
+        errEl.textContent = message;
+        errEl.classList.toggle("hidden", !message);
+    }
+}
+
+export function clearAdmFieldError(inputId) {
+    setAdmFieldError(inputId, "");
+    showAdmFormError("");
+}
+
+function showAdmFormError(message = "") {
+    const box = document.getElementById("adm-form-error");
+    if (!box) return;
+    box.textContent = message;
+    box.classList.toggle("hidden", !message);
+}
+
+function clearAllAdmFieldErrors() {
+    ["adm-name", "adm-price", "adm-mrp", "adm-stock", "adm-desc"].forEach((id) => setAdmFieldError(id, ""));
+    showAdmFormError("");
+}
+
+function setAdmSubmitBusy(busy) {
+    isSubmittingProduct = Boolean(busy);
+    const submitBtn = document.getElementById("adm-submit-btn");
+    if (!submitBtn) return;
+    if (isSubmittingProduct) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add("opacity-70", "cursor-not-allowed");
+        submitBtn.setAttribute("aria-busy", "true");
+        submitBtn.innerHTML = `<span class="inline-flex items-center justify-center gap-2"><span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>${admModalMode === "edit" ? "Saving Changes..." : "Publishing..."}</span></span>`;
+    } else {
+        submitBtn.setAttribute("aria-busy", "false");
+        syncAdminSubmitLock();
+    }
+}
+
 function showAdminUploadError(msg) {
     const box = document.getElementById("adm-upload-error");
     const txt = document.getElementById("adm-upload-error-text");
@@ -925,6 +977,7 @@ export function openAdminModal() {
     clearAdmGallery();
     admModalMode = "create";
     dismissAdminUploadError();
+    clearAllAdmFieldErrors();
     const idEl = document.getElementById("adm-product-id");
     const sectionEl = document.getElementById("adm-store-section");
     const catEl = document.getElementById("adm-category");
@@ -973,6 +1026,7 @@ export function openEditProductModal(id) {
     clearAdmGallery();
     admModalMode = "edit";
     dismissAdminUploadError();
+    clearAllAdmFieldErrors();
     document.getElementById("adm-product-id").value = String(p.id);
     document.getElementById("adm-name").value = p.name || "";
     document.getElementById("adm-brand").value = p.brand || "";
@@ -1147,9 +1201,102 @@ export async function issueRefundRequest(returnId) {
     }
 }
 
+export function openQuickEditProduct(productId) {
+    quickEditProductId = quickEditProductId === productId ? null : productId;
+    renderAdminDashboard();
+}
+
+export function cancelQuickEditProduct() {
+    quickEditProductId = null;
+    renderAdminDashboard();
+}
+
+export async function saveQuickEditProduct(productId) {
+    const priceInput = document.getElementById(`quick-price-${productId}`);
+    const stockInput = document.getElementById(`quick-stock-${productId}`);
+    const saveBtn = document.getElementById(`quick-save-${productId}`);
+    const errEl = document.getElementById(`quick-err-${productId}`);
+    if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+
+    const rawPrice = (priceInput?.value || "").trim();
+    const rawStock = (stockInput?.value || "").trim();
+    const price = Number(rawPrice);
+    const stock = Number(rawStock);
+    if (!rawPrice || !Number.isInteger(price) || price < 1) {
+        if (errEl) { errEl.textContent = "Price must be a whole number ≥ ₹1"; errEl.classList.remove("hidden"); }
+        priceInput?.focus();
+        return;
+    }
+    if (rawStock === "" || !Number.isInteger(stock) || stock < 0) {
+        if (errEl) { errEl.textContent = "Stock must be a whole number ≥ 0"; errEl.classList.remove("hidden"); }
+        stockInput?.focus();
+        return;
+    }
+
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Saving..."; saveBtn.classList.add("opacity-60"); }
+    try {
+        const updated = await api(`/api/products/${productId}`, {
+            method: "PUT",
+            body: JSON.stringify({ price, stock })
+        });
+        state.products = state.products.map((p) => (p.id === updated.id ? updated : p));
+        state.sectionProducts = state.products.filter((p) => (p.store_section || "mall") === state.storeSection);
+        quickEditProductId = null;
+        showToast(`Updated "${updated.name}" (${formatINR(updated.price)}, ${updated.stock} in stock)`);
+        if (state.currentView === "home") fetchSearchResults();
+        renderAdminDashboard();
+    } catch (err) {
+        if (errEl) { errEl.textContent = err.message || "Update failed"; errEl.classList.remove("hidden"); }
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "Save"; saveBtn.classList.remove("opacity-60"); }
+    }
+}
+
+export async function advanceSellerOrder(orderId) {
+    if (sellerAdvanceBusyIds.has(orderId)) return;
+    sellerAdvanceBusyIds.add(orderId);
+    const btn = document.getElementById(`hub-advance-${orderId}`);
+    if (btn) {
+        btn.disabled = true;
+        btn.classList.add("opacity-60", "cursor-not-allowed");
+        btn.textContent = "Updating...";
+    }
+    try {
+        const updated = await api(`/api/orders/${encodeURIComponent(orderId)}/advance`, { method: "PATCH" });
+        showToast(`Order ${orderId} updated to ${updated.status}`);
+        await renderAdminDashboard();
+    } catch (err) {
+        showToast(err.message || "Unable to advance order");
+        if (btn) {
+            btn.disabled = false;
+            btn.classList.remove("opacity-60", "cursor-not-allowed");
+        }
+        await renderAdminDashboard();
+    } finally {
+        sellerAdvanceBusyIds.delete(orderId);
+    }
+}
+
+export function jumpToAdminInventory(stockFilter = "", sectionFilter = "") {
+    adminOverviewSubTab = "inventory";
+    adminInvStockFilter = stockFilter;
+    adminInvSectionFilter = sectionFilter;
+    renderAdminDashboard();
+}
+
+export function jumpToAdminOrders(statusFilter = "") {
+    adminOverviewSubTab = "orders";
+    adminOrderStatusFilter = statusFilter;
+    renderAdminDashboard();
+}
+
 export async function renderAdminDashboard() {
     const el = document.getElementById("admin-dashboard-content");
     if (!el) return;
+
+    const roleBadgeEl = document.getElementById("hub-role-badge");
+    if (roleBadgeEl) {
+        roleBadgeEl.textContent = state.user?.role === "admin" ? "ADMIN" : "SELLER";
+    }
 
     if (!canManageCatalog()) {
         el.innerHTML = `
@@ -1173,17 +1320,28 @@ export async function renderAdminDashboard() {
 
     try {
         const returnsUrl = adminReturnsFilter ? `/api/returns?status=${encodeURIComponent(adminReturnsFilter)}` : "/api/returns";
+        const ordersUrl = isAdminUser ? "/api/orders" : "/api/orders?scope=seller";
         const requests = [
             api("/api/admin/analytics"),
             api("/api/seller/earnings"),
-            api(returnsUrl)
+            api(returnsUrl),
+            api(ordersUrl)
         ];
         if (isAdminUser) requests.push(api("/api/admin/seller-applications"));
-        const [analytics, earnings, returnItems = [], applications = []] = await Promise.all(requests);
+        const [analytics, earnings, returnItems = [], hubOrders = [], applications = []] = await Promise.all(requests);
 
         const visibleProducts = isAdminUser
             ? state.products
             : state.products.filter((p) => p.seller_id === state.user.id);
+
+        const activeListingsCount = earnings.active_listings ?? visibleProducts.length;
+        const lowStockOnlyCount = visibleProducts.filter((p) => {
+            const s = Number(p.stock ?? 15);
+            return s > 0 && s <= 5;
+        }).length;
+        const outOfStockCount = visibleProducts.filter((p) => Number(p.stock ?? 15) <= 0).length;
+        const lowStockTotalCount = earnings.low_stock_count ?? (lowStockOnlyCount + outOfStockCount);
+        const pendingOrdersCount = earnings.pending_orders_count ?? hubOrders.filter((o) => !["Delivered", "Cancelled"].includes(o.status)).length;
 
         const inventoryCategories = [...new Set(visibleProducts.map((p) => p.category).filter(Boolean))].sort();
         if (adminInvCategory && !inventoryCategories.includes(adminInvCategory)) {
@@ -1191,12 +1349,34 @@ export async function renderAdminDashboard() {
         }
 
         const buildProductRowHtml = (p) => {
-            const stock = p.stock ?? 15;
+            const stock = Number(p.stock ?? 15);
+            const isMinutes = (p.store_section || "mall") === "minutes";
             const stockBadge = stock <= 0
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E05263]/15 text-[#E05263] text-[11px] font-bold">Out of Stock</span>`
                 : stock <= 5
                     ? `<span class="px-2.5 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[11px] font-bold">${stock} left</span>`
                     : `<span class="px-2.5 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B] text-[11px] font-bold">${stock} in stock</span>`;
+            const isQuickEditing = quickEditProductId === p.id;
+            const quickRowHtml = isQuickEditing ? `
+                <tr class="bg-[#44142C]/6 dark:bg-[#44142C]/25 border-t border-[#642444]/30">
+                    <td colspan="5" class="px-4 py-3">
+                        <div class="flex flex-wrap items-end gap-3">
+                            <div>
+                                <label for="quick-price-${p.id}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-[#D9B06C] mb-1">Price (₹)</label>
+                                <input id="quick-price-${p.id}" type="number" min="1" step="1" value="${p.price}" class="w-28 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-bold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            </div>
+                            <div>
+                                <label for="quick-stock-${p.id}" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-[#D9B06C] mb-1">Stock Qty</label>
+                                <input id="quick-stock-${p.id}" type="number" min="0" step="1" value="${stock}" class="w-24 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-bold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button id="quick-save-${p.id}" type="button" onclick="saveQuickEditProduct(${p.id})" class="min-h-[34px] px-3.5 py-1.5 rounded-lg btn-wine text-xs font-bold cursor-pointer">Save</button>
+                                <button type="button" onclick="cancelQuickEditProduct()" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Cancel</button>
+                            </div>
+                            <p id="quick-err-${p.id}" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] w-full"></p>
+                        </div>
+                    </td>
+                </tr>` : "";
             return `
                 <tr class="border-t border-[#D6D6E2] dark:border-white/10 hover:bg-[#E4E4EC]/30 dark:hover:bg-[#1E1E2E]/60 transition">
                     <td class="px-4 py-3">
@@ -1210,19 +1390,20 @@ export async function renderAdminDashboard() {
                     </td>
                     <td class="px-4 py-3 text-xs text-slate-600 dark:text-[#E4E4EC] whitespace-nowrap">
                         <div>${escapeHTML(p.category)}</div>
-                        <span class="mt-0.5 inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold ${(p.store_section || "mall") === "minutes" ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/15 text-[#642444] dark:text-[#D9B06C]"}">${(p.store_section || "mall") === "minutes" ? "⚡ Minutes" : "Mall"}</span>
+                        <span class="mt-0.5 inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isMinutes ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/15 text-[#642444] dark:text-[#D9B06C]"}">${isMinutes ? "⚡ Minutes" : "Mall"}</span>
                     </td>
                     <td class="px-4 py-3 font-bold text-[#0C0C14] dark:text-white tabular-nums whitespace-nowrap">${formatINR(p.price)}</td>
                     <td class="px-4 py-3 whitespace-nowrap">${stockBadge}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
-                        <div class="inline-flex items-center gap-2">
-                            <button onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#642444]/35 border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Draft with AI</button>
-                            <button onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#E5A93B]/20 border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#D9B06C] cursor-pointer">Policy Audit</button>
-                            <button onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
-                            <button onclick="deleteProduct(${p.id})" class="min-h-[34px] px-3 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
+                        <div class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="openQuickEditProduct(${p.id})" class="min-h-[34px] px-2.5 py-1.5 rounded-lg border ${isQuickEditing ? "border-[#642444] bg-[#642444]/15 text-[#642444] dark:text-[#D9B06C]" : "border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444]"} text-xs font-bold cursor-pointer">Quick Edit</button>
+                            <button type="button" onclick="draftProductWithAI(${p.id}, 'listing_seo')" class="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#642444]/12 dark:bg-[#642444]/35 border border-[#642444]/35 hover:bg-[#642444]/25 text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer">Draft with AI</button>
+                            <button type="button" onclick="draftProductWithAI(${p.id}, 'listing_policy')" class="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#E5A93B]/15 dark:bg-[#E5A93B]/20 border border-[#E5A93B]/40 hover:bg-[#E5A93B]/25 text-xs font-bold text-[#8A5A12] dark:text-[#D9B06C] cursor-pointer">Policy Audit</button>
+                            <button type="button" onclick="openEditProductModal(${p.id})" class="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] cursor-pointer">Edit</button>
+                            <button type="button" onclick="deleteProduct(${p.id})" class="min-h-[34px] px-2.5 py-1.5 rounded-lg border border-[#E05263]/40 text-xs font-semibold text-[#E05263] hover:bg-[#E05263]/10 cursor-pointer">Delete</button>
                         </div>
                     </td>
-                </tr>`;
+                </tr>${quickRowHtml}`;
         };
 
         const getFilteredInventory = () => {
@@ -1233,9 +1414,11 @@ export async function renderAdminDashboard() {
                     if (!hay.includes(q)) return false;
                 }
                 if (adminInvCategory && p.category !== adminInvCategory) return false;
-                const stock = p.stock ?? 15;
+                if (adminInvSectionFilter && (p.store_section || "mall") !== adminInvSectionFilter) return false;
+                const stock = Number(p.stock ?? 15);
                 if (adminInvStockFilter === "in" && stock <= 5) return false;
                 if (adminInvStockFilter === "low" && (stock < 1 || stock > 5)) return false;
+                if (adminInvStockFilter === "low_or_out" && stock > 5) return false;
                 if (adminInvStockFilter === "out" && stock !== 0) return false;
                 return true;
             });
@@ -1244,25 +1427,142 @@ export async function renderAdminDashboard() {
         const initialFiltered = getFilteredInventory();
         const rowsHtml = initialFiltered.length
             ? initialFiltered.map(buildProductRowHtml).join("")
-            : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
+            : visibleProducts.length === 0
+                ? `<tr><td colspan="5" class="px-4 py-10 text-center space-y-2.5"><div class="text-sm font-bold text-[#0C0C14] dark:text-white">No listings yet</div><p class="text-xs text-slate-500 dark:text-[#9E9EB3]">Add your first Mall or Minutes product to start selling.</p><button type="button" onclick="openAdminModal()" class="mt-2 btn-wine px-4 py-2 rounded-full text-xs font-bold cursor-pointer">+ Add Your First Product</button></td></tr>`
+                : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
+
+        // Orders tab counts & rendering
+        const orderStatuses = ["All", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled"];
+        const orderCounts = { All: hubOrders.length };
+        orderStatuses.slice(1).forEach((st) => {
+            orderCounts[st] = hubOrders.filter((o) => o.status === st).length;
+        });
+        const filteredHubOrders = adminOrderStatusFilter
+            ? hubOrders.filter((o) => o.status === adminOrderStatusFilter)
+            : hubOrders;
+
+        const renderHubOrderCard = (o) => {
+            const cancelled = o.status === "Cancelled";
+            const delivered = o.status === "Delivered";
+            const idx = Number(o.stageIndex ?? 0);
+            const nextStage = config.orderStages[idx + 1] || null;
+            const isMixed = Boolean(o.isMixedSeller);
+            const canAdvance = isAdminUser
+                ? (!cancelled && !delivered && Boolean(nextStage))
+                : Boolean(o.canAdvance && !isMixed && nextStage);
+            const amountLabel = isAdminUser ? "Order Total" : "Your Subtotal";
+            const amountValue = isAdminUser ? o.total : (o.sellerSubtotal ?? o.total);
+            const statusCls = cancelled
+                ? "bg-[#E05263]/15 text-[#E05263]"
+                : delivered
+                    ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]"
+                    : "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]";
+
+            const actionHtml = (!cancelled && !delivered && nextStage)
+                ? (canAdvance
+                    ? `<button id="hub-advance-${escapeHTML(o.orderId)}" type="button" onclick="advanceSellerOrder('${escapeHTML(o.orderId)}')" class="min-h-[38px] px-3.5 py-1.5 rounded-full btn-wine text-xs font-bold cursor-pointer whitespace-nowrap">Mark as ${escapeHTML(nextStage)} →</button>`
+                    : `<button type="button" disabled title="Mixed-seller order — fulfilled by Admin" class="min-h-[38px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-slate-500 dark:text-[#9E9EB3] text-xs font-semibold cursor-not-allowed whitespace-nowrap">Admin Fulfillment Only</button>`)
+                : "";
+
+            return `
+                <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
+                    <div class="bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] px-4 py-3 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <div><span class="text-slate-500 dark:text-[#9E9EB3]">Order:</span> <strong class="text-[#0C0C14] dark:text-white">${escapeHTML(o.orderId)}</strong></div>
+                            <div class="text-slate-600 dark:text-[#9E9EB3]">${escapeHTML(o.date)}</div>
+                            <div><span class="text-slate-500 dark:text-[#9E9EB3]">${amountLabel}:</span> <strong class="text-[#642444] dark:text-[#D9B06C] tabular-nums">${formatINR(amountValue)}</strong></div>
+                            <div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(o.paymentMethod)}</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full font-bold ${statusCls}">${escapeHTML(o.status)}</span>
+                            ${isMixed ? `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold" title="Contains items from other sellers">Mixed-Seller</span>` : ""}
+                            ${actionHtml}
+                        </div>
+                    </div>
+                    <div class="p-4 space-y-2.5">
+                        ${(o.items || []).map((it) => {
+                            const sec = it.store_section || getProduct(it.id)?.store_section || "mall";
+                            const isMin = sec === "minutes";
+                            return `
+                                <div class="flex items-center justify-between gap-2.5 text-xs">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <img src="${it.image}" onerror="this.src='${it.fallback}'" class="w-10 h-10 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-0.5 shrink-0">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(it.name)}</span>
+                                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isMin ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMin ? "⚡ 15–20 min" : "Mall"}</span>
+                                            </div>
+                                            <div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(it.variant || "Standard")} × ${it.qty} (${formatINR(it.price)} each)</div>
+                                        </div>
+                                    </div>
+                                    <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(it.price * it.qty)}</span>
+                                </div>`;
+                        }).join("")}
+                        <div class="pt-2.5 border-t border-[#D6D6E2]/70 dark:border-white/10 text-[11px] text-slate-600 dark:text-[#9E9EB3]">
+                            <strong class="text-[#0C0C14] dark:text-[#E4E4EC]">Ship to:</strong> ${escapeHTML(o.address?.name || "")}, ${escapeHTML(o.address?.street || "")}, ${escapeHTML(o.address?.city || "")} - ${escapeHTML(o.address?.pin || "")}${o.address?.phone ? ` (${escapeHTML(o.address.phone)})` : ""}
+                        </div>
+                    </div>
+                </div>`;
+        };
+
+        const ordersTabHtml = `
+            <div class="space-y-4">
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                    ${orderStatuses.map((st) => {
+                        const val = st === "All" ? "" : st;
+                        const active = adminOrderStatusFilter === val;
+                        return `<button type="button" data-hub-order-status="${val}" class="hub-order-filter-btn min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer border transition ${active ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"}">${st} <span class="opacity-80 tabular-nums">(${orderCounts[st] || 0})</span></button>`;
+                    }).join("")}
+                </div>
+                <div id="admin-orders-list" class="space-y-3">
+                    ${filteredHubOrders.length
+                        ? filteredHubOrders.map(renderHubOrderCard).join("")
+                        : `<div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-8 text-center space-y-1.5">
+                               <div class="text-sm font-bold text-[#0C0C14] dark:text-white">${hubOrders.length === 0 ? "No orders yet" : "No orders match this status"}</div>
+                               <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">${hubOrders.length === 0 ? "Orders containing your products will appear here for fulfillment." : "Try selecting another status filter above."}</p>
+                           </div>`}
+                </div>
+            </div>`;
 
         const pendingAppsCount = isAdminUser ? applications.filter((a) => a.status === "pending").length : 0;
         const openReturnsCount = returnItems.filter((rr) => rr.status === "requested" || rr.status === "approved").length;
         const moderationCount = pendingAppsCount + openReturnsCount;
 
         const subTabBtnClass = (key) =>
-            `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
+            `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 whitespace-nowrap ${
                 adminOverviewSubTab === key
                     ? "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/40 dark:border-[#D9B06C]/40"
                     : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"
             }`;
 
         const subTabsHtml = `
-            <div class="flex flex-wrap items-center gap-2 mb-5 pb-3 border-b border-[#D6D6E2] dark:border-white/10">
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar mb-5 pb-3 border-b border-[#D6D6E2] dark:border-white/10">
                 <button type="button" data-admin-subtab="overview" class="${subTabBtnClass("overview")}">Overview &amp; Analytics</button>
                 <button type="button" data-admin-subtab="inventory" class="${subTabBtnClass("inventory")}">Inventory (${visibleProducts.length})</button>
+                <button type="button" data-admin-subtab="orders" class="${subTabBtnClass("orders")}">Orders ${pendingOrdersCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#642444] text-white tabular-nums">${pendingOrdersCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(${hubOrders.length})</span>`}</button>
                 <button type="button" data-admin-subtab="moderation" class="${subTabBtnClass("moderation")}">Sellers &amp; Returns ${moderationCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E5A93B]/25 text-[#8A5A12] dark:text-[#D9B06C] tabular-nums">${moderationCount}</span>` : `<span class="text-[10px] text-slate-400 tabular-nums">(0)</span>`}</button>
             </div>`;
+
+        const lowStockAlertStrip = lowStockTotalCount > 0 ? `
+            <div class="bg-[#E5A93B]/15 border border-[#E5A93B]/45 rounded-2xl px-4 py-3 mb-5 flex flex-wrap items-center justify-between gap-2.5">
+                <div class="text-xs sm:text-sm font-semibold text-[#8A5A12] dark:text-[#D9B06C]">
+                    ⚠️ <strong>${lowStockTotalCount}</strong> product${lowStockTotalCount === 1 ? "" : "s"} need restocking${outOfStockCount > 0 ? ` (${outOfStockCount} out of stock)` : ""}.
+                </div>
+                <button type="button" onclick="jumpToAdminInventory('low_or_out', '')" class="min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#642444] hover:bg-[#822F59] text-white text-xs font-bold cursor-pointer whitespace-nowrap">Review Low Stock →</button>
+            </div>` : "";
+
+        const newSellerEmptyHtml = (visibleProducts.length === 0 || (earnings.orders_count === 0 && !isAdminUser)) ? `
+            <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-6 mb-5 text-center space-y-2">
+                <div class="text-3xl">${visibleProducts.length === 0 ? "🛍️" : "📈"}</div>
+                <h3 class="text-base font-extrabold text-[#0C0C14] dark:text-white">${visibleProducts.length === 0 ? "Welcome to your Seller Hub!" : "No sales recorded yet"}</h3>
+                <p class="text-xs text-slate-500 dark:text-[#9E9EB3] max-w-md mx-auto">${visibleProducts.length === 0 ? "List your first Mall or Minutes product to start receiving customer orders." : "Your active listings are live on ShopEase. Once customers purchase them, sales and payouts appear here."}</p>
+                ${visibleProducts.length === 0 ? `<button type="button" onclick="openAdminModal()" class="mt-2 btn-wine px-5 py-2.5 rounded-full text-xs font-bold cursor-pointer">+ Add Your First Product</button>` : `<button type="button" onclick="jumpToAdminInventory('', '')" class="mt-2 px-4 py-2 rounded-full border border-[#642444]/50 text-[#642444] dark:text-[#D9B06C] text-xs font-bold cursor-pointer">View Inventory →</button>`}
+            </div>` : "";
+
+        const quickPillCls = (active) =>
+            `min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer border whitespace-nowrap transition ${active ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"}`;
+
+        const isPillAll = !adminInvSectionFilter && !adminInvStockFilter;
 
         const flashCardHtml = isAdminUser ? `
             <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -1350,48 +1650,49 @@ export async function renderAdminDashboard() {
                 ${subTabsHtml}
 
                 <div id="admin-subtab-overview" class="${adminOverviewSubTab === "overview" ? "" : "hidden"}">
-                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Revenue</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(analytics.totalRevenue)}</div>
-                        </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Total Orders</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${analytics.totalOrders}</div>
-                        </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Avg Order Value</div>
-                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6B16] dark:text-[#D9B06C] mt-1 tabular-nums">${formatINR(analytics.averageOrderValue)}</div>
-                        </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low Stock Alerts</div>
-                            <div class="text-xl sm:text-2xl font-extrabold ${analytics.lowStockCount > 0 ? "text-[#9A6310] dark:text-[#E5A93B]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${analytics.lowStockCount}</div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+                    ${lowStockAlertStrip}
+                    ${newSellerEmptyHtml}
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 mb-6">
                         <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                             <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Gross Sales</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${formatINR(earnings.gross_sales)}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5 tabular-nums">${earnings.orders_count || 0} active order${earnings.orders_count === 1 ? "" : "s"}</div>
                         </div>
                         <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
-                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">${isAdminUser ? "Platform Fee" : `Fee (${earnings.commission_rate}%)`}</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#9A6310] dark:text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Platform Commission</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#9A6310] dark:text-[#E5A93B] mt-1 tabular-nums">${formatINR(earnings.platform_fee)}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">${isAdminUser ? "Platform earned" : `${earnings.commission_rate ?? 10}% commission`}</div>
                         </div>
-                        <div class="col-span-2 sm:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm">
                             <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Net Payout</div>
-                            <div class="text-lg sm:text-xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0F7650] dark:text-[#2ECC8B] mt-1 tabular-nums">${formatINR(earnings.net_payout)}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Avg order: ${formatINR(analytics.averageOrderValue || 0)}</div>
                         </div>
+                        <button type="button" onclick="jumpToAdminInventory('', '')" class="text-left bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm cursor-pointer">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Active Listings</div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-[#0C0C14] dark:text-white mt-1 tabular-nums">${activeListingsCount}</div>
+                            <div class="text-[11px] text-[#642444] dark:text-[#D9B06C] font-semibold mt-0.5">Manage catalog →</div>
+                        </button>
+                        <button type="button" onclick="jumpToAdminInventory('low_or_out', '')" class="text-left bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#E5A93B]/60 transition rounded-2xl p-4 sm:p-5 shadow-sm cursor-pointer">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Low-Stock Count</div>
+                            <div class="text-xl sm:text-2xl font-extrabold ${lowStockTotalCount > 0 ? "text-[#9A6310] dark:text-[#E5A93B]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${lowStockTotalCount}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-[#9E9EB3] mt-0.5">Stock ≤ 5 • Review →</div>
+                        </button>
+                        <button type="button" onclick="jumpToAdminOrders('Confirmed')" class="text-left bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 hover:border-[#642444]/50 transition rounded-2xl p-4 sm:p-5 shadow-sm cursor-pointer">
+                            <div class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Pending Orders to Fulfill</div>
+                            <div class="text-xl sm:text-2xl font-extrabold ${pendingOrdersCount > 0 ? "text-[#642444] dark:text-[#D9B06C]" : "text-[#0F7650] dark:text-[#2ECC8B]"} mt-1 tabular-nums">${pendingOrdersCount}</div>
+                            <div class="text-[11px] text-[#642444] dark:text-[#D9B06C] font-semibold mt-0.5">View orders →</div>
+                        </button>
                     </div>
 
                     ${flashCardHtml}
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
                             <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Orders by Stage</h3>
                             <div class="h-56 relative"><canvas id="chart-orders-stage"></canvas></div>
                         </div>
-                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-5 shadow-sm">
+                        <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-5 shadow-sm">
                             <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mb-3">Top Selling Products</h3>
                             <div class="h-56 relative"><canvas id="chart-top-products"></canvas></div>
                         </div>
@@ -1400,29 +1701,39 @@ export async function renderAdminDashboard() {
 
                 <div id="admin-subtab-inventory" class="${adminOverviewSubTab === "inventory" ? "" : "hidden"}">
                     <div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl overflow-hidden shadow-sm">
-                        <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <div class="px-4 sm:px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2.5">
                                 <h2 class="text-base font-extrabold text-[#0C0C14] dark:text-white">Inventory Management</h2>
                                 <span id="admin-inv-count" class="text-xs text-slate-500 dark:text-[#9E9EB3] tabular-nums">Showing ${initialFiltered.length} of ${visibleProducts.length} products</span>
                             </div>
-                            <button onclick="navigate('orders')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Manage Customer Orders →</button>
+                            <button type="button" onclick="jumpToAdminOrders('')" class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">Fulfill Orders →</button>
                         </div>
-                        <div class="px-5 py-3 border-b border-[#D6D6E2] dark:border-white/10 bg-[#E4E4EC]/30 dark:bg-[#1E1E2E]/40 flex flex-wrap items-center gap-2.5">
-                            <input id="admin-inv-search" type="search" value="${escapeHTML(adminInvSearch)}" placeholder="Search by name, brand, or ID..." aria-label="Search inventory" class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
-                            <select id="admin-inv-category" aria-label="Filter inventory by category" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
-                                <option value="">All Categories</option>
-                                ${inventoryCategories.map((c) => `<option value="${escapeHTML(c)}" ${adminInvCategory === c ? "selected" : ""}>${escapeHTML(c)}</option>`).join("")}
-                            </select>
-                            <select id="admin-inv-stock" aria-label="Filter inventory by stock" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
-                                <option value="" ${adminInvStockFilter === "" ? "selected" : ""}>All Stock</option>
-                                <option value="in" ${adminInvStockFilter === "in" ? "selected" : ""}>In Stock (&gt;5)</option>
-                                <option value="low" ${adminInvStockFilter === "low" ? "selected" : ""}>Low Stock (1-5)</option>
-                                <option value="out" ${adminInvStockFilter === "out" ? "selected" : ""}>Out of Stock (0)</option>
-                            </select>
-                            <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter) ? "" : "hidden"}">Reset Filters</button>
+                        <div class="px-4 sm:px-5 py-3 border-b border-[#D6D6E2] dark:border-white/10 bg-[#E4E4EC]/30 dark:bg-[#1E1E2E]/40 space-y-2.5">
+                            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                                <button type="button" onclick="jumpToAdminInventory('', '')" class="${quickPillCls(isPillAll)}">All</button>
+                                <button type="button" onclick="jumpToAdminInventory('', 'mall')" class="${quickPillCls(adminInvSectionFilter === "mall" && !adminInvStockFilter)}">Mall</button>
+                                <button type="button" onclick="jumpToAdminInventory('', 'minutes')" class="${quickPillCls(adminInvSectionFilter === "minutes" && !adminInvStockFilter)}">⚡ Minutes</button>
+                                <button type="button" onclick="jumpToAdminInventory('low_or_out', '')" class="${quickPillCls(adminInvStockFilter === "low_or_out" || adminInvStockFilter === "low")}">Low Stock (${lowStockTotalCount})</button>
+                                <button type="button" onclick="jumpToAdminInventory('out', '')" class="${quickPillCls(adminInvStockFilter === "out")}">Out of Stock (${outOfStockCount})</button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <input id="admin-inv-search" type="search" value="${escapeHTML(adminInvSearch)}" placeholder="Search by name, brand, or ID..." aria-label="Search inventory" class="flex-1 min-w-[180px] px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                                <select id="admin-inv-category" aria-label="Filter inventory by category" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                                    <option value="">All Categories</option>
+                                    ${inventoryCategories.map((c) => `<option value="${escapeHTML(c)}" ${adminInvCategory === c ? "selected" : ""}>${escapeHTML(c)}</option>`).join("")}
+                                </select>
+                                <select id="admin-inv-stock" aria-label="Filter inventory by stock" class="px-3 py-2 rounded-lg bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold text-[#0C0C14] dark:text-white outline-none focus:border-[#642444]">
+                                    <option value="" ${adminInvStockFilter === "" ? "selected" : ""}>All Stock</option>
+                                    <option value="in" ${adminInvStockFilter === "in" ? "selected" : ""}>In Stock (&gt;5)</option>
+                                    <option value="low_or_out" ${adminInvStockFilter === "low_or_out" ? "selected" : ""}>Needs Restock (≤5)</option>
+                                    <option value="low" ${adminInvStockFilter === "low" ? "selected" : ""}>Low Stock (1-5)</option>
+                                    <option value="out" ${adminInvStockFilter === "out" ? "selected" : ""}>Out of Stock (0)</option>
+                                </select>
+                                <button id="admin-inv-reset" type="button" class="px-3 py-2 rounded-lg border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-xs font-bold text-[#642444] dark:text-[#D9B06C] cursor-pointer ${(adminInvSearch || adminInvCategory || adminInvStockFilter || adminInvSectionFilter) ? "" : "hidden"}">Reset Filters</button>
+                            </div>
                         </div>
                         <div class="table-scroll-wrap">
-                            <table class="w-full min-w-[680px] text-sm text-left">
+                            <table class="w-full min-w-[740px] text-sm text-left">
                                 <thead class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] text-[11px] uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">
                                     <tr>
                                         <th class="px-4 py-3">Product</th>
@@ -1436,6 +1747,10 @@ export async function renderAdminDashboard() {
                             </table>
                         </div>
                     </div>
+                </div>
+
+                <div id="admin-subtab-orders" class="${adminOverviewSubTab === "orders" ? "" : "hidden"}">
+                    ${ordersTabHtml}
                 </div>
 
                 <div id="admin-subtab-moderation" class="${adminOverviewSubTab === "moderation" ? "" : "hidden"}">
@@ -1592,26 +1907,48 @@ export async function renderAdminDashboard() {
                     : `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-500 dark:text-[#9E9EB3]">No products match your inventory filters.</td></tr>`;
             }
             if (countEl) countEl.textContent = `Showing ${filtered.length} of ${visibleProducts.length} products`;
-            if (resetBtn) resetBtn.classList.toggle("hidden", !(adminInvSearch || adminInvCategory || adminInvStockFilter));
+            if (resetBtn) resetBtn.classList.toggle("hidden", !(adminInvSearch || adminInvCategory || adminInvStockFilter || adminInvSectionFilter));
         };
 
         el.querySelectorAll("[data-admin-subtab]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 const target = btn.dataset.adminSubtab;
                 adminOverviewSubTab = target;
-                ["overview", "inventory", "moderation"].forEach((key) => {
+                ["overview", "inventory", "orders", "moderation"].forEach((key) => {
                     const panel = document.getElementById(`admin-subtab-${key}`);
                     if (panel) panel.classList.toggle("hidden", key !== target);
                 });
                 el.querySelectorAll("[data-admin-subtab]").forEach((b) => {
                     const active = b.dataset.adminSubtab === target;
-                    b.className = `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 ${
+                    b.className = `min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 whitespace-nowrap ${
                         active
                             ? "bg-[#642444]/15 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C] border border-[#642444]/40 dark:border-[#D9B06C]/40"
                             : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"
                     }`;
                 });
                 if (target === "overview") renderAdminCharts();
+            });
+        });
+
+        el.querySelectorAll(".hub-order-filter-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                adminOrderStatusFilter = btn.dataset.hubOrderStatus || "";
+                const listEl = document.getElementById("admin-orders-list");
+                const filtered = adminOrderStatusFilter
+                    ? hubOrders.filter((o) => o.status === adminOrderStatusFilter)
+                    : hubOrders;
+                if (listEl) {
+                    listEl.innerHTML = filtered.length
+                        ? filtered.map(renderHubOrderCard).join("")
+                        : `<div class="bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-8 text-center space-y-1.5">
+                               <div class="text-sm font-bold text-[#0C0C14] dark:text-white">${hubOrders.length === 0 ? "No orders yet" : "No orders match this status"}</div>
+                               <p class="text-xs text-slate-500 dark:text-[#9E9EB3]">${hubOrders.length === 0 ? "Orders containing your products will appear here for fulfillment." : "Try selecting another status filter above."}</p>
+                           </div>`;
+                }
+                el.querySelectorAll(".hub-order-filter-btn").forEach((b) => {
+                    const active = (b.dataset.hubOrderStatus || "") === adminOrderStatusFilter;
+                    b.className = `hub-order-filter-btn min-h-[36px] px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer border transition ${active ? "bg-[#642444] text-white border-[#642444]" : "bg-white dark:bg-[#151522] text-slate-600 dark:text-[#E4E4EC] border-[#D6D6E2] dark:border-white/15 hover:border-[#642444]/40"}`;
+                });
             });
         });
 
@@ -1631,13 +1968,8 @@ export async function renderAdminDashboard() {
             adminInvSearch = "";
             adminInvCategory = "";
             adminInvStockFilter = "";
-            const s = document.getElementById("admin-inv-search");
-            const c = document.getElementById("admin-inv-category");
-            const st = document.getElementById("admin-inv-stock");
-            if (s) s.value = "";
-            if (c) c.value = "";
-            if (st) st.value = "";
-            applyInventoryFilters();
+            adminInvSectionFilter = "";
+            renderAdminDashboard();
         });
 
         if (adminOverviewSubTab === "overview") {
@@ -1650,21 +1982,42 @@ export async function renderAdminDashboard() {
 
 export async function handleAddProduct(e) {
     e.preventDefault();
+    if (isSubmittingProduct) return;
+    clearAllAdmFieldErrors();
+
     const editId = (document.getElementById("adm-product-id")?.value || "").trim();
-    const price = Number(document.getElementById("adm-price").value);
-    if (!Number.isFinite(price) || price < 1) {
-        showToast("Please enter a valid price (₹1 or more)");
+    const name = (document.getElementById("adm-name")?.value || "").trim();
+    const rawPrice = (document.getElementById("adm-price")?.value || "").trim();
+    const price = Number(rawPrice);
+    const rawMrp = (document.getElementById("adm-mrp")?.value || "").trim();
+    const mrp = rawMrp === "" ? price : Number(rawMrp);
+    const rawStock = (document.getElementById("adm-stock")?.value || "").trim();
+    const stock = rawStock === "" ? 15 : Number(rawStock);
+    const description = (document.getElementById("adm-desc")?.value || "").trim();
+
+    let firstInvalidId = null;
+    const markError = (id, msg) => {
+        setAdmFieldError(id, msg);
+        if (msg && !firstInvalidId) firstInvalidId = id;
+    };
+    if (name.length < 2) markError("adm-name", "Product name is required (min 2 characters).");
+    if (!rawPrice || !Number.isInteger(price) || price < 1) markError("adm-price", "Enter a whole price ≥ ₹1.");
+    if (rawMrp !== "" && (!Number.isInteger(mrp) || mrp < 1)) markError("adm-mrp", "M.R.P. must be a whole number ≥ ₹1.");
+    if (rawStock !== "" && (!Number.isInteger(stock) || stock < 0)) markError("adm-stock", "Stock must be a whole number ≥ 0.");
+    if (description.length < 3) markError("adm-desc", "Please add a short product description.");
+    if (firstInvalidId) {
+        document.getElementById(firstInvalidId)?.focus();
         return;
     }
+
     const rawShelfLife = (document.getElementById("adm-shelf-life-days")?.value || "").trim();
     const shelfLifeDays = rawShelfLife === "" ? 0 : Number(rawShelfLife);
     if (!Number.isInteger(shelfLifeDays) || shelfLifeDays < 0) {
-        showToast("Shelf life must be a non-negative whole number of days");
+        showAdmFormError("Shelf life must be a non-negative whole number of days.");
         return;
     }
-    const rawStock = document.getElementById("adm-stock")?.value;
     if (admGallery.some((g) => g.status === "uploading")) {
-        showToast("Please wait for photos to finish uploading");
+        showAdmFormError("Please wait for photos to finish uploading.");
         return;
     }
     const readyUrls = admGallery
@@ -1674,16 +2027,16 @@ export async function handleAddProduct(e) {
     if (pendingUrl && !readyUrls.includes(pendingUrl) && readyUrls.length < 6) {
         readyUrls.push(pendingUrl);
     }
-    const chosenCat = document.getElementById("adm-category").value || DEFAULT_PRODUCT_CATEGORY;
+    const chosenCat = document.getElementById("adm-category")?.value || DEFAULT_PRODUCT_CATEGORY;
     const chosenSection = document.getElementById("adm-store-section")?.value || inferStoreSectionFromCategory(chosenCat);
     const payload = {
-        name: document.getElementById("adm-name").value.trim(),
+        name,
         brand: (document.getElementById("adm-brand")?.value || "").trim() || "Independent",
         category: chosenCat,
         store_section: chosenSection,
         price,
-        mrp: Number(document.getElementById("adm-mrp")?.value) || price,
-        stock: rawStock === "" || rawStock == null ? 15 : Math.max(0, Number(rawStock)),
+        mrp: Math.max(price, mrp),
+        stock: Math.max(0, stock),
         delivery_days: Number(document.getElementById("adm-delivery")?.value) || (chosenSection === "minutes" ? 1 : 2),
         tags: (document.getElementById("adm-tags")?.value || "").trim(),
         variants: (document.getElementById("adm-variants")?.value || "").trim(),
@@ -1693,9 +2046,10 @@ export async function handleAddProduct(e) {
         shelf_life_days: chosenSection === "minutes" ? shelfLifeDays : 0,
         image: readyUrls[0] || "",
         images: [...readyUrls],
-        description: document.getElementById("adm-desc").value.trim()
+        description
     };
 
+    setAdmSubmitBusy(true);
     try {
         if (editId) {
             const updated = await api(`/api/products/${editId}`, { method: "PUT", body: JSON.stringify(payload) });
@@ -1721,7 +2075,10 @@ export async function handleAddProduct(e) {
             showToast(`"${created.name}" published to catalog!`);
         }
     } catch (err) {
+        showAdmFormError(err.message || "Unable to save product.");
         showToast(err.message);
+    } finally {
+        setAdmSubmitBusy(false);
     }
 }
 

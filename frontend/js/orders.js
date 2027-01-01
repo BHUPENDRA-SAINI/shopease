@@ -1,6 +1,12 @@
 import { api } from "./api.js";
-import { config, state, updateBadges } from "./state.js";
+import { config, getProduct, state, updateBadges } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
+
+function renderOrderItemSectionBadge(item) {
+    const section = item?.store_section || getProduct(item?.id)?.store_section || "mall";
+    const isMinutes = section === "minutes";
+    return `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${isMinutes ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutes ? "⚡ 15–20 min" : "Mall"}</span>`;
+}
 
 export async function loadOrders() {
     state.orders = await api("/api/orders");
@@ -195,13 +201,16 @@ export function renderOrders() {
                     </div>
                 </div>` : ""}
 
-                <div class="p-5 space-y-3">
+                <div class="p-4 sm:p-5 space-y-3">
                     ${o.items.map((item) => `
                         <div class="flex items-center justify-between gap-3 text-sm">
                             <div class="flex items-center gap-3 min-w-0">
                                 <img src="${item.image}" onerror="this.src='${item.fallback}'" class="w-12 h-12 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0">
                                 <div class="min-w-0">
-                                    <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(item.name)}</div>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-semibold text-[#0C0C14] dark:text-white truncate max-w-full">${escapeHTML(item.name)}</span>
+                                        ${renderOrderItemSectionBadge(item)}
+                                    </div>
                                     <div class="text-xs text-slate-600 dark:text-[#9E9EB3]">${escapeHTML(item.variant || "Standard")} • Qty: ${item.qty} × ${formatINR(item.price)}</div>
                                 </div>
                             </div>
