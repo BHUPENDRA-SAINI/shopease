@@ -621,8 +621,29 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
         display: block;
     }
 
-    .product-card-cta {
+    /* Keep touch targets comfortable on narrow phone screens (360px-430px) */
+    #store-tab-mall,
+    #store-tab-minutes {
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .product-card-cta,
+    .cart-action-btn {
         min-height: 40px;
+    }
+
+    .product-carousel-dot {
+        padding: 4px;
+        background-clip: content-box;
+        width: 15px;
+        height: 15px;
+    }
+
+    .product-carousel-dot.is-active {
+        width: 28px;
     }
 }
 
@@ -646,6 +667,18 @@ html.dark .mobile-bottom-nav .mob-nav-btn.is-active::before {
     .product-list-media {
         width: 104px !important;
         height: 104px !important;
+    }
+
+    .product-list-actions-mobile {
+        gap: 6px;
+    }
+
+    #view-cart,
+    #view-checkout,
+    #view-orders,
+    #view-wishlist {
+        padding-top: 1.25rem;
+        padding-bottom: 1.25rem;
     }
 }
 

@@ -14,6 +14,7 @@ let adminInvStockFilter = "";
 let searchAbortController = null;
 let searchQueryTimer = null;
 let priceInputTimer = null;
+let storeSectionRequestId = 0;
 
 function getSectionProducts() {
     if (Array.isArray(state.sectionProducts) && state.sectionProducts.length > 0) {
@@ -44,14 +45,14 @@ function renderStoreSwitcherUI() {
     if (mallTab) {
         mallTab.setAttribute("aria-pressed", String(!isMinutes));
         mallTab.className = !isMinutes
-            ? "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#642444] text-white shadow-sm"
-            : "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white";
+            ? "px-2 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#642444] text-white shadow-sm min-h-[34px] sm:min-h-0"
+            : "px-2 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white min-h-[34px] sm:min-h-0";
     }
     if (minTab) {
         minTab.setAttribute("aria-pressed", String(isMinutes));
         minTab.className = isMinutes
-            ? "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#2ECC8B] text-[#0C0C14] shadow-sm"
-            : "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white";
+            ? "px-2 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#2ECC8B] text-[#0C0C14] shadow-sm min-h-[34px] sm:min-h-0"
+            : "px-2 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white min-h-[34px] sm:min-h-0";
     }
 
     const searchIn = document.getElementById("search-input");
@@ -108,7 +109,10 @@ function renderStoreSwitcherUI() {
 
 export async function setStoreSection(section, options = {}) {
     const next = section === "minutes" ? "minutes" : "mall";
-    const { navigateHome = true } = options;
+    const { navigateHome = true, preserveQuery = false } = options;
+    const reqId = ++storeSectionRequestId;
+    const carriedQuery = preserveQuery ? (state.searchQuery || "").trim() : "";
+
     state.storeSection = next;
     try {
         localStorage.setItem("shopease_store_section", next);
@@ -116,11 +120,18 @@ export async function setStoreSection(section, options = {}) {
         // ignore storage errors
     }
 
-    // Reset active filters so switching sections never strands the user on empty results
+    // Abort any stale search & reset active filters so Mall/Minutes never bleed into each other
+    if (searchAbortController) {
+        searchAbortController.abort();
+        searchAbortController = null;
+    }
     clearTimeout(searchDebounceTimer);
     clearTimeout(searchQueryTimer);
     clearTimeout(priceInputTimer);
-    state.searchQuery = "";
+    lastSuggestionQuery = "";
+    state.searchQuery = carriedQuery;
+    state.searchItems = null;
+    state.searchFacets = null;
     state.category = "All";
     state.categories = [];
     state.selectedBrands = [];
@@ -136,19 +147,19 @@ export async function setStoreSection(section, options = {}) {
     state.inStockOnly = false;
     state.sellerId = null;
     state.sellerStoreName = "";
-    state.sort = "newest";
+    state.sort = carriedQuery ? "relevance" : "newest";
     state.page = 1;
 
     const searchIn = document.getElementById("search-input");
-    if (searchIn) searchIn.value = "";
-    document.getElementById("clear-search-btn")?.classList.add("hidden");
+    if (searchIn) searchIn.value = carriedQuery;
+    document.getElementById("clear-search-btn")?.classList.toggle("hidden", !carriedQuery);
     hideSearchDropdown();
     const minIn = document.getElementById("min-price-input");
     const maxIn = document.getElementById("max-price-input");
     if (minIn) minIn.value = "";
     if (maxIn) maxIn.value = "";
     const sortEl = document.getElementById("sort-select");
-    if (sortEl) sortEl.value = "newest";
+    if (sortEl) sortEl.value = state.sort;
     const freeEl = document.getElementById("filter-freeship");
     const inStockEl = document.getElementById("filter-instock");
     if (freeEl) freeEl.checked = false;
@@ -156,9 +167,19 @@ export async function setStoreSection(section, options = {}) {
     document.querySelectorAll(".discount-filter-btn").forEach((b) => b.classList.remove("bg-[#642444]", "text-white", "font-bold"));
 
     renderStoreSwitcherUI();
+    document.getElementById("empty-products")?.classList.add("hidden");
+    renderSkeletons(false);
+
+    if (navigateHome && typeof window.navigate === "function" && state.currentView !== "home") {
+        window.navigate("home");
+    }
+
     try {
-        state.sectionProducts = await api(`/api/products?store_section=${encodeURIComponent(next)}`);
+        const fetched = await api(`/api/products?store_section=${encodeURIComponent(next)}`);
+        if (reqId !== storeSectionRequestId) return;
+        state.sectionProducts = fetched;
     } catch {
+        if (reqId !== storeSectionRequestId) return;
         state.sectionProducts = state.products.filter((p) => (p.store_section || "mall") === next);
     }
     syncPriceRangeBounds(true);
@@ -166,9 +187,6 @@ export async function setStoreSection(section, options = {}) {
     renderCategories();
     renderBrandFilters();
     renderHeroFeatured();
-    if (navigateHome && typeof window.navigate === "function" && state.currentView !== "home") {
-        window.navigate("home");
-    }
     syncSearchUrl(true);
     await fetchSearchResults();
 }
@@ -510,7 +528,13 @@ function renderHeroFeatured() {
 export function renderRecentlyViewed() {
     const el = document.getElementById("recently-viewed-section");
     if (!el) return;
-    const recentIds = JSON.parse(localStorage.getItem("shopease_recent") || "[]");
+    let recentIds = [];
+    try {
+        const parsed = JSON.parse(localStorage.getItem("shopease_recent") || "[]");
+        recentIds = Array.isArray(parsed) ? parsed : [];
+    } catch {
+        recentIds = [];
+    }
     const items = recentIds.map((id) => getProduct(id)).filter(Boolean);
     if (items.length === 0) {
         el.classList.add("hidden");
@@ -1708,10 +1732,11 @@ export async function loadFacets() {
     try {
         const sec = state.storeSection === "minutes" ? "minutes" : "mall";
         const facets = await api(`/api/products/facets?store_section=${encodeURIComponent(sec)}`);
+        if (sec !== state.storeSection) return;
         state.facets = facets;
         const sel = document.getElementById("header-cat-select");
         if (sel && Array.isArray(facets.categories) && facets.categories.length) {
-            const current = state.category || "All";
+            const current = state.categories?.length === 1 ? state.categories[0] : (state.category || "All");
             sel.innerHTML = `<option value="All">All</option>` + facets.categories
                 .map((c) => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)} (${c.count})</option>`)
                 .join("");
@@ -1807,7 +1832,16 @@ export function renderSearchDropdown(apiMatches = null) {
             .slice(0, 6);
 
     if (matches.length === 0) {
-        dropdown.innerHTML = `<div class="p-4 text-sm text-slate-500 dark:text-[#9E9EB3] text-center">No matching products for "${escapeHTML(q)}"</div>`;
+        const isMinutes = state.storeSection === "minutes";
+        const otherSec = isMinutes ? "mall" : "minutes";
+        const otherLabel = isMinutes ? "ShopEase Mall" : "⚡ Minutes";
+        dropdown.innerHTML = `
+            <div class="p-4 text-sm text-slate-500 dark:text-[#9E9EB3] text-center space-y-2.5">
+                <div>No matching items for "${escapeHTML(q)}" in ${isMinutes ? "Minutes" : "Mall"}</div>
+                <button type="button" onclick="setStoreSection('${otherSec}', { preserveQuery: true }); hideSearchDropdown();" class="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#642444] hover:bg-[#822F59] text-white text-xs font-bold cursor-pointer">
+                    Search "${escapeHTML(q)}" in ${otherLabel} →
+                </button>
+            </div>`;
     } else {
         dropdown.innerHTML = matches.map((p) => {
             const title = p.title || p.name || "";
@@ -2103,9 +2137,22 @@ export function resetFilters() {
 export function renderCategories() {
     const categories = ["All", ...getSectionCategories(state.storeSection)];
     const container = document.getElementById("category-pills");
+    const activeSet = new Set(
+        Array.isArray(state.categories) && state.categories.length > 0
+            ? state.categories.map((c) => c.toLowerCase())
+            : (state.category && state.category !== "All" ? [state.category.toLowerCase()] : [])
+    );
+    document.querySelectorAll(".subnav-cat-btn").forEach((btn) => {
+        const cat = (btn.dataset.subnavCat || "").toLowerCase();
+        const isActive = activeSet.has(cat);
+        btn.classList.toggle("bg-white/20", isActive);
+        btn.classList.toggle("border-white/40", isActive);
+        btn.classList.toggle("font-bold", isActive);
+        btn.classList.toggle("border-transparent", !isActive);
+    });
     if (!container) return;
     container.innerHTML = categories.map((cat) => {
-        const active = state.category === cat;
+        const active = cat === "All" ? activeSet.size === 0 : activeSet.has(cat.toLowerCase());
         return `<button data-category="${escapeHTML(cat)}" class="category-pill-btn px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition cursor-pointer ${
             active
                 ? "bg-[#642444] text-white shadow-xs"
@@ -2314,6 +2361,38 @@ export function renderProducts() {
 
     if (list.length === 0) {
         grid.innerHTML = "";
+        const isMinutes = state.storeSection === "minutes";
+        const otherSec = isMinutes ? "mall" : "minutes";
+        const otherLabel = isMinutes ? "ShopEase Mall" : "⚡ Minutes";
+        const curLabel = isMinutes ? "Minutes groceries" : "ShopEase Mall";
+        const suggestedTerms = isMinutes
+            ? ["Mangoes", "Milk", "Basmati", "Coffee"]
+            : ["Headphones", "Smartwatch", "Shoes", "Backpack"];
+        const titleEl = document.getElementById("empty-products-title");
+        const copyEl = document.getElementById("empty-products-copy");
+        const suggEl = document.getElementById("empty-products-suggestions");
+        const switchBtn = document.getElementById("empty-products-switch-btn");
+        if (titleEl) {
+            titleEl.textContent = state.searchQuery
+                ? `No matches for "${state.searchQuery}" in ${curLabel}`
+                : `No products match your filters in ${curLabel}`;
+        }
+        if (copyEl) {
+            copyEl.textContent = state.searchQuery
+                ? `Try searching ${otherLabel}, clear filters, or pick a popular ${isMinutes ? "grocery" : "Mall"} search:`
+                : `Try a popular ${isMinutes ? "grocery" : "Mall"} search, clear your filters, or browse ${otherLabel}:`;
+        }
+        if (suggEl) {
+            suggEl.innerHTML = suggestedTerms.map((term) => `
+                <button type="button" onclick="resetFilters(); handleSearch('${term}');" class="min-h-[38px] px-3.5 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">${term}</button>
+            `).join("");
+        }
+        if (switchBtn) {
+            switchBtn.textContent = state.searchQuery
+                ? `Search in ${otherLabel} →`
+                : `Switch to ${otherLabel} →`;
+            switchBtn.onclick = () => setStoreSection(otherSec, { preserveQuery: Boolean(state.searchQuery) });
+        }
         empty.classList.remove("hidden");
         return;
     }
@@ -2369,10 +2448,13 @@ export function renderProducts() {
                                     }
                                     const cartItem = state.cart.find((c) => c.id === p.id);
                                     if (cartItem) {
+                                        const stock = Number(p.stock ?? 15);
+                                        const totalForProd = state.cart.filter((c) => c.id === p.id).reduce((s, c) => s + c.qty, 0);
+                                        const atMax = totalForProd >= stock;
                                         return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold">
-                                            <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                            <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" aria-label="Decrease quantity" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">−</button>
                                             <span class="px-2 tabular-nums">${cartItem.qty}</span>
-                                            <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-2 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                            <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn px-3.5 py-2 ${atMax ? "opacity-40 cursor-not-allowed" : "hover:text-[#D9B06C] cursor-pointer"}">+</button>
                                         </div>`;
                                     }
                                     return `<button onclick="addToCart(${p.id})" class="btn-wine text-xs font-bold px-5 py-2.5 rounded-full shadow cursor-pointer">Add to Cart</button>`;
@@ -2388,10 +2470,13 @@ export function renderProducts() {
                             }
                             const cartItem = state.cart.find((c) => c.id === p.id);
                             if (cartItem) {
+                                const stock = Number(p.stock ?? 15);
+                                const totalForProd = state.cart.filter((c) => c.id === p.id).reduce((s, c) => s + c.qty, 0);
+                                const atMax = totalForProd >= stock;
                                 return `<div class="inline-flex items-center justify-center rounded-full border border-[#642444] bg-[#44142C]/20 dark:bg-[#44142C] text-xs font-bold min-h-[40px]">
-                                    <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">−</button>
+                                    <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center hover:text-[#D9B06C] cursor-pointer">−</button>
                                     <span class="px-2 tabular-nums">${cartItem.qty}</span>
-                                    <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" class="cart-action-btn px-3.5 py-1.5 hover:text-[#D9B06C] cursor-pointer">+</button>
+                                    <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center ${atMax ? "opacity-40 cursor-not-allowed" : "hover:text-[#D9B06C] cursor-pointer"}">+</button>
                                 </div>`;
                             }
                             return `<button onclick="addToCart(${p.id})" class="w-full btn-wine text-xs font-bold px-4 py-2 rounded-full shadow cursor-pointer">Add to Cart</button>`;
@@ -2520,9 +2605,15 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
     if (!options.skipHistory) {
         syncUrl(`/product/${id}`);
     }
-    const recent = JSON.parse(localStorage.getItem("shopease_recent") || "[]").filter((rid) => rid !== id);
-    recent.unshift(id);
-    localStorage.setItem("shopease_recent", JSON.stringify(recent.slice(0, 6)));
+    let recent = [];
+    try {
+        const parsed = JSON.parse(localStorage.getItem("shopease_recent") || "[]");
+        recent = Array.isArray(parsed) ? parsed.filter((rid) => rid !== id) : [];
+        recent.unshift(id);
+        localStorage.setItem("shopease_recent", JSON.stringify(recent.slice(0, 6)));
+    } catch {
+        // ignore storage errors
+    }
     renderRecentlyViewed();
     const variants = p.variants?.length ? p.variants : ["Standard"];
     state.selectedVariant = preselectedVariant || variants[0];
@@ -2541,8 +2632,8 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
     if (!modalBody) return;
 
     modalBody.innerHTML = `
-        <button type="button" onclick="closeProductModal()" aria-label="Close product view" class="press-scale sticky md:absolute top-3 right-3 float-right md:float-none z-20 mr-3 mt-3 md:mr-0 md:mt-0 w-9 h-9 rounded-full bg-white/95 dark:bg-[#1E1E2E]/95 border border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-white shadow flex items-center justify-center font-bold text-sm cursor-pointer">✕</button>
-        <div class="md:grid md:grid-cols-2 -mt-12 md:mt-0">
+        <button type="button" onclick="closeProductModal()" aria-label="Close product view" class="press-scale sticky md:absolute top-3 right-3 float-right md:float-none z-20 mr-3 mt-3 md:mr-0 md:mt-0 w-10 h-10 rounded-full bg-white/95 dark:bg-[#1E1E2E]/95 border border-[#D6D6E2] dark:border-white/15 text-[#0C0C14] dark:text-white shadow flex items-center justify-center font-bold text-sm cursor-pointer">✕</button>
+        <div class="md:grid md:grid-cols-2 -mt-13 md:mt-0">
         <div class="product-carousel-wrap bg-[#E4E4EC] dark:bg-[#1E1E2E] flex flex-col justify-center">
             <div class="relative w-full overflow-hidden">
                 <div id="product-carousel-track" class="product-carousel-track">
@@ -2599,8 +2690,8 @@ export function openProductModal(id, preselectedVariant = null, options = {}) {
                     </div>
                 </div>
 
-                <ul class="mt-4 grid grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-[#E4E4EC]/85">
-                    ${p.specs.map((s) => `<li class="flex items-center gap-1.5"><span class="text-[#2ECC8B]">✔</span> ${escapeHTML(s)}</li>`).join("")}
+                <ul class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-[#E4E4EC]/85">
+                    ${(Array.isArray(p.specs) ? p.specs : []).map((s) => `<li class="flex items-center gap-1.5"><span class="text-[#2ECC8B]">✔</span> ${escapeHTML(s)}</li>`).join("")}
                 </ul>
 
                 <div class="mt-5 pt-4 border-t border-[#D6D6E2] dark:border-white/10">

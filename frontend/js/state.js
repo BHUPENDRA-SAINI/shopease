@@ -29,8 +29,25 @@ export const MINUTES_CATEGORIES = [
     "Household"
 ];
 
+function safeReadJsonStorage(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(fallback) ? (Array.isArray(parsed) ? parsed : fallback) : (parsed ?? fallback);
+    } catch {
+        return fallback;
+    }
+}
+
 function getInitialStoreSection() {
     try {
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = (params.get("store_section") || "").trim().toLowerCase();
+        if (fromUrl === "mall" || fromUrl === "minutes") {
+            try { localStorage.setItem("shopease_store_section", fromUrl); } catch { /* ignore */ }
+            return fromUrl;
+        }
         const saved = localStorage.getItem("shopease_store_section");
         if (saved === "mall" || saved === "minutes") return saved;
     } catch {
@@ -44,8 +61,8 @@ export const state = {
     sectionProducts: [],
     orders: [],
     user: null,
-    cart: JSON.parse(localStorage.getItem("shopease_cart") || "[]"),
-    wishlist: JSON.parse(localStorage.getItem("shopease_wishlist") || "[]"),
+    cart: safeReadJsonStorage("shopease_cart", []),
+    wishlist: safeReadJsonStorage("shopease_wishlist", []),
     authTab: "login",
     coupon: null,
     storeSection: getInitialStoreSection(),
