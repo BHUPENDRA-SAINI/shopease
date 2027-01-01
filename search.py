@@ -37,6 +37,14 @@ PG_SEARCH_VECTOR = (
 # or a seller whose seller_profiles.status is 'approved'.
 VISIBILITY_CLAUSE = "(p.seller_id IS NULL OR sp.status = 'approved' OR u.role = 'admin')"
 
+# Effective rating uses live verified reviews when present, falls back to seeded
+# product ratings when p.reviews_count > 0, and stays 0.0 for newly created unreviewed items.
+EFFECTIVE_RATING_EXPR = (
+    "(CASE WHEN COALESCE(rev.review_count, 0) > 0 THEN rev.avg_rating "
+    "WHEN COALESCE(p.is_custom, 0) = 0 AND COALESCE(p.reviews_count, 0) > 0 THEN COALESCE(p.rating, 0.0) "
+    "ELSE 0.0 END)"
+)
+
 # Aggregated live review stats subquery (portable across Postgres & SQLite)
 REVIEW_STATS_SUBQUERY = """(
     SELECT product_id,
@@ -230,7 +238,7 @@ def _build_common_filter_clauses(
         params.append(filters["max_price"])
 
     if filters.get("min_rating") is not None:
-        clauses.append(f"COALESCE(rev.avg_rating, 0.0) >= {placeholder}")
+        clauses.append(f"{EFFECTIVE_RATING_EXPR} >= {placeholder}")
         params.append(filters["min_rating"])
 
     if filters.get("in_stock"):
@@ -272,14 +280,14 @@ def _build_order_by(sort, has_query):
     """Return a safe, allowlisted ORDER BY clause."""
     if sort == "relevance":
         if has_query:
-            return "relevance DESC, COALESCE(rev.avg_rating, 0.0) DESC, COALESCE(rev.review_count, 0) DESC, p.id ASC"
+            return f"relevance DESC, {EFFECTIVE_RATING_EXPR} DESC, COALESCE(rev.review_count, 0) DESC, p.id ASC"
         return "p.id DESC"
     if sort == "price_asc":
         return "p.price ASC, p.id ASC"
     if sort == "price_desc":
         return "p.price DESC, p.id ASC"
     if sort == "rating_desc":
-        return "COALESCE(rev.avg_rating, 0.0) DESC, COALESCE(rev.review_count, 0) DESC, p.rating DESC, p.id ASC"
+        return f"{EFFECTIVE_RATING_EXPR} DESC, COALESCE(rev.review_count, 0) DESC, p.reviews_count DESC, p.id ASC"
     if sort == "discount":
         return "(CASE WHEN p.mrp > 0 THEN ((p.mrp - p.price) * 1.0 / p.mrp) ELSE 0 END) DESC, p.id DESC"
     if sort == "featured":
@@ -583,10 +591,10 @@ def _compute_facets(db, filters):
         f"""
         SELECT MIN(p.price) AS min_price,
                MAX(p.price) AS max_price,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 4.0 THEN 1 ELSE 0 END) AS r4,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 3.0 THEN 1 ELSE 0 END) AS r3,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 2.0 THEN 1 ELSE 0 END) AS r2,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 1.0 THEN 1 ELSE 0 END) AS r1,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 4.0 THEN 1 ELSE 0 END) AS r4,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 3.0 THEN 1 ELSE 0 END) AS r3,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 2.0 THEN 1 ELSE 0 END) AS r2,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 1.0 THEN 1 ELSE 0 END) AS r1,
                SUM(CASE WHEN COALESCE(p.stock, 0) > 0 THEN 1 ELSE 0 END) AS in_stock_count
         FROM products p
         LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id

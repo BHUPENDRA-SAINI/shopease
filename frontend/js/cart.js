@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { renderProducts } from "./products.js";
 import { config, getProduct, getTotals, hydrateServerCart, saveLocalState, state, updateBadges } from "./state.js";
-import { escapeHTML, formatINR, showToast } from "./ui.js";
+import { escapeHTML, formatINR, showToast, syncBodyScrollLock } from "./ui.js";
 
 let isSubmittingCheckout = false;
 
@@ -29,8 +29,8 @@ function groupCartByStoreSection() {
 function renderSplitDeliveryNotice(isMixed) {
     if (!isMixed) return "";
     return `
-        <div class="rounded-xl border border-[#2ECC8B]/35 bg-[#2ECC8B]/10 px-3 py-2 text-[11px] leading-snug text-[#0F7650] dark:text-[#2ECC8B] flex items-start gap-2">
-            <span class="shrink-0 mt-0.5">⚡</span>
+        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[11px] leading-snug text-[#0C831F] dark:text-[#22C55E] flex items-start gap-2">
+            <span class="shrink-0 mt-0.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg></span>
             <span><strong>Split delivery:</strong> Minutes items arrive in <strong>15–20 mins</strong>; Mall items ship separately in <strong>2–5 days</strong>.</span>
         </div>`;
 }
@@ -38,15 +38,15 @@ function renderSplitDeliveryNotice(isMixed) {
 function renderGroupHeading(section, count) {
     if (section === "minutes") {
         return `
-            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#2ECC8B]/12 dark:bg-[#2ECC8B]/15 border border-[#2ECC8B]/30">
-                <span class="text-[11px] font-extrabold text-[#0F7650] dark:text-[#2ECC8B] flex items-center gap-1.5">⚡ Minutes Grocery <span class="font-semibold opacity-80">(${count})</span></span>
-                <span class="text-[10px] font-bold text-[#0F7650] dark:text-[#2ECC8B] whitespace-nowrap">15–20 min delivery</span>
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-500/12 dark:bg-emerald-500/12 border border-emerald-500/20">
+                <span class="text-[11px] font-extrabold text-[#0C831F] dark:text-[#22C55E] flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg> Minutes Grocery <span class="font-semibold opacity-80">(${count})</span></span>
+                <span class="text-[10px] font-bold text-[#0C831F] dark:text-[#22C55E] whitespace-nowrap">15–20 min delivery</span>
             </div>`;
     }
     return `
-        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#642444]/10 dark:bg-[#44142C]/50 border border-[#642444]/25 dark:border-[#642444]/60">
-            <span class="text-[11px] font-extrabold text-[#642444] dark:text-[#D9B06C] flex items-center gap-1.5">📦 ShopEase Mall <span class="font-semibold opacity-80">(${count})</span></span>
-            <span class="text-[10px] font-bold text-[#642444] dark:text-[#D9B06C] whitespace-nowrap">Standard Mall delivery</span>
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#EFEFF2] dark:bg-[#1B1B21] border border-black/[0.08] dark:border-white/[0.08]">
+            <span class="text-[11px] font-extrabold text-[#2563EB] dark:text-[#8AB4F8] flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg> ShopEase Mall <span class="font-semibold opacity-80">(${count})</span></span>
+            <span class="text-[10px] font-bold text-[#2563EB] dark:text-[#8AB4F8] whitespace-nowrap">Standard Mall delivery</span>
         </div>`;
 }
 
@@ -254,10 +254,12 @@ export function removeFromCart(key) {
 export function openCartDrawer() {
     renderCartDrawer();
     document.getElementById("cart-drawer-backdrop")?.classList.remove("hidden");
+    syncBodyScrollLock();
 }
 
 export function closeCartDrawer() {
     document.getElementById("cart-drawer-backdrop")?.classList.add("hidden");
+    syncBodyScrollLock();
 }
 
 export function renderCartDrawer() {
@@ -269,17 +271,17 @@ export function renderCartDrawer() {
     const threshold = config.freeShippingThreshold || 499;
     const pct = Math.min(100, Math.round((subtotal / threshold) * 100));
     const shippingMsg = subtotal >= threshold
-        ? "🎉 You unlocked FREE Delivery!"
+        ? "You unlocked FREE Delivery!"
         : `Add ${formatINR(threshold - subtotal)} more for FREE Delivery`;
 
     if (state.cart.length === 0) {
         bodyEl.innerHTML = `
             <div class="text-center py-12">
-                <div class="text-4xl mb-2">🛒</div>
-                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm">Your cart is empty</p>
+                <div class="mb-3"><svg class="w-8 h-8 mx-auto text-[#3F3F4A] dark:text-[#9A9AA6]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z"/></svg></div>
+                <p class="text-[#3F3F4A] dark:text-[#9A9AA6] text-sm">Your cart is empty</p>
             </div>`;
         footerEl.innerHTML = `
-            <button onclick="closeCartDrawer(); navigate('cart');" class="w-full min-h-[40px] py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
+            <button onclick="closeCartDrawer(); navigate('cart');" class="w-full min-h-[40px] py-2.5 rounded-full border border-black/[0.09] dark:border-white/[0.12] text-xs font-bold text-[#111114] dark:text-[#F5F5F7] hover:border-black/25 dark:hover:border-white/25 cursor-pointer">
                 View Full Cart
             </button>`;
         return;
@@ -292,28 +294,30 @@ export function renderCartDrawer() {
         const atMax = totalForProd >= stock;
         const isMinutesItem = (p.store_section || "mall") === "minutes";
         const stockHint = atMax
-            ? `<span class="text-[10px] font-bold text-[#8A5A12] dark:text-[#E5A93B]">Max stock (${stock})</span>`
-            : (stock <= 5 ? `<span class="text-[10px] font-semibold text-[#8A5A12] dark:text-[#D9B06C]">Only ${stock} left</span>` : "");
+            ? `<span class="text-[10px] font-bold text-amber-700 dark:text-amber-400">Max stock (${stock})</span>`
+            : (stock <= 5 ? `<span class="text-[10px] font-semibold text-amber-700 dark:text-amber-400">Only ${stock} left</span>` : "");
         return `
-            <div class="flex gap-3 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1">
+            <div class="flex gap-3 bg-[#EFEFF2]/50 dark:bg-[#1B1B21] p-3 rounded-xl border border-black/[0.09] dark:border-white/[0.08]">
+                <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#F4F4F6] dark:bg-[#1B1B22] ring-1 ring-inset ring-black/10 dark:ring-white/10">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover product-photo-soft">
+                </div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isMinutesItem ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutesItem ? "⚡ 15–20 min" : "Mall • 2–5 days"}</span>
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isMinutesItem ? "bg-emerald-500/12 text-[#0C831F] dark:text-[#22C55E]" : "bg-black/[0.05] dark:bg-white/[0.08] text-[#111114] dark:text-[#F5F5F7]"}">${isMinutesItem ? `<svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg> 15–20 min` : "Mall • 2–5 days"}</span>
                         ${stockHint}
                     </div>
-                    <h4 class="text-sm font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</h4>
-                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">
+                    <h4 class="text-sm font-bold text-[#111114] dark:text-white truncate">${escapeHTML(p.name)}</h4>
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-[#3F3F4A] dark:text-[#9A9AA6] tabular-nums">
                         <span class="truncate">${escapeHTML(item.variant)} • ${formatINR(p.price)}</span>
-                        ${item.qty > 1 ? `<span class="font-bold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>` : ""}
+                        ${item.qty > 1 ? `<span class="font-bold text-[#111114] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>` : ""}
                     </div>
                     <div class="flex items-center justify-between mt-2 gap-2">
-                        <div class="inline-flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-lg bg-white dark:bg-[#151522]">
-                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-                            <span class="px-2.5 text-xs font-bold tabular-nums">${item.qty}</span>
-                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center text-sm font-bold ${atMax ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}">+</button>
+                        <div class="inline-flex items-center h-8 border border-black/[0.1] dark:border-white/[0.12] rounded-lg bg-white dark:bg-[#131317] overflow-hidden">
+                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn w-8 h-8 flex items-center justify-center text-sm font-bold hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer transition">−</button>
+                            <span class="px-2 text-xs font-bold tabular-nums min-w-[20px] text-center">${item.qty}</span>
+                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn w-8 h-8 flex items-center justify-center text-sm font-bold transition ${atMax ? "opacity-40 cursor-not-allowed" : "hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer"}">+</button>
                         </div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[40px] px-2 text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn h-8 px-2.5 rounded-full text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 font-semibold cursor-pointer transition">Remove</button>
                     </div>
                 </div>
             </div>`;
@@ -324,11 +328,12 @@ export function renderCartDrawer() {
         mall.length ? `<div class="space-y-2.5">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderDrawerItem).join("")}</div>` : ""
     ].filter(Boolean).join("");
 
+    const useEmeraldProgress = subtotal >= threshold || (minutes.length > 0 && mall.length === 0);
     bodyEl.innerHTML = `
-        <div class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
-            <div class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] mb-1.5">${shippingMsg}</div>
-            <div class="w-full h-1.5 bg-[#D6D6E2] dark:bg-white/10 rounded-full overflow-hidden">
-                <div class="h-full transition-all duration-300 ${subtotal >= threshold ? "bg-[#2ECC8B]" : "bg-[#642444]"}" style="width: ${pct}%"></div>
+        <div class="bg-[#EFEFF2]/60 dark:bg-[#1B1B21] p-3 rounded-xl border border-black/[0.09] dark:border-white/[0.08]">
+            <div class="text-xs font-semibold text-[#111114] dark:text-[#F5F5F7] mb-1.5">${shippingMsg}</div>
+            <div class="w-full h-1.5 bg-black/[0.09] dark:bg-white/10 rounded-full overflow-hidden">
+                <div class="h-full transition-all duration-300 ${useEmeraldProgress ? "bg-[#0C831F] dark:bg-[#22C55E]" : "bg-[#111114] dark:bg-[#1D4ED8]"}" style="width: ${pct}%"></div>
             </div>
         </div>
         ${renderSplitDeliveryNotice(isMixed)}
@@ -337,11 +342,11 @@ export function renderCartDrawer() {
 
     footerEl.innerHTML = `
         <div class="flex items-center justify-between text-sm font-bold mb-3">
-            <span class="text-slate-600 dark:text-[#9E9EB3]">Subtotal</span>
-            <span class="text-lg font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(subtotal)}</span>
+            <span class="text-slate-600 dark:text-[#9A9AA6]">Subtotal</span>
+            <span class="text-lg font-extrabold text-[#111114] dark:text-white tabular-nums">${formatINR(subtotal)}</span>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="closeCartDrawer(); navigate('cart');" class="min-h-[40px] py-2.5 rounded-full border border-[#D6D6E2] dark:border-white/20 text-xs font-bold text-[#0C0C14] dark:text-[#E4E4EC] hover:border-[#642444] cursor-pointer">
+            <button onclick="closeCartDrawer(); navigate('cart');" class="min-h-[40px] py-2.5 rounded-full border border-black/[0.09] dark:border-white/[0.12] text-xs font-bold text-[#111114] dark:text-[#F5F5F7] hover:border-black/25 dark:hover:border-white/25 cursor-pointer">
                 View Full Cart
             </button>
             <button onclick="closeCartDrawer(); navigate('checkout');" class="min-h-[40px] btn-wine py-2.5 rounded-full text-xs font-bold cursor-pointer">
@@ -383,11 +388,12 @@ export function renderStorefrontCouponsUI() {
     if (pillBtn) {
         if (list.length === 0) {
             pillBtn.classList.add("hidden");
-            pillBtn.textContent = "";
+            pillBtn.innerHTML = "";
+            pillBtn.removeAttribute("title");
         } else {
-            const shownCodes = list.slice(0, 2).map((c) => c.code);
-            const suffix = list.length > 2 ? ` +${list.length - 2}` : "";
-            pillBtn.textContent = `Coupons: ${shownCodes.join(" / ")}${suffix}`;
+            const codes = list.map((c) => c.code).join(", ");
+            pillBtn.title = codes;
+            pillBtn.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg><span>Offers</span><span class="px-1.5 py-0.5 rounded-full bg-[#1D4ED8]/15 dark:bg-[#93C5FD]/20 text-[10px] font-bold leading-none tabular-nums">${list.length}</span>`;
             pillBtn.classList.remove("hidden");
         }
     }
@@ -404,7 +410,7 @@ export function renderStorefrontCouponsUI() {
     const chipsWrap = document.getElementById("cart-coupon-chips");
     if (chipsWrap) {
         chipsWrap.innerHTML = list.map((c) => `
-            <button type="button" onclick="applyCouponCode('${escapeHTML(c.code)}')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-[#642444] dark:text-[#D9B06C] cursor-pointer">${escapeHTML(c.code)}</button>
+            <button type="button" onclick="applyCouponCode('${escapeHTML(c.code)}')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border border-black/[0.09] dark:border-white/[0.08] hover:border-black/25 dark:hover:border-white/25 text-[#2563EB] dark:text-[#8AB4F8] cursor-pointer">${escapeHTML(c.code)}</button>
         `).join("");
     }
 
@@ -423,7 +429,7 @@ function renderCouponsModalBody() {
     const list = Array.isArray(config.publicCoupons) ? config.publicCoupons : [];
     if (list.length === 0) {
         body.innerHTML = `
-            <div class="rounded-xl border border-[#D6D6E2] dark:border-white/10 p-6 text-center text-sm text-slate-500 dark:text-[#9E9EB3]">
+            <div class="rounded-xl border border-black/[0.09] dark:border-white/[0.08] p-6 text-center text-sm text-[#3F3F4A] dark:text-[#9A9AA6]">
                 No public promo codes are active right now. Check back soon!
             </div>`;
         return;
@@ -431,25 +437,25 @@ function renderCouponsModalBody() {
     body.innerHTML = list.map((c) => {
         const isApplied = state.coupon === c.code;
         const expiryBadge = c.expires_at
-            ? `<span class="px-2 py-0.5 rounded-full bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-bold">Ends ${escapeHTML(String(c.expires_at).slice(0, 10))}</span>`
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/12 text-amber-700 dark:text-amber-400 text-[10px] font-bold">Ends ${escapeHTML(String(c.expires_at).slice(0, 10))}</span>`
             : "";
         return `
-            <div class="rounded-2xl border ${isApplied ? "border-[#2ECC8B] bg-[#2ECC8B]/8" : "border-[#D6D6E2] dark:border-white/15 bg-[#E4E4EC]/40 dark:bg-[#1E1E2E]"} p-4 space-y-2">
+            <div class="rounded-2xl border ${isApplied ? "border-[#0C831F] dark:border-[#22C55E] bg-emerald-500/10" : "border-black/[0.09] dark:border-white/[0.08] bg-[#EFEFF2]/40 dark:bg-[#1B1B21]"} p-4 space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-md bg-[#44142C] text-[#D9B06C] tracking-wider">${escapeHTML(c.code)}</span>
-                            <span class="text-xs font-bold text-[#0F7650] dark:text-[#2ECC8B]">${escapeHTML(c.label)}</span>
+                            <span class="font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-md bg-[#111114] text-white dark:bg-[#1D212D] dark:text-[#7FB0FA] dark:border dark:border-white/12 tracking-wider">${escapeHTML(c.code)}</span>
+                            <span class="text-xs font-bold text-[#0C831F] dark:text-[#22C55E]">${escapeHTML(c.label)}</span>
                             ${expiryBadge}
                         </div>
-                        <h3 class="text-sm font-extrabold text-[#0C0C14] dark:text-white mt-1.5">${escapeHTML(c.title)}</h3>
-                        ${c.description ? `<p class="text-xs text-slate-600 dark:text-[#9E9EB3] mt-0.5 leading-snug">${escapeHTML(c.description)}</p>` : ""}
+                        <h3 class="text-sm font-extrabold text-[#111114] dark:text-white mt-1.5">${escapeHTML(c.title)}</h3>
+                        ${c.description ? `<p class="text-xs text-slate-600 dark:text-[#9A9AA6] mt-0.5 leading-snug">${escapeHTML(c.description)}</p>` : ""}
                     </div>
                 </div>
-                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[#D6D6E2]/60 dark:border-white/10">
-                    <span class="text-[11px] text-slate-500 dark:text-[#9E9EB3]">${c.min_order_amount > 0 ? `Min order: ${formatINR(c.min_order_amount)}` : "No minimum order"}</span>
-                    <button type="button" onclick="applyCouponFromModal('${escapeHTML(c.code)}')" class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${isApplied ? "bg-[#2ECC8B]/20 text-[#0F7650] dark:text-[#2ECC8B]" : "btn-wine"}">
-                        ${isApplied ? "✔ Applied" : "Apply Coupon"}
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-black/[0.09]/60 dark:border-white/[0.08]">
+                    <span class="text-[11px] text-[#3F3F4A] dark:text-[#9A9AA6]">${c.min_order_amount > 0 ? `Min order: ${formatINR(c.min_order_amount)}` : "No minimum order"}</span>
+                    <button type="button" onclick="applyCouponFromModal('${escapeHTML(c.code)}')" class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${isApplied ? "bg-[#0C831F] dark:bg-[#22C55E]/20 text-[#0C831F] dark:text-[#22C55E]" : "btn-wine"}">
+                        ${isApplied ? "Applied" : "Apply Coupon"}
                     </button>
                 </div>
             </div>`;
@@ -459,10 +465,12 @@ function renderCouponsModalBody() {
 export function openCouponsModal() {
     renderCouponsModalBody();
     document.getElementById("coupons-modal")?.classList.remove("hidden");
+    syncBodyScrollLock();
 }
 
 export function closeCouponsModal() {
     document.getElementById("coupons-modal")?.classList.add("hidden");
+    syncBodyScrollLock();
 }
 
 export function applyCouponFromModal(code) {
@@ -509,13 +517,13 @@ export function applyCoupon(source = "cart") {
     if (!coupon) {
         const visibleCodes = (config.publicCoupons || []).map((c) => c.code);
         const hint = visibleCodes.length ? ` Try ${visibleCodes.slice(0, 3).join(", ")}.` : "";
-        setCouponFeedback(`<span class="text-[#B42336] dark:text-[#FCA5A5]">Invalid or unavailable coupon code.${escapeHTML(hint)}</span>`);
+        setCouponFeedback(`<span class="text-red-600 dark:text-red-400">Invalid or unavailable coupon code.${escapeHTML(hint)}</span>`);
         return;
     }
 
     const { subtotal } = getTotals();
     if (subtotal < coupon.minOrder) {
-        setCouponFeedback(`<span class="text-[#8A5A12] dark:text-[#FCD34D]">Minimum order of ${formatINR(coupon.minOrder)} required for ${escapeHTML(code)}</span>`);
+        setCouponFeedback(`<span class="text-amber-700 dark:text-amber-400">Minimum order of ${formatINR(coupon.minOrder)} required for ${escapeHTML(code)}</span>`);
         return;
     }
 
@@ -524,7 +532,7 @@ export function applyCoupon(source = "cart") {
     const checkoutInput = document.getElementById("checkout-coupon-input");
     if (cartInput) cartInput.value = code;
     if (checkoutInput) checkoutInput.value = code;
-    const okHtml = `<span class="text-[#0F7650] dark:text-[#2ECC8B] font-semibold">✔ ${escapeHTML(code)} applied (${escapeHTML(coupon.label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-[#B42336] dark:text-[#FCA5A5] cursor-pointer">Remove</button></span>`;
+    const okHtml = `<span class="text-[#0C831F] dark:text-[#22C55E] font-semibold">${escapeHTML(code)} applied (${escapeHTML(coupon.label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-red-600 dark:text-red-400 cursor-pointer">Remove</button></span>`;
     updateCartSummary();
     if (isCheckout) renderCheckoutSummary();
     setCouponFeedback(okHtml);
@@ -575,10 +583,10 @@ export function renderCartPage() {
         summaryBox.classList.add("hidden");
         container.className = "lg:col-span-3";
         container.innerHTML = `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-12 text-center">
-                <div class="text-5xl mb-3">🛒</div>
-                <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white">Your cart is empty</h2>
-                <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Explore our deals and add items to your cart.</p>
+            <div class="bg-white dark:bg-[#131317] rounded-2xl border border-black/[0.09] dark:border-white/[0.08] p-12 text-center">
+                <div class="mb-3"><svg class="w-8 h-8 mx-auto text-[#3F3F4A] dark:text-[#9A9AA6]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z"/></svg></div>
+                <h2 class="text-lg font-bold text-[#111114] dark:text-white">Your cart is empty</h2>
+                <p class="text-[#3F3F4A] dark:text-[#9A9AA6] text-sm mt-1">Explore our deals and add items to your cart.</p>
                 <button onclick="navigate('home')" class="mt-5 btn-wine font-semibold px-6 py-2.5 rounded-full cursor-pointer">Start Shopping</button>
             </div>`;
         return;
@@ -593,31 +601,31 @@ export function renderCartPage() {
         const atMax = totalForProd >= stock;
         const isMinutesItem = (p.store_section || "mall") === "minutes";
         const stockHint = atMax
-            ? `<span class="px-1.5 py-0.5 rounded bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] text-[10px] font-bold">Max stock (${stock})</span>`
-            : (stock <= 5 ? `<span class="px-1.5 py-0.5 rounded bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-semibold">Only ${stock} left</span>` : "");
+            ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-400 text-[10px] font-bold">Max stock (${stock})</span>`
+            : (stock <= 5 ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-700 dark:text-amber-400 text-[10px] font-semibold">Only ${stock} left</span>` : "");
         return `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4">
+            <div class="bg-white dark:bg-[#131317] rounded-2xl border border-black/[0.09] dark:border-white/[0.08] p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4">
                 <div class="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-18 h-18 sm:w-20 sm:h-20 rounded-xl object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0 cursor-pointer" onclick="openProductModal(${p.id})">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-18 h-18 sm:w-20 sm:h-20 rounded-xl object-contain bg-[#EFEFF2] dark:bg-[#1B1B21] p-1 shrink-0 cursor-pointer" onclick="openProductModal(${p.id})">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
-                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isMinutesItem ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutesItem ? "⚡ 15–20 min" : "Standard Mall"}</span>
-                            <span class="text-xs font-semibold text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isMinutesItem ? "bg-emerald-500/12 text-[#0C831F] dark:text-[#22C55E]" : "bg-black/[0.05] dark:bg-white/[0.08] text-[#111114] dark:text-[#F5F5F7]"}">${isMinutesItem ? `<svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg> 15–20 min` : "Standard Mall"}</span>
+                            <span class="text-xs font-semibold text-[#3F3F4A] dark:text-[#9A9AA6]">${escapeHTML(p.category)}</span>
                             ${stockHint}
                         </div>
-                        <h3 class="font-bold text-sm sm:text-base text-[#0C0C14] dark:text-white line-clamp-2 cursor-pointer hover:text-[#642444] dark:hover:text-[#D9B06C]" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
-                        <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
+                        <h3 class="font-bold text-sm sm:text-base text-[#111114] dark:text-white line-clamp-2 cursor-pointer hover:text-[#2563EB] dark:hover:text-[#8AB4F8]" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
+                        <div class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
                     </div>
                 </div>
-                <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t border-[#D6D6E2]/60 dark:border-white/10 sm:border-0">
-                    <div class="flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-xl bg-white dark:bg-[#1E1E2E]">
+                <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t border-black/[0.09]/60 dark:border-white/[0.08] sm:border-0">
+                    <div class="flex items-center border border-black/[0.09] dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#1B1B21]">
                         <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center font-bold cursor-pointer">−</button>
                         <span class="px-3 font-bold text-sm tabular-nums">${item.qty}</span>
                         <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center font-bold ${atMax ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}">+</button>
                     </div>
                     <div class="text-right min-w-[80px]">
-                        <div class="font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(p.price * item.qty)}</div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[36px] text-xs text-[#E05263] hover:underline cursor-pointer">Remove</button>
+                        <div class="font-extrabold text-[#111114] dark:text-white tabular-nums">${formatINR(p.price * item.qty)}</div>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[36px] text-xs text-red-600 dark:text-red-400 hover:underline cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
@@ -637,7 +645,7 @@ export function renderCartPage() {
         if (subtotal >= c.minOrder) {
             if (couponInput) couponInput.value = state.coupon;
             if (couponMsg) {
-                couponMsg.innerHTML = `<span class="text-[#2ECC8B] font-semibold">✔ ${escapeHTML(state.coupon)} applied (${escapeHTML(c.label)}) <button onclick="removeCoupon()" class="underline ml-1 text-[#E05263] cursor-pointer">Remove</button></span>`;
+                couponMsg.innerHTML = `<span class="text-[#0C831F] dark:text-[#22C55E] font-semibold">${escapeHTML(state.coupon)} applied (${escapeHTML(c.label)}) <button onclick="removeCoupon()" class="underline ml-1 text-red-600 dark:text-red-400 cursor-pointer">Remove</button></span>`;
             }
         } else {
             state.coupon = null;
@@ -656,13 +664,13 @@ export function updateRazorpayBanner() {
     if (radioBadge) {
         if (config.razorpayEnabled && config.razorpayLiveMode) {
             radioBadge.textContent = "LIVE";
-            radioBadge.className = "text-[10px] bg-[#2ECC8B]/20 text-[#2ECC8B] px-1.5 py-0.5 rounded font-bold";
+            radioBadge.className = "text-[10px] bg-[#0C831F] dark:bg-[#22C55E]/20 text-[#0C831F] dark:text-[#22C55E] px-1.5 py-0.5 rounded font-bold";
         } else if (config.razorpayEnabled) {
             radioBadge.textContent = "TEST";
-            radioBadge.className = "text-[10px] bg-[#642444] text-white px-1.5 py-0.5 rounded font-bold";
+            radioBadge.className = "text-[10px] bg-[#111114] text-white dark:bg-[#1D212D] dark:text-[#7FB0FA] dark:border dark:border-white/12 px-1.5 py-0.5 rounded font-bold";
         } else {
             radioBadge.textContent = "DEMO";
-            radioBadge.className = "text-[10px] bg-[#44142C] text-[#D9B06C] px-1.5 py-0.5 rounded font-bold";
+            radioBadge.className = "text-[10px] bg-[#111114] text-white dark:bg-[#1D212D] dark:text-[#7FB0FA] dark:border dark:border-white/12 px-1.5 py-0.5 rounded font-bold";
         }
     }
 
@@ -670,33 +678,33 @@ export function updateRazorpayBanner() {
 
     if (config.razorpayEnabled && config.razorpayLiveMode) {
         banner.innerHTML = `
-            <span class="w-8 h-8 rounded-lg bg-signature text-[#2ECC8B] flex items-center justify-center text-sm shrink-0 border border-[#642444]">🔒</span>
+            <span class="w-8 h-8 rounded-lg bg-white dark:bg-[#131317] text-[#0C831F] dark:text-[#22C55E] flex items-center justify-center shrink-0 border border-black/[0.08] dark:border-white/[0.08]"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg></span>
             <div class="text-xs leading-relaxed">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[#0C0C14] dark:text-white">Secure Live Razorpay Checkout (UPI, Cards, Netbanking)</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#2ECC8B]/15 text-[#2ECC8B] text-[10px] font-bold">LIVE</span>
+                    <span class="font-bold text-[#111114] dark:text-white">Secure Live Razorpay Checkout (UPI, Cards, Netbanking)</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/12 text-[#0C831F] dark:text-[#22C55E] text-[10px] font-bold">LIVE</span>
                 </div>
-                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Orders are created server-side and verified with HMAC-SHA256 signatures and live webhooks.</p>
+                <p class="text-slate-600 dark:text-[#9A9AA6] mt-0.5">Orders are created server-side and verified with HMAC-SHA256 signatures and live webhooks.</p>
             </div>`;
     } else if (config.razorpayEnabled) {
         banner.innerHTML = `
-            <span class="w-8 h-8 rounded-lg bg-signature text-[#D9B06C] flex items-center justify-center text-sm shrink-0 border border-[#642444]">🧪</span>
+            <span class="w-8 h-8 rounded-lg bg-white dark:bg-[#131317] text-[#111114] dark:text-[#F5F5F7] flex items-center justify-center shrink-0 border border-black/[0.08] dark:border-white/[0.08]"><svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0 1 12 15a9.065 9.065 0 0 0-6.23-.693L5 14.5m14.8.8 1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0 1 12 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg></span>
             <div class="text-xs leading-relaxed">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[#0C0C14] dark:text-white">Razorpay Test Checkout Active</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#642444] text-white text-[10px] font-bold">TEST</span>
+                    <span class="font-bold text-[#111114] dark:text-white">Razorpay Test Checkout Active</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#111114] text-white dark:bg-[#1D212D] dark:text-[#7FB0FA] dark:border dark:border-white/12 text-[10px] font-bold">TEST</span>
                 </div>
-                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Server-side Razorpay test keys are active. Use test cards or UPI to verify HMAC-SHA256 checkout end-to-end.</p>
+                <p class="text-slate-600 dark:text-[#9A9AA6] mt-0.5">Server-side Razorpay test keys are active. Use test cards or UPI to verify HMAC-SHA256 checkout end-to-end.</p>
             </div>`;
     } else {
         banner.innerHTML = `
-            <span class="w-8 h-8 rounded-lg bg-signature text-[#D9B06C] flex items-center justify-center text-sm shrink-0 border border-[#642444]">⚡</span>
+            <span class="w-8 h-8 rounded-lg bg-white dark:bg-[#131317] text-[#111114] dark:text-[#F5F5F7] flex items-center justify-center shrink-0 border border-black/[0.08] dark:border-white/[0.08]"><svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg></span>
             <div class="text-xs leading-relaxed">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-[#0C0C14] dark:text-white">Demo Simulated Checkout</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#642444]/20 dark:bg-[#642444]/50 text-[#642444] dark:text-[#D9B06C] text-[10px] font-bold">DEMO</span>
+                    <span class="font-bold text-[#111114] dark:text-white">Demo Simulated Checkout</span>
+                    <span class="px-2 py-0.5 rounded-full bg-blue-500/12 text-[#2563EB] dark:text-[#8AB4F8] text-[10px] font-bold">DEMO</span>
                 </div>
-                <p class="text-slate-600 dark:text-[#9E9EB3] mt-0.5">Demo Simulated Checkout (Add Razorpay keys on server to accept payments).</p>
+                <p class="text-slate-600 dark:text-[#9A9AA6] mt-0.5">Demo Simulated Checkout (Add Razorpay keys on server to accept payments).</p>
             </div>`;
     }
 }
@@ -708,11 +716,12 @@ export function togglePaymentFields(method) {
     document.querySelectorAll(".payment-option").forEach((label) => {
         const input = label.querySelector('input[name="paymentMethod"]');
         const active = input && input.value === method;
-        label.classList.toggle("border-[#642444]", active);
-        label.classList.toggle("bg-[#44142C]/10", active);
-        label.classList.toggle("dark:bg-[#44142C]/35", active);
-        label.classList.toggle("border-[#D6D6E2]", !active);
-        label.classList.toggle("dark:border-white/15", !active);
+        label.classList.toggle("border-[#111114]", active);
+        label.classList.toggle("dark:border-[#2563EB]/70", active);
+        label.classList.toggle("bg-black/[0.04]", active);
+        label.classList.toggle("dark:bg-[#162036]/60", active);
+        label.classList.toggle("border-black/[0.09]", !active);
+        label.classList.toggle("dark:border-white/[0.08]", !active);
     });
     const submitBtn = document.getElementById("place-order-btn");
     if (submitBtn && !isSubmittingCheckout) {
@@ -728,7 +737,7 @@ export function renderCheckoutSummary() {
     if (!el) return;
     const { subtotal, discount, shipping, total } = getTotals();
     if (state.cart.length === 0) {
-        el.innerHTML = `<p class="text-sm text-slate-500 dark:text-[#9E9EB3]">Your cart is empty.</p>`;
+        el.innerHTML = `<p class="text-sm text-[#3F3F4A] dark:text-[#9A9AA6]">Your cart is empty.</p>`;
         return;
     }
     const { minutes, mall, isMixed } = groupCartByStoreSection();
@@ -737,16 +746,16 @@ export function renderCheckoutSummary() {
         return `
             <div class="flex items-center justify-between gap-2.5 text-xs">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-11 h-11 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-11 h-11 rounded-lg object-contain bg-[#EFEFF2] dark:bg-[#1B1B21] p-1 shrink-0">
                     <div class="min-w-0">
-                        <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
-                        <div class="text-slate-500 dark:text-[#9E9EB3] flex items-center gap-1.5 flex-wrap">
+                        <div class="font-semibold text-[#111114] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                        <div class="text-[#3F3F4A] dark:text-[#9A9AA6] flex items-center gap-1.5 flex-wrap">
                             <span>${escapeHTML(item.variant)} × ${item.qty}</span>
-                            <span class="px-1 py-0.2 rounded text-[9px] font-bold ${isMinutesItem ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutesItem ? "⚡ 15–20 min" : "Mall"}</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-bold ${isMinutesItem ? "bg-emerald-500/12 text-[#0C831F] dark:text-[#22C55E]" : "bg-black/[0.05] dark:bg-white/[0.08] text-[#111114] dark:text-[#F5F5F7]"}">${isMinutesItem ? `<svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg> 15–20 min` : "Mall"}</span>
                         </div>
                     </div>
                 </div>
-                <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(p.price * item.qty)}</span>
+                <span class="font-bold text-[#111114] dark:text-white tabular-nums shrink-0">${formatINR(p.price * item.qty)}</span>
             </div>`;
     };
     const checkoutGroupsHtml = [
@@ -754,28 +763,28 @@ export function renderCheckoutSummary() {
         mall.length ? `<div class="space-y-2">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderCheckoutItem).join("")}</div>` : ""
     ].filter(Boolean).join("");
     el.innerHTML = `
-        <h3 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-3">Order Summary</h3>
+        <h3 class="text-base font-extrabold text-[#111114] dark:text-white mb-3">Order Summary</h3>
         ${isMixed ? `<div class="mb-3">${renderSplitDeliveryNotice(true)}</div>` : ""}
         <div class="space-y-3 max-h-64 overflow-y-auto custom-scroll pr-1 mb-4">
             ${checkoutGroupsHtml}
         </div>
-        <div class="py-3 border-t border-[#D6D6E2] dark:border-white/10 space-y-2">
+        <div class="py-3 border-t border-black/[0.09] dark:border-white/[0.08] space-y-2">
             <div class="flex items-center justify-between gap-2">
-                <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Coupon Code</label>
-                ${(config.publicCoupons || []).length > 0 ? `<button type="button" onclick="openCouponsModal()" class="text-[11px] font-bold text-[#642444] dark:text-[#D9B06C] hover:underline cursor-pointer">View Coupons</button>` : ""}
+                <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-[#3F3F4A] dark:text-[#9A9AA6]">Coupon Code</label>
+                ${(config.publicCoupons || []).length > 0 ? `<button type="button" onclick="openCouponsModal()" class="text-[11px] font-bold text-[#2563EB] dark:text-[#8AB4F8] hover:underline cursor-pointer">View Coupons</button>` : ""}
             </div>
             <div class="flex gap-2">
-                <input id="checkout-coupon-input" type="text" value="${escapeHTML(state.coupon || "")}" placeholder="${escapeHTML((config.publicCoupons || []).length ? config.publicCoupons.slice(0, 2).map((c) => c.code).join(" / ") : "Enter coupon code")}" onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyCoupon('checkout'); }" class="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-xs uppercase outline-none focus:border-[#642444]">
-                <button type="button" onclick="applyCoupon('checkout')" class="px-3.5 py-2 rounded-xl bg-[#44142C] hover:bg-[#642444] text-white text-xs font-bold cursor-pointer shrink-0">Apply</button>
+                <input id="checkout-coupon-input" type="text" value="${escapeHTML(state.coupon || "")}" placeholder="${escapeHTML((config.publicCoupons || []).length ? config.publicCoupons.slice(0, 2).map((c) => c.code).join(" / ") : "Enter coupon code")}" onkeydown="if(event.key==='Enter'){ event.preventDefault(); applyCoupon('checkout'); }" class="flex-1 min-w-0 px-3 py-2 bg-white dark:bg-[#1B1B21] border border-black/[0.09] dark:border-white/[0.08] rounded-xl text-xs uppercase outline-none focus:border-[#2563EB] dark:focus:border-[#2563EB]/70">
+                <button type="button" onclick="applyCoupon('checkout')" class="px-3.5 py-2 rounded-xl bg-[#111114] dark:bg-[#1D4ED8] hover:opacity-90 dark:hover:bg-[#1E40AF] text-white dark:text-[#F8FAFC] text-xs font-bold cursor-pointer shrink-0">Apply</button>
             </div>
-            ${(config.publicCoupons || []).length > 0 ? `<div class="flex flex-wrap gap-1.5">${config.publicCoupons.map((c) => `<button type="button" onclick="document.getElementById('checkout-coupon-input').value='${escapeHTML(c.code)}'; applyCoupon('checkout');" class="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#D6D6E2] dark:border-white/15 hover:border-[#642444] text-[#642444] dark:text-[#D9B06C] cursor-pointer">${escapeHTML(c.code)}</button>`).join("")}</div>` : ""}
-            <div id="checkout-coupon-msg" class="text-xs min-h-[1rem]">${state.coupon && config.coupons[state.coupon] && discount > 0 ? `<span class="text-[#0F7650] dark:text-[#2ECC8B] font-semibold">✔ ${escapeHTML(state.coupon)} applied (${escapeHTML(config.coupons[state.coupon].label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-[#B42336] dark:text-[#FCA5A5] cursor-pointer">Remove</button></span>` : ""}</div>
+            ${(config.publicCoupons || []).length > 0 ? `<div class="flex flex-wrap gap-1.5">${config.publicCoupons.map((c) => `<button type="button" onclick="document.getElementById('checkout-coupon-input').value='${escapeHTML(c.code)}'; applyCoupon('checkout');" class="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-black/[0.09] dark:border-white/[0.08] hover:border-black/25 dark:hover:border-white/25 text-[#2563EB] dark:text-[#8AB4F8] cursor-pointer">${escapeHTML(c.code)}</button>`).join("")}</div>` : ""}
+            <div id="checkout-coupon-msg" class="text-xs min-h-[1rem]">${state.coupon && config.coupons[state.coupon] && discount > 0 ? `<span class="text-[#0C831F] dark:text-[#22C55E] font-semibold">${escapeHTML(state.coupon)} applied (${escapeHTML(config.coupons[state.coupon].label)}) <button type="button" onclick="removeCoupon()" class="underline ml-1 text-red-600 dark:text-red-400 cursor-pointer">Remove</button></span>` : ""}</div>
         </div>
-        <div class="space-y-1.5 pt-3 border-t border-[#D6D6E2] dark:border-white/10 text-xs tabular-nums">
-            <div class="flex justify-between text-slate-600 dark:text-[#9E9EB3]"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
-            ${discount > 0 ? `<div class="flex justify-between text-[#2ECC8B] font-semibold"><span>Discount (${escapeHTML(state.coupon)})</span><span>−${formatINR(discount)}</span></div>` : ""}
-            <div class="flex justify-between text-slate-600 dark:text-[#9E9EB3]"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
-            <div class="flex justify-between text-base font-extrabold text-[#0C0C14] dark:text-white pt-2 border-t border-[#D6D6E2] dark:border-white/10"><span>Total</span><span>${formatINR(total)}</span></div>
+        <div class="space-y-1.5 pt-3 border-t border-black/[0.09] dark:border-white/[0.08] text-xs tabular-nums">
+            <div class="flex justify-between text-slate-600 dark:text-[#9A9AA6]"><span>Subtotal</span><span>${formatINR(subtotal)}</span></div>
+            ${discount > 0 ? `<div class="flex justify-between text-[#0C831F] dark:text-[#22C55E] font-semibold"><span>Discount (${escapeHTML(state.coupon)})</span><span>−${formatINR(discount)}</span></div>` : ""}
+            <div class="flex justify-between text-slate-600 dark:text-[#9A9AA6]"><span>Shipping</span><span>${shipping === 0 ? "FREE" : formatINR(shipping)}</span></div>
+            <div class="flex justify-between text-base font-extrabold text-[#111114] dark:text-white pt-2 border-t border-black/[0.09] dark:border-white/[0.08]"><span>Total</span><span>${formatINR(total)}</span></div>
         </div>`;
 }
 
@@ -793,9 +802,9 @@ function setFieldError(inputId, message = "") {
     const input = document.getElementById(inputId);
     const errEl = document.getElementById(`err-${inputId}`);
     if (input) {
-        input.classList.toggle("border-[#E05263]", Boolean(message));
-        input.classList.toggle("border-[#D6D6E2]", !message);
-        input.classList.toggle("dark:border-white/15", !message);
+        input.classList.toggle("border-red-500", Boolean(message));
+        input.classList.toggle("border-black/[0.09]", !message);
+        input.classList.toggle("dark:border-white/[0.08]", !message);
         input.setAttribute("aria-invalid", message ? "true" : "false");
     }
     if (errEl) {
@@ -870,7 +879,7 @@ function finalizeOrderUI(order, address, navigate, updateAuthUI, toastMessage) {
     updateBadges();
     renderCartDrawer();
     navigate("orders");
-    showToast(toastMessage || `Order ${order.orderId} confirmed! 🎉`);
+    showToast(toastMessage || `Order ${order.orderId} confirmed!`);
 }
 
 export async function placeOrder(paymentMethod, paymentId = null, navigate, updateAuthUI) {
@@ -973,7 +982,7 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                     contact: address.phone,
                     email: state.user?.email || "customer@shopease.in"
                 },
-                theme: { color: "#642444" },
+                theme: { color: "#111114" },
                 modal: {
                     ondismiss: function () {
                         setCheckoutSubmitBusy(false);

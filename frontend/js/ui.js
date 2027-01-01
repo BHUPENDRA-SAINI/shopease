@@ -88,13 +88,54 @@ export function startFlashTimer() {
     hideFlashBadges();
 }
 
+const SUN_ICON_SVG = `<svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/></svg>`;
+const MOON_ICON_SVG = `<svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"/></svg>`;
+
 export function syncThemeIcons() {
     const isDark = document.documentElement.classList.contains("dark");
-    const icon = isDark ? "☀️" : "🌙";
+    const svg = isDark ? SUN_ICON_SVG : MOON_ICON_SVG;
     const desktop = document.getElementById("theme-icon-desktop");
-    if (desktop) desktop.textContent = icon;
+    if (desktop) desktop.innerHTML = svg;
     const mobile = document.getElementById("theme-icon-mobile");
-    if (mobile) mobile.textContent = icon;
+    if (mobile) mobile.innerHTML = svg;
+}
+
+const SCROLL_LOCK_OVERLAY_IDS = [
+    "cart-drawer-backdrop",
+    "product-modal",
+    "auth-modal",
+    "admin-modal",
+    "seller-apply-modal",
+    "return-request-modal",
+    "coupons-modal"
+];
+
+let _savedScrollPaddingRight = "";
+let _isBodyScrollLocked = false;
+
+export function syncBodyScrollLock() {
+    const hasOpenModal = SCROLL_LOCK_OVERLAY_IDS.some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains("hidden");
+    });
+    const filterOpen = Boolean(document.getElementById("filter-sidebar")?.classList.contains("is-open"));
+    const shouldLock = hasOpenModal || filterOpen;
+
+    if (shouldLock && !_isBodyScrollLocked) {
+        const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+        _savedScrollPaddingRight = document.body.style.paddingRight || "";
+        if (scrollbarWidth > 0) {
+            document.body.style.paddingRight = `${scrollbarWidth}px`;
+        }
+        document.documentElement.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
+        _isBodyScrollLocked = true;
+    } else if (!shouldLock && _isBodyScrollLocked) {
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
+        document.body.style.paddingRight = _savedScrollPaddingRight;
+        _isBodyScrollLocked = false;
+    }
 }
 
 export function toggleTheme() {
@@ -117,10 +158,15 @@ export function createNavigator(renderers, onNavigate) {
             target.classList.add("view-fade");
         }
 
+        const subnav = document.getElementById("storefront-subnav");
+        if (subnav) {
+            subnav.classList.toggle("hidden", view !== "home");
+        }
+
         document.querySelectorAll(".nav-btn").forEach((btn) => {
             const active = btn.dataset.nav === view;
-            btn.classList.toggle("border-[#642444]", active);
-            btn.classList.toggle("bg-[#44142C]/40", active);
+            btn.classList.toggle("bg-black/[0.06]", active);
+            btn.classList.toggle("dark:bg-white/[0.08]", active);
             btn.classList.toggle("font-bold", active);
         });
 
@@ -145,7 +191,7 @@ export function createNavigator(renderers, onNavigate) {
 const POLICY_PAGES = {
     privacy: {
         title: "Privacy Policy",
-        updated: "Last updated: December 2026",
+        updated: "Last updated: January 2027",
         sections: [
             ["Information We Collect", "ShopEase collects only the details needed to fulfill your orders and maintain your account: name, email address, phone number, and delivery address. Passwords are stored exclusively as salted cryptographic hashes."],
             ["Payments & Security", "Online payments are processed securely by Razorpay over HTTPS. ShopEase never stores your credit/debit card numbers, CVV, or UPI PIN on its servers. Server-side orders are verified with HMAC-SHA256 signatures."],
@@ -155,7 +201,7 @@ const POLICY_PAGES = {
     },
     terms: {
         title: "Terms & Conditions",
-        updated: "Last updated: December 2026",
+        updated: "Last updated: January 2027",
         sections: [
             ["Using ShopEase", "By browsing or placing an order on ShopEase, you agree to provide accurate shipping details and comply with applicable laws in India."],
             ["Pricing & Inventory", "All prices are listed in Indian Rupees (INR). Final order totals, coupons (SAVE10, WELCOME200, FLASH15), shipping fees, and stock availability are validated server-side before an order is confirmed."],
@@ -164,7 +210,7 @@ const POLICY_PAGES = {
     },
     "refund-policy": {
         title: "Refund & Cancellation Policy",
-        updated: "Last updated: December 2026",
+        updated: "Last updated: January 2027",
         sections: [
             ["Order Cancellation", "You may cancel any order from the My Orders page before it has been shipped (while in Confirmed or Packed stage). Stock is automatically restored upon cancellation."],
             ["7-Day Replacement & Returns", "Most ShopEase products qualify for a 7-day replacement or full refund from the date of delivery for damaged, defective, or incorrect items. Items must be returned in original packaging with accessories."],
@@ -174,7 +220,7 @@ const POLICY_PAGES = {
     },
     "shipping-policy": {
         title: "Shipping Policy",
-        updated: "Last updated: December 2026",
+        updated: "Last updated: January 2027",
         sections: [
             ["Delivery Timeline", "Orders are dispatched within 24–48 hours and delivered across India in 2–5 business days depending on your pincode and product availability."],
             ["Shipping Charges", "Orders with a subtotal of ₹499 or more qualify for FREE delivery. Orders below ₹499 carry a flat ₹49 shipping fee shown clearly at checkout."],
@@ -197,14 +243,14 @@ export function renderPolicyPage(key) {
     if (!el) return;
     const page = POLICY_PAGES[key] || POLICY_PAGES.privacy;
     el.innerHTML = `
-        <div class="border-b border-[#D6D6E2] dark:border-white/10 pb-4 mb-2">
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white">${escapeHTML(page.title)}</h1>
-            <p class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1">${escapeHTML(page.updated)}</p>
+        <div class="border-b border-black/[0.08] dark:border-white/[0.08] pb-4 mb-2">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#111114] dark:text-[#F5F5F7]">${escapeHTML(page.title)}</h1>
+            <p class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] mt-1">${escapeHTML(page.updated)}</p>
         </div>
         ${page.sections.map(([heading, body]) => `
             <section class="pt-2">
-                <h2 class="text-base font-bold text-[#642444] dark:text-[#D9B06C] mb-1">${escapeHTML(heading)}</h2>
-                <p class="text-slate-700 dark:text-[#E4E4EC] leading-relaxed">${escapeHTML(body)}</p>
+                <h2 class="text-base font-bold text-[#111114] dark:text-[#F5F5F7] mb-1">${escapeHTML(heading)}</h2>
+                <p class="text-[#3F3F4A] dark:text-[#9A9AA6] leading-relaxed">${escapeHTML(body)}</p>
             </section>`).join("")}
     `;
 }

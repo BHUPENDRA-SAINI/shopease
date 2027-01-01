@@ -1,4 +1,5 @@
-import { state } from "./state.js";
+import { isPriceFilterActive, MALL_CATEGORIES, MINUTES_CATEGORIES, state } from "./state.js";
+import { syncBodyScrollLock } from "./ui.js";
 
 let isHandlingPopState = false;
 
@@ -22,16 +23,9 @@ export function buildSearchUrl() {
     } else if (state.category && state.category !== "All") {
         params.set("category", state.category);
     }
-    if (state.minPriceSet && state.minPrice >= 0) {
-        params.set("min_price", String(state.minPrice));
-    } else if (state.minPrice > 0) {
-        params.set("min_price", String(state.minPrice));
-    }
-    if (state.maxPriceSet && state.maxPrice >= 0) {
-        params.set("max_price", String(state.maxPrice));
-    } else if (state.catalogMaxPrice && state.maxPrice < state.catalogMaxPrice) {
-        params.set("max_price", String(state.maxPrice));
-    }
+    const { minActive, maxActive } = isPriceFilterActive();
+    if (minActive) params.set("min_price", String(state.minPrice));
+    if (maxActive) params.set("max_price", String(state.maxPrice));
     if (state.minRating > 0) params.set("min_rating", String(state.minRating));
     if (state.inStockOnly) params.set("in_stock", "true");
     if (state.sellerId) params.set("seller_id", String(state.sellerId));
@@ -73,9 +67,10 @@ export function hydrateFiltersFromSearch(search = window.location.search) {
     }
     const rawQuery = params.get("q") || "";
     state.searchQuery = rawQuery.trim();
+    const allowedCats = state.storeSection === "minutes" ? MINUTES_CATEGORIES : MALL_CATEGORIES;
     const rawCat = (params.get("category") || "").trim();
     state.categories = rawCat
-        ? rawCat.split(",").map((c) => c.trim()).filter((c) => c && c.toLowerCase() !== "all")
+        ? rawCat.split(",").map((c) => c.trim()).filter((c) => c && c.toLowerCase() !== "all" && allowedCats.includes(c))
         : [];
     state.category = state.categories.length === 1 ? state.categories[0] : (state.categories.length > 1 ? state.categories.join(",") : "All");
 
@@ -121,7 +116,21 @@ export function hydrateFiltersFromSearch(search = window.location.search) {
     if (maxIn) maxIn.value = state.maxPriceSet ? String(state.maxPrice) : "";
 }
 
-export function createRouter({ navigate, openProductModal, closeProductModal, closeAuthModal, closeAdminModal, closeCartDrawer, fetchSearchResults, renderCategories }) {
+export function createRouter({
+    navigate,
+    openProductModal,
+    closeProductModal,
+    closeAuthModal,
+    closeAdminModal,
+    closeCartDrawer,
+    fetchSearchResults,
+    renderCategories,
+    renderStoreSwitcherUI,
+    syncPriceRangeBounds,
+    renderBrandFilters,
+    renderHeroFeatured,
+    loadFacets
+}) {
     function handleRoute(pathname = window.location.pathname, search = window.location.search) {
         isHandlingPopState = true;
         try {
@@ -129,6 +138,13 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
             closeAuthModal();
             closeAdminModal();
             closeCartDrawer();
+            document.getElementById("coupons-modal")?.classList.add("hidden");
+            document.getElementById("seller-apply-modal")?.classList.add("hidden");
+            document.getElementById("return-request-modal")?.classList.add("hidden");
+            document.getElementById("filter-sidebar")?.classList.remove("is-open");
+            document.getElementById("filter-backdrop")?.classList.remove("is-open");
+            document.getElementById("filter-drawer-footer")?.classList.remove("is-open");
+            syncBodyScrollLock();
 
             if (pathname === "/cart") {
                 navigate("cart", { skipHistory: true });
@@ -168,9 +184,18 @@ export function createRouter({ navigate, openProductModal, closeProductModal, cl
                 return;
             }
 
+            const prevSection = state.storeSection;
             hydrateFiltersFromSearch(pathname === "/search" || search ? search : "");
+            if (state.storeSection !== prevSection) {
+                state.sectionProducts = state.products.filter((p) => (p.store_section || "mall") === state.storeSection);
+            }
             navigate("home", { skipHistory: true });
+            if (typeof renderStoreSwitcherUI === "function") renderStoreSwitcherUI();
+            if (typeof syncPriceRangeBounds === "function") syncPriceRangeBounds(false);
+            if (typeof loadFacets === "function") loadFacets();
             renderCategories();
+            if (typeof renderBrandFilters === "function") renderBrandFilters();
+            if (typeof renderHeroFeatured === "function") renderHeroFeatured();
             fetchSearchResults({ scrollToTop: false });
         } finally {
             isHandlingPopState = false;

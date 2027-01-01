@@ -74,6 +74,7 @@ export const state = {
     maxPrice: 25000,
     minPriceSet: false,
     maxPriceSet: false,
+    catalogMinPrice: 0,
     catalogMaxPrice: 25000,
     minRating: 0,
     minDiscount: 0,
@@ -93,7 +94,7 @@ export const state = {
     perPage: 12,
     totalPages: 0,
     searchLoading: false,
-    viewMode: "list",
+    viewMode: "grid",
     sort: "newest",
     currentView: "home",
     policyKey: "privacy",
@@ -116,6 +117,22 @@ export function updateBadges() {
     const cartCount = state.cart.reduce((sum, item) => sum + item.qty, 0);
     const cartCountEl = document.getElementById("cart-count");
     if (cartCountEl) cartCountEl.textContent = cartCount;
+
+    const mobCartCountHeader = document.getElementById("cart-count-mobile");
+    if (mobCartCountHeader) mobCartCountHeader.textContent = cartCount;
+
+    const cartLabelEl = document.getElementById("header-cart-label");
+    const cartTotalEl = document.getElementById("header-cart-total");
+    if (cartLabelEl && cartTotalEl) {
+        if (cartCount === 0) {
+            cartLabelEl.textContent = "My Cart";
+            cartTotalEl.textContent = "0 items";
+        } else {
+            const { subtotal } = getTotals();
+            cartLabelEl.textContent = cartCount === 1 ? "1 item" : `${cartCount} items`;
+            cartTotalEl.textContent = "₹" + Number(subtotal || 0).toLocaleString("en-IN");
+        }
+    }
 
     const mobCartCount = document.getElementById("mob-cart-count");
     if (mobCartCount) mobCartCount.textContent = cartCount;
@@ -189,4 +206,12 @@ export function getTotals() {
     const shipping = subtotal === 0 ? 0 : (subtotal >= config.freeShippingThreshold ? 0 : config.deliveryFee);
     const total = Math.max(0, subtotal - discount + shipping);
     return { subtotal, discount, shipping, total };
+}
+
+export function isPriceFilterActive() {
+    const minFloor = Number(state.catalogMinPrice || 0);
+    const maxCeil = Number(state.catalogMaxPrice || 0);
+    const minActive = Boolean(state.minPriceSet) && Number(state.minPrice) > minFloor;
+    const maxActive = Boolean(state.maxPriceSet) && maxCeil > 0 && Number(state.maxPrice) < maxCeil;
+    return { minActive, maxActive, anyActive: minActive || maxActive };
 }

@@ -13,6 +13,7 @@ from db import (
     serialize_review,
 )
 from search import (
+    EFFECTIVE_RATING_EXPR,
     REVIEW_STATS_SUBQUERY,
     VISIBILITY_CLAUSE,
     _build_common_filter_clauses,
@@ -583,10 +584,10 @@ def _execute_section_product_search(db, filters, store_section, current_user=Non
         f"""
         SELECT MIN(p.price) AS min_price,
                MAX(p.price) AS max_price,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 4.0 THEN 1 ELSE 0 END) AS r4,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 3.0 THEN 1 ELSE 0 END) AS r3,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 2.0 THEN 1 ELSE 0 END) AS r2,
-               SUM(CASE WHEN COALESCE(rev.avg_rating, 0.0) >= 1.0 THEN 1 ELSE 0 END) AS r1,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 4.0 THEN 1 ELSE 0 END) AS r4,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 3.0 THEN 1 ELSE 0 END) AS r3,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 2.0 THEN 1 ELSE 0 END) AS r2,
+               SUM(CASE WHEN {EFFECTIVE_RATING_EXPR} >= 1.0 THEN 1 ELSE 0 END) AS r1,
                SUM(CASE WHEN COALESCE(p.stock, 0) > 0 THEN 1 ELSE 0 END) AS in_stock_count
         FROM products p
         LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
