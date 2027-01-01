@@ -70,16 +70,41 @@ def test_store_section_filtering_endpoints(client):
     assert all_res.status_code == 200
     assert len(all_res.get_json()) == 64
 
-    # Search and facets also honor store_section
+    # Search and facets also honor store_section (including price_range, ratings, in_stock_count)
     s_mall = client.get("/api/products/search?store_section=mall&per_page=48").get_json()
     assert s_mall["total"] == 28
+    assert s_mall["applied_filters"]["store_section"] == "mall"
     assert all(p["store_section"] == "mall" for p in s_mall["items"])
     assert {c["name"] for c in s_mall["facets"]["categories"]} == set(MALL_CATEGORIES)
+    assert s_mall["facets"]["price_range"]["max"] == max(p["price"] for p in mall_items)
+    assert s_mall["facets"]["price_range"]["min"] == min(p["price"] for p in mall_items)
+    assert s_mall["facets"]["in_stock_count"] == sum(1 for p in mall_items if (p.get("stock") or 0) > 0)
+    assert set(s_mall["facets"]["ratings"].keys()) == {"1", "2", "3", "4"}
 
     s_min = client.get("/api/products/search?store_section=minutes&per_page=48").get_json()
     assert s_min["total"] == 36
+    assert s_min["applied_filters"]["store_section"] == "minutes"
     assert all(p["store_section"] == "minutes" for p in s_min["items"])
     assert {c["name"] for c in s_min["facets"]["categories"]} == set(MINUTES_CATEGORIES)
+    assert s_min["facets"]["price_range"]["max"] == max(p["price"] for p in min_items)
+    assert s_min["facets"]["price_range"]["min"] == min(p["price"] for p in min_items)
+    assert s_min["facets"]["in_stock_count"] == sum(1 for p in min_items if (p.get("stock") or 0) > 0)
+    assert set(s_min["facets"]["ratings"].keys()) == {"1", "2", "3", "4"}
+    assert s_min["facets"]["price_range"]["max"] < s_mall["facets"]["price_range"]["max"]
+
+    # Cross-section category filter must return 0 results, never bleed across stores
+    s_cross = client.get("/api/products/search?store_section=minutes&category=Electronics").get_json()
+    assert s_cross["total"] == 0
+    assert s_cross["items"] == []
+
+    # Suggestions honor store_section
+    mall_ids = {p["id"] for p in mall_items}
+    min_ids = {p["id"] for p in min_items}
+    sugg_min = client.get("/api/products/suggestions?q=head&store_section=minutes").get_json()
+    assert all(item["id"] in min_ids for item in sugg_min)
+    sugg_mall = client.get("/api/products/suggestions?q=head&store_section=mall").get_json()
+    assert len(sugg_mall) >= 1
+    assert all(item["id"] in mall_ids for item in sugg_mall)
 
     f_min = client.get("/api/products/facets?store_section=minutes").get_json()
     assert {c["name"] for c in f_min["categories"]} == set(MINUTES_CATEGORIES)

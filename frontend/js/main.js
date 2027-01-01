@@ -66,6 +66,11 @@ import {
     openEditProductModal,
     openProductModal,
     openQuickEditProduct,
+    renderBrandFilters,
+    renderHeroFeatured,
+    renderStoreSwitcherUI,
+    syncPriceRangeBounds,
+    loadFacets,
     removeAdminImage,
     retryAdminImageUpload,
     addModalProductToCart,
@@ -88,6 +93,7 @@ import {
     renderSearchDropdown,
     renderWishlist,
     resetFilters,
+    resetPriceRange,
     selectVariant,
     setAdminCoverImage,
     setReviewRating,
@@ -100,7 +106,9 @@ import {
     scrollSpotlight,
     setCategory,
     setMaxPrice,
+    setMaxPriceSlider,
     setMinDiscount,
+    setMinPriceSlider,
     setMinRating,
     setPriceBracket,
     setSort,
@@ -190,7 +198,12 @@ const { handleRoute } = createRouter({
     closeAdminModal,
     closeCartDrawer,
     fetchSearchResults,
-    renderCategories
+    renderCategories,
+    renderStoreSwitcherUI,
+    syncPriceRangeBounds,
+    renderBrandFilters,
+    renderHeroFeatured,
+    loadFacets
 });
 
 const scrollToProducts = () => scrollToProductsHelper(navigate);
@@ -200,6 +213,10 @@ async function loadConfig() {
     config.orderStages = data.orderStages || config.orderStages;
     config.freeShippingThreshold = data.freeShippingThreshold ?? 499;
     config.deliveryFee = data.deliveryFee ?? 49;
+    const trustFreeShip = document.getElementById("trust-free-shipping-label");
+    if (trustFreeShip) trustFreeShip.textContent = `Free delivery ₹${config.freeShippingThreshold}+`;
+    const availFreeShip = document.getElementById("availability-freeship-hint");
+    if (availFreeShip) availFreeShip.textContent = `Orders ₹${config.freeShippingThreshold}+`;
     config.razorpayEnabled = Boolean(data.razorpayEnabled);
     config.razorpayKeyId = data.razorpayKeyId || "";
     config.razorpayLiveMode = Boolean(data.razorpayLiveMode);
@@ -332,9 +349,12 @@ Object.assign(window, {
     scrollSpotlight,
     setCategory,
     setMaxPrice,
+    setMaxPriceSlider,
     setMinDiscount,
+    setMinPriceSlider,
     setMinRating,
     setPriceBracket,
+    resetPriceRange,
     setSort,
     setStoreSection,
     setViewMode,
@@ -468,7 +488,7 @@ document.addEventListener("click", (e) => {
             toggleInStock(false);
         }
         else if (chipAction === "clear-price") {
-            setPriceBracket(0, state.catalogMaxPrice || 25000);
+            resetPriceRange();
         }
         else if (chipAction === "clear-seller") filterBySeller(null);
         else if (chipAction === "clear-narrow") toggleNarrowTag(chipVal);
