@@ -28,19 +28,19 @@
     <header class="sticky top-0 z-40 shadow-lg">
         <!-- Main Header (#0C0C14) -->
         <div class="bg-[#0C0C14] text-white border-b border-white/10">
-            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <button onclick="resetFilters(); navigate('home');" class="flex items-center gap-2 px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer">
-                        <span class="bg-signature text-white w-8 h-8 rounded-lg flex items-center justify-center font-black text-sm border border-[#642444]">S</span>
-                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-white">ShopEase</span>
+            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
+                <div class="flex items-center gap-1.5 sm:gap-3 shrink-0 min-w-0">
+                    <button onclick="resetFilters(); navigate('home');" class="flex items-center gap-1.5 sm:gap-2 px-1 sm:px-2 py-1 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer shrink-0">
+                        <span class="bg-signature text-white w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center font-black text-xs sm:text-sm border border-[#642444]">S</span>
+                        <span class="font-extrabold text-base sm:text-xl tracking-tight text-white">ShopEase</span>
                     </button>
 
                     <!-- Dual Store Switcher: Mall vs Minutes -->
                     <div role="group" aria-label="Store section" class="inline-flex items-center p-0.5 rounded-full bg-white/10 border border-white/15 shrink-0">
-                        <button id="store-tab-mall" type="button" aria-pressed="true" onclick="setStoreSection('mall')" class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#642444] text-white shadow-sm">
-                            ShopEase
+                        <button id="store-tab-mall" type="button" aria-pressed="true" onclick="setStoreSection('mall')" class="px-2 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer bg-[#642444] text-white shadow-sm min-h-[34px] sm:min-h-0">
+                            <span class="sm:hidden">Mall</span><span class="hidden sm:inline">ShopEase</span>
                         </button>
-                        <button id="store-tab-minutes" type="button" aria-pressed="false" onclick="setStoreSection('minutes')" class="px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white">
+                        <button id="store-tab-minutes" type="button" aria-pressed="false" onclick="setStoreSection('minutes')" class="px-2 sm:px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold whitespace-nowrap transition cursor-pointer text-[#E4E4EC] hover:text-white min-h-[34px] sm:min-h-0">
                             ⚡ Minutes
                         </button>
                     </div>
@@ -82,12 +82,12 @@
                 </div>
 
                 <div class="order-2 md:order-3 flex items-center gap-1 sm:gap-2 shrink-0">
-                    <button onclick="navigate('wishlist')" data-nav="wishlist" title="Wishlist" class="px-2 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center gap-1.5 text-xs font-bold relative">
+                    <button onclick="navigate('wishlist')" data-nav="wishlist" title="Wishlist" aria-label="Wishlist" class="min-w-[38px] min-h-[38px] px-1.5 sm:px-2 py-1.5 rounded-lg border border-transparent hover:border-[#642444] transition cursor-pointer flex items-center justify-center gap-1.5 text-xs font-bold relative">
                         <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"/></svg>
                         <span id="wishlist-badge" class="hidden bg-[#642444] text-white text-[11px] font-bold px-1.5 py-0.5 rounded-full">0</span>
                     </button>
 
-                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme" class="md:hidden w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm transition cursor-pointer">
+                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle theme" class="md:hidden w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm transition cursor-pointer">
                         <span id="theme-icon-mobile">☀️</span>
                     </button>
 
@@ -363,17 +363,15 @@
                     <nav id="pagination-controls" aria-label="Search results pagination" class="hidden flex items-center justify-center gap-1.5 pt-2 flex-wrap"></nav>
 
                     <!-- Empty State -->
-                    <div id="empty-products" class="hidden bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-10 text-center">
+                    <div id="empty-products" class="hidden bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-6 sm:p-10 text-center">
                         <div class="text-4xl mb-2">🔍</div>
-                        <h3 class="text-lg font-bold text-[#0C0C14] dark:text-white">No products match your filters</h3>
-                        <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Try one of these popular searches or clear your filters:</p>
-                        <div class="flex flex-wrap justify-center gap-2 mt-4">
-                            <button onclick="resetFilters(); handleSearch('Mangoes');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Mangoes</button>
-                            <button onclick="resetFilters(); handleSearch('Milk');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Milk</button>
-                            <button onclick="resetFilters(); handleSearch('Basmati');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Basmati</button>
-                            <button onclick="resetFilters(); handleSearch('Coffee');" class="px-3 py-1.5 rounded-full border border-[#D6D6E2] dark:border-white/15 text-xs font-semibold hover:bg-[#44142C] hover:text-white cursor-pointer">Coffee</button>
+                        <h3 id="empty-products-title" class="text-lg font-bold text-[#0C0C14] dark:text-white">No products match your filters</h3>
+                        <p id="empty-products-copy" class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Try one of these popular searches or clear your filters:</p>
+                        <div id="empty-products-suggestions" class="flex flex-wrap justify-center gap-2 mt-4"></div>
+                        <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
+                            <button id="empty-products-clear-btn" type="button" onclick="resetFilters()" class="min-h-[42px] btn-wine font-bold px-5 py-2 rounded-full text-sm cursor-pointer">Clear all filters</button>
+                            <button id="empty-products-switch-btn" type="button" onclick="setStoreSection(state.storeSection === 'minutes' ? 'mall' : 'minutes', { preserveQuery: Boolean(state.searchQuery) })" class="min-h-[42px] px-5 py-2 rounded-full border border-[#642444]/50 dark:border-[#D9B06C]/40 text-[#642444] dark:text-[#D9B06C] hover:bg-[#44142C]/10 dark:hover:bg-[#44142C]/40 font-bold text-sm cursor-pointer">Switch store →</button>
                         </div>
-                        <button onclick="resetFilters()" class="mt-4 btn-wine font-bold px-5 py-2 rounded-full text-sm cursor-pointer">Clear all filters</button>
                     </div>
                 </div>
             </div>
@@ -383,8 +381,8 @@
         </div>
 
         <!-- ==================== VIEW 2: FULL CART PAGE ==================== -->
-        <div id="view-cart" class="app-view hidden view-fade py-8">
-            <div class="flex items-center justify-between mb-6">
+        <div id="view-cart" class="app-view hidden view-fade py-5 sm:py-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-5 sm:mb-6">
                 <div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white">Shopping Cart</h1>
                     <p id="cart-subtitle" class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1"></p>
@@ -395,7 +393,7 @@
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 <div id="cart-items-container" class="lg:col-span-2 space-y-4"></div>
-                <aside id="cart-summary-box" class="hidden lg:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-6 shadow-sm space-y-5 lg:sticky lg:top-28">
+                <aside id="cart-summary-box" class="hidden lg:col-span-1 bg-white dark:bg-[#151522] border border-[#D6D6E2] dark:border-white/10 rounded-2xl p-4 sm:p-6 shadow-sm space-y-5 lg:sticky lg:top-28">
                     <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Order Summary</h2>
                     <div class="space-y-2.5 text-sm tabular-nums">
                         <div class="flex justify-between text-slate-600 dark:text-[#9E9EB3]">
@@ -436,8 +434,8 @@
         </div>
 
         <!-- ==================== VIEW 3: CHECKOUT & PAYMENT PAGE ==================== -->
-        <div id="view-checkout" class="app-view hidden view-fade py-8">
-            <div class="flex items-center justify-between mb-6">
+        <div id="view-checkout" class="app-view hidden view-fade py-5 sm:py-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-5 sm:mb-6">
                 <div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0C0C14] dark:text-white">Checkout &amp; Payment</h1>
                     <p class="text-slate-500 dark:text-[#9E9EB3] text-sm mt-1">Complete shipping details and pay securely</p>
@@ -447,11 +445,11 @@
                 </button>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <form id="checkout-form" onsubmit="handleCheckoutSubmit(event)" class="lg:col-span-2 space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-8">
+                <form id="checkout-form" novalidate onsubmit="handleCheckoutSubmit(event)" class="lg:col-span-2 space-y-5 sm:space-y-6">
                     <!-- Step 1: Delivery Address -->
-                    <div class="bg-white dark:bg-[#151522] p-6 rounded-2xl border border-[#D6D6E2] dark:border-white/10 shadow-sm">
-                        <div class="flex items-center justify-between mb-4">
+                    <div class="bg-white dark:bg-[#151522] p-4 sm:p-6 rounded-2xl border border-[#D6D6E2] dark:border-white/10 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                             <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white flex items-center gap-2">
                                 <span class="w-6 h-6 rounded-full bg-[#642444] text-[#D9B06C] text-xs font-extrabold flex items-center justify-center">1</span>
                                 Delivery Address
@@ -460,32 +458,37 @@
                                 Login to auto-fill
                             </button>
                         </div>
-                        <div id="checkout-address-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div id="checkout-address-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                             <div>
                                 <label for="addr-name" class="block text-xs font-semibold text-slate-600 dark:text-[#9E9EB3] mb-1">Full Name *</label>
-                                <input id="addr-name" required type="text" placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <input id="addr-name" required type="text" autocomplete="name" oninput="clearCheckoutFieldError('addr-name')" placeholder="e.g. Rahul Sharma" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <p id="err-addr-name" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                             </div>
                             <div>
                                 <label for="addr-phone" class="block text-xs font-semibold text-slate-600 dark:text-[#9E9EB3] mb-1">Phone Number *</label>
-                                <input id="addr-phone" required type="tel" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <input id="addr-phone" required type="tel" inputmode="numeric" maxlength="10" autocomplete="tel" oninput="clearCheckoutFieldError('addr-phone')" pattern="[0-9]{10}" placeholder="10-digit mobile number" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <p id="err-addr-phone" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                             </div>
                             <div class="sm:col-span-2">
                                 <label for="addr-street" class="block text-xs font-semibold text-slate-600 dark:text-[#9E9EB3] mb-1">Street Address / House No. *</label>
-                                <input id="addr-street" required type="text" placeholder="Flat / House No., Area, Landmark" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <input id="addr-street" required type="text" autocomplete="street-address" oninput="clearCheckoutFieldError('addr-street')" placeholder="Flat / House No., Area, Landmark" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <p id="err-addr-street" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                             </div>
                             <div>
                                 <label for="addr-city" class="block text-xs font-semibold text-slate-600 dark:text-[#9E9EB3] mb-1">City *</label>
-                                <input id="addr-city" required type="text" placeholder="e.g. Bengaluru" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <input id="addr-city" required type="text" autocomplete="address-level2" oninput="clearCheckoutFieldError('addr-city')" placeholder="e.g. Bengaluru" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <p id="err-addr-city" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                             </div>
                             <div>
                                 <label for="addr-pin" class="block text-xs font-semibold text-slate-600 dark:text-[#9E9EB3] mb-1">Pincode *</label>
-                                <input id="addr-pin" required type="text" pattern="[0-9]{6}" placeholder="6-digit pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <input id="addr-pin" required type="text" inputmode="numeric" maxlength="6" autocomplete="postal-code" oninput="clearCheckoutFieldError('addr-pin')" pattern="[0-9]{6}" placeholder="6-digit pincode" class="w-full px-3.5 py-2.5 bg-white dark:bg-[#1E1E2E] border border-[#D6D6E2] dark:border-white/15 rounded-xl text-sm outline-none focus:border-[#642444]">
+                                <p id="err-addr-pin" role="alert" class="hidden text-[11px] font-semibold text-[#E05263] mt-1"></p>
                             </div>
                         </div>
                     </div>
 
                     <!-- Step 2: Payment Method -->
-                    <div class="bg-white dark:bg-[#151522] p-6 rounded-2xl border border-[#D6D6E2] dark:border-white/10 shadow-sm">
+                    <div class="bg-white dark:bg-[#151522] p-4 sm:p-6 rounded-2xl border border-[#D6D6E2] dark:border-white/10 shadow-sm">
                         <h2 class="text-lg font-bold text-[#0C0C14] dark:text-white mb-4 flex items-center gap-2">
                             <span class="w-6 h-6 rounded-full bg-[#642444] text-[#D9B06C] text-xs font-extrabold flex items-center justify-center">2</span>
                             Payment Method
@@ -527,7 +530,9 @@
                         </div>
                     </div>
 
-                    <button id="place-order-btn" type="submit" class="w-full btn-wine font-bold py-3.5 rounded-full shadow-md transition cursor-pointer text-base">
+                    <div id="checkout-error-banner" role="alert" class="hidden rounded-xl border border-[#E05263]/50 bg-[#E05263]/10 px-4 py-3 text-xs sm:text-sm font-semibold text-[#E05263]"></div>
+
+                    <button id="place-order-btn" type="submit" class="w-full min-h-[48px] btn-wine font-bold py-3.5 rounded-full shadow-md transition cursor-pointer text-base">
                         Pay &amp; Place Order
                     </button>
                 </form>
@@ -689,12 +694,12 @@
     <!-- Slide-Over Quick Cart Drawer -->
     <div id="cart-drawer-backdrop" class="hidden fixed inset-0 z-50 bg-[#0C0C14]/70 backdrop-blur-xs flex justify-end" onclick="if(event.target===this) closeCartDrawer()">
         <aside id="cart-drawer" class="drawer-panel w-full max-w-md bg-white dark:bg-[#151522] h-full shadow-2xl flex flex-col border-l border-[#D6D6E2] dark:border-white/10">
-            <div class="px-5 py-4 border-b border-[#D6D6E2] dark:border-white/10 flex items-center justify-between">
-                <h2 class="text-lg font-extrabold text-[#0C0C14] dark:text-white">Your Shopping Bag</h2>
-                <button onclick="closeCartDrawer()" aria-label="Close shopping bag" class="w-9 h-9 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white hover:bg-[#642444] hover:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
+            <div class="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[#D6D6E2] dark:border-white/10 flex items-center justify-between">
+                <h2 class="text-base sm:text-lg font-extrabold text-[#0C0C14] dark:text-white">Your Shopping Bag</h2>
+                <button onclick="closeCartDrawer()" aria-label="Close shopping bag" class="w-10 h-10 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white hover:bg-[#642444] hover:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
             </div>
-            <div id="cart-drawer-body" class="flex-1 overflow-y-auto p-5 space-y-3 custom-scroll"></div>
-            <div id="cart-drawer-footer" class="p-5 border-t border-[#D6D6E2] dark:border-white/10 bg-[#E4E4EC]/40 dark:bg-[#0C0C14]/60"></div>
+            <div id="cart-drawer-body" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 custom-scroll"></div>
+            <div id="cart-drawer-footer" class="p-4 sm:p-5 border-t border-[#D6D6E2] dark:border-white/10 bg-[#E4E4EC]/40 dark:bg-[#0C0C14]/60"></div>
         </aside>
     </div>
 
@@ -705,18 +710,18 @@
 
     <!-- User Login / Profile Modal -->
     <div id="auth-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAuthModal()">
-        <div id="auth-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
+        <div id="auth-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
     </div>
 
     <!-- Become a Seller Modal -->
     <div id="seller-apply-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeSellerApplyModal()">
-        <div id="seller-apply-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
+        <div id="seller-apply-modal-body" class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto"></div>
     </div>
 
     <!-- Return Request Modal -->
     <div id="return-request-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeReturnModal()">
-        <div class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
-            <button onclick="closeReturnModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+        <div class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
+            <button onclick="closeReturnModal()" aria-label="Close return modal" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
             <h2 class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Request Return</h2>
             <p id="return-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-4">Eligible within 7 days of delivery.</p>
             <form id="return-request-form" onsubmit="handleReturnSubmit(event)" class="space-y-3">
@@ -742,8 +747,8 @@
 
     <!-- Seller / Add Product Modal -->
     <div id="admin-modal" class="modal-sheet-backdrop hidden fixed inset-0 z-50 bg-[#0C0C14]/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeAdminModal()">
-        <div class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
-            <button onclick="closeAdminModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm cursor-pointer">✕</button>
+        <div class="modal-sheet bg-white dark:bg-[#151522] rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl relative border border-[#D6D6E2] dark:border-white/10 max-h-[90vh] overflow-y-auto">
+            <button onclick="closeAdminModal()" aria-label="Close product modal" class="absolute top-3 right-3 sm:top-4 sm:right-4 w-10 h-10 rounded-full bg-[#E4E4EC] dark:bg-[#1E1E2E] text-[#0C0C14] dark:text-white font-bold text-sm flex items-center justify-center cursor-pointer">✕</button>
             <h2 id="adm-modal-title" class="text-xl font-extrabold text-[#0C0C14] dark:text-white">Add New Product</h2>
             <p id="adm-modal-subtitle" class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-1 mb-5">List a custom item directly into the ShopEase catalog.</p>
             <form id="admin-form" onsubmit="handleAddProduct(event)" class="space-y-3">

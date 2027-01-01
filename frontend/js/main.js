@@ -110,6 +110,7 @@ import {
     addToCart,
     applyCoupon,
     applyCouponCode,
+    clearCheckoutFieldError,
     closeCartDrawer,
     handleCheckoutSubmit,
     openCartDrawer,
@@ -144,6 +145,13 @@ const navigate = createNavigator(
             prefillCheckoutAddress(false);
             renderCheckoutSummary();
             updateRazorpayBanner();
+            const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Razorpay";
+            togglePaymentFields(method);
+            const banner = document.getElementById("checkout-error-banner");
+            if (banner) {
+                banner.textContent = "";
+                banner.classList.add("hidden");
+            }
         },
         wishlist: renderWishlist,
         orders: renderOrders,
@@ -314,6 +322,7 @@ Object.assign(window, {
     closeCartDrawer,
     applyCoupon,
     applyCouponCode,
+    clearCheckoutFieldError,
     removeCoupon,
     togglePaymentFields,
     updateRazorpayBanner,

@@ -3,6 +3,53 @@ import { renderProducts } from "./products.js";
 import { config, getProduct, getTotals, hydrateServerCart, saveLocalState, state, updateBadges } from "./state.js";
 import { escapeHTML, formatINR, showToast } from "./ui.js";
 
+let isSubmittingCheckout = false;
+
+function getCartProductTotal(productId) {
+    return state.cart
+        .filter((c) => c.id === productId)
+        .reduce((sum, c) => sum + c.qty, 0);
+}
+
+function groupCartByStoreSection() {
+    const minutes = [];
+    const mall = [];
+    for (const item of state.cart) {
+        const p = getProduct(item.id);
+        if (!p) continue;
+        if ((p.store_section || "mall") === "minutes") {
+            minutes.push({ item, product: p });
+        } else {
+            mall.push({ item, product: p });
+        }
+    }
+    return { minutes, mall, isMixed: minutes.length > 0 && mall.length > 0 };
+}
+
+function renderSplitDeliveryNotice(isMixed) {
+    if (!isMixed) return "";
+    return `
+        <div class="rounded-xl border border-[#2ECC8B]/35 bg-[#2ECC8B]/10 px-3 py-2 text-[11px] leading-snug text-[#0F7650] dark:text-[#2ECC8B] flex items-start gap-2">
+            <span class="shrink-0 mt-0.5">⚡</span>
+            <span><strong>Split delivery:</strong> Minutes items arrive in <strong>15–20 mins</strong>; Mall items ship separately in <strong>2–5 days</strong>.</span>
+        </div>`;
+}
+
+function renderGroupHeading(section, count) {
+    if (section === "minutes") {
+        return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#2ECC8B]/12 dark:bg-[#2ECC8B]/15 border border-[#2ECC8B]/30">
+                <span class="text-[11px] font-extrabold text-[#0F7650] dark:text-[#2ECC8B] flex items-center gap-1.5">⚡ Minutes Grocery <span class="font-semibold opacity-80">(${count})</span></span>
+                <span class="text-[10px] font-bold text-[#0F7650] dark:text-[#2ECC8B] whitespace-nowrap">15–20 min delivery</span>
+            </div>`;
+    }
+    return `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#642444]/10 dark:bg-[#44142C]/50 border border-[#642444]/25 dark:border-[#642444]/60">
+            <span class="text-[11px] font-extrabold text-[#642444] dark:text-[#D9B06C] flex items-center gap-1.5">📦 ShopEase Mall <span class="font-semibold opacity-80">(${count})</span></span>
+            <span class="text-[10px] font-bold text-[#642444] dark:text-[#D9B06C] whitespace-nowrap">Standard Mall delivery</span>
+        </div>`;
+}
+
 function refreshCartViews() {
     try {
         renderCartDrawer();
@@ -90,10 +137,12 @@ export function prefillCheckoutAddress(force = false) {
 }
 
 function pulseCartBadge() {
-    const badge = document.getElementById("cart-count");
-    if (!badge) return;
-    badge.classList.add("transition-transform", "duration-200", "scale-125");
-    setTimeout(() => badge.classList.remove("scale-125"), 220);
+    ["cart-count", "mob-cart-count"].forEach((id) => {
+        const badge = document.getElementById(id);
+        if (!badge) return;
+        badge.classList.add("transition-transform", "duration-200", "scale-125");
+        setTimeout(() => badge.classList.remove("scale-125"), 220);
+    });
 }
 
 export function addToCart(id, variant = null, silent = false) {
@@ -236,6 +285,45 @@ export function renderCartDrawer() {
         return;
     }
 
+    const { minutes, mall, isMixed } = groupCartByStoreSection();
+    const renderDrawerItem = ({ item, product: p }) => {
+        const stock = Number(p.stock ?? 15);
+        const totalForProd = getCartProductTotal(item.id);
+        const atMax = totalForProd >= stock;
+        const isMinutesItem = (p.store_section || "mall") === "minutes";
+        const stockHint = atMax
+            ? `<span class="text-[10px] font-bold text-[#8A5A12] dark:text-[#E5A93B]">Max stock (${stock})</span>`
+            : (stock <= 5 ? `<span class="text-[10px] font-semibold text-[#8A5A12] dark:text-[#D9B06C]">Only ${stock} left</span>` : "");
+        return `
+            <div class="flex gap-3 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
+                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isMinutesItem ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutesItem ? "⚡ 15–20 min" : "Mall • 2–5 days"}</span>
+                        ${stockHint}
+                    </div>
+                    <h4 class="text-sm font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</h4>
+                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">
+                        <span class="truncate">${escapeHTML(item.variant)} • ${formatINR(p.price)}</span>
+                        ${item.qty > 1 ? `<span class="font-bold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>` : ""}
+                    </div>
+                    <div class="flex items-center justify-between mt-2 gap-2">
+                        <div class="inline-flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-lg bg-white dark:bg-[#151522]">
+                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
+                            <span class="px-2.5 text-xs font-bold tabular-nums">${item.qty}</span>
+                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center text-sm font-bold ${atMax ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}">+</button>
+                        </div>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[40px] px-2 text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
+                    </div>
+                </div>
+            </div>`;
+    };
+
+    const groupsHtml = [
+        minutes.length ? `<div class="space-y-2.5">${renderGroupHeading("minutes", minutes.reduce((s, x) => s + x.item.qty, 0))}${minutes.map(renderDrawerItem).join("")}</div>` : "",
+        mall.length ? `<div class="space-y-2.5">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderDrawerItem).join("")}</div>` : ""
+    ].filter(Boolean).join("");
+
     bodyEl.innerHTML = `
         <div class="bg-[#E4E4EC]/60 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
             <div class="text-xs font-semibold text-[#0C0C14] dark:text-[#E4E4EC] mb-1.5">${shippingMsg}</div>
@@ -243,29 +331,9 @@ export function renderCartDrawer() {
                 <div class="h-full transition-all duration-300 ${subtotal >= threshold ? "bg-[#2ECC8B]" : "bg-[#642444]"}" style="width: ${pct}%"></div>
             </div>
         </div>
-    ` + state.cart.map((item) => {
-        const p = getProduct(item.id);
-        if (!p) return "";
-        return `
-            <div class="flex gap-3 bg-[#E4E4EC]/50 dark:bg-[#1E1E2E] p-3 rounded-xl border border-[#D6D6E2] dark:border-white/10">
-                <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-16 h-16 rounded-lg object-contain shrink-0 bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1">
-                <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</h4>
-                    <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-[#9E9EB3] tabular-nums">
-                        <span class="truncate">${escapeHTML(item.variant)} • ${formatINR(p.price)}</span>
-                        ${item.qty > 1 ? `<span class="font-bold text-[#0C0C14] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>` : ""}
-                    </div>
-                    <div class="flex items-center justify-between mt-2">
-                        <div class="inline-flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-lg bg-white dark:bg-[#151522]">
-                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center text-sm font-bold cursor-pointer">−</button>
-                            <span class="px-2.5 text-xs font-bold tabular-nums">${item.qty}</span>
-                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center text-sm font-bold cursor-pointer">+</button>
-                        </div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[36px] px-2 text-xs text-[#E05263] font-semibold cursor-pointer">Remove</button>
-                    </div>
-                </div>
-            </div>`;
-    }).join("");
+        ${renderSplitDeliveryNotice(isMixed)}
+        ${groupsHtml}
+    `;
 
     footerEl.innerHTML = `
         <div class="flex items-center justify-between text-sm font-bold mb-3">
@@ -380,32 +448,48 @@ export function renderCartPage() {
 
     container.className = "lg:col-span-2 space-y-4";
     summaryBox.classList.remove("hidden");
-    container.innerHTML = state.cart.map((item) => {
-        const p = getProduct(item.id);
-        if (!p) return "";
+    const { minutes, mall, isMixed } = groupCartByStoreSection();
+    const renderCartRow = ({ item, product: p }) => {
+        const stock = Number(p.stock ?? 15);
+        const totalForProd = getCartProductTotal(item.id);
+        const atMax = totalForProd >= stock;
+        const isMinutesItem = (p.store_section || "mall") === "minutes";
+        const stockHint = atMax
+            ? `<span class="px-1.5 py-0.5 rounded bg-[#E5A93B]/20 text-[#8A5A12] dark:text-[#E5A93B] text-[10px] font-bold">Max stock (${stock})</span>`
+            : (stock <= 5 ? `<span class="px-1.5 py-0.5 rounded bg-[#E5A93B]/15 text-[#8A5A12] dark:text-[#D9B06C] text-[10px] font-semibold">Only ${stock} left</span>` : "");
         return `
-            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div class="flex items-center gap-4 min-w-0">
-                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-20 h-20 rounded-xl object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0 cursor-pointer" onclick="openProductModal(${p.id})">
-                    <div class="min-w-0">
-                        <span class="text-xs font-semibold text-[#642444] dark:text-[#D9B06C]">${escapeHTML(p.category)}</span>
-                        <h3 class="font-bold text-[#0C0C14] dark:text-white line-clamp-2">${escapeHTML(p.name)}</h3>
+            <div class="bg-white dark:bg-[#151522] rounded-2xl border border-[#D6D6E2] dark:border-white/10 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5 sm:gap-4">
+                <div class="flex items-center gap-3.5 sm:gap-4 min-w-0 w-full sm:w-auto">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-18 h-18 sm:w-20 sm:h-20 rounded-xl object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0 cursor-pointer" onclick="openProductModal(${p.id})">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isMinutesItem ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutesItem ? "⚡ 15–20 min" : "Standard Mall"}</span>
+                            <span class="text-xs font-semibold text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(p.category)}</span>
+                            ${stockHint}
+                        </div>
+                        <h3 class="font-bold text-sm sm:text-base text-[#0C0C14] dark:text-white line-clamp-2 cursor-pointer hover:text-[#642444] dark:hover:text-[#D9B06C]" onclick="openProductModal(${p.id})">${escapeHTML(p.name)}</h3>
                         <div class="text-xs text-slate-500 dark:text-[#9E9EB3] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
                     </div>
                 </div>
-                <div class="flex items-center gap-4 self-end sm:self-center shrink-0">
+                <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t border-[#D6D6E2]/60 dark:border-white/10 sm:border-0">
                     <div class="flex items-center border border-[#D6D6E2] dark:border-white/15 rounded-xl bg-white dark:bg-[#1E1E2E]">
-                        <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center font-bold cursor-pointer">−</button>
+                        <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center font-bold cursor-pointer">−</button>
                         <span class="px-3 font-bold text-sm tabular-nums">${item.qty}</span>
-                        <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-w-[36px] min-h-[36px] flex items-center justify-center font-bold cursor-pointer">+</button>
+                        <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center font-bold ${atMax ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}">+</button>
                     </div>
                     <div class="text-right min-w-[80px]">
                         <div class="font-extrabold text-[#0C0C14] dark:text-white tabular-nums">${formatINR(p.price * item.qty)}</div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[32px] text-xs text-[#E05263] hover:underline cursor-pointer">Remove</button>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn min-h-[36px] text-xs text-[#E05263] hover:underline cursor-pointer">Remove</button>
                     </div>
                 </div>
             </div>`;
-    }).join("");
+    };
+    const cartGroupsHtml = [
+        renderSplitDeliveryNotice(isMixed),
+        minutes.length ? `<div class="space-y-3">${renderGroupHeading("minutes", minutes.reduce((s, x) => s + x.item.qty, 0))}${minutes.map(renderCartRow).join("")}</div>` : "",
+        mall.length ? `<div class="space-y-3">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderCartRow).join("")}</div>` : ""
+    ].filter(Boolean).join("");
+    container.innerHTML = cartGroupsHtml;
 
     const couponInput = document.getElementById("coupon-input");
     const couponMsg = document.getElementById("coupon-msg");
@@ -491,6 +575,10 @@ export function togglePaymentFields(method) {
         label.classList.toggle("border-[#D6D6E2]", !active);
         label.classList.toggle("dark:border-white/15", !active);
     });
+    const submitBtn = document.getElementById("place-order-btn");
+    if (submitBtn && !isSubmittingCheckout) {
+        submitBtn.textContent = method === "COD" ? "Place Order (Cash on Delivery)" : "Pay & Place Order";
+    }
     if (method === "Razorpay") {
         updateRazorpayBanner();
     }
@@ -504,24 +592,33 @@ export function renderCheckoutSummary() {
         el.innerHTML = `<p class="text-sm text-slate-500 dark:text-[#9E9EB3]">Your cart is empty.</p>`;
         return;
     }
-    el.innerHTML = `
-        <h3 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-4">Order Summary</h3>
-        <div class="space-y-2.5 max-h-56 overflow-y-auto custom-scroll pr-1 mb-4">
-            ${state.cart.map((item) => {
-                const p = getProduct(item.id);
-                if (!p) return "";
-                return `
-                    <div class="flex items-center justify-between gap-2.5 text-xs">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-11 h-11 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0">
-                            <div class="min-w-0">
-                                <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
-                                <div class="text-slate-500 dark:text-[#9E9EB3]">${escapeHTML(item.variant)} × ${item.qty}</div>
-                            </div>
+    const { minutes, mall, isMixed } = groupCartByStoreSection();
+    const renderCheckoutItem = ({ item, product: p }) => {
+        const isMinutesItem = (p.store_section || "mall") === "minutes";
+        return `
+            <div class="flex items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-11 h-11 rounded-lg object-contain bg-[#E4E4EC] dark:bg-[#1E1E2E] p-1 shrink-0">
+                    <div class="min-w-0">
+                        <div class="font-semibold text-[#0C0C14] dark:text-white truncate">${escapeHTML(p.name)}</div>
+                        <div class="text-slate-500 dark:text-[#9E9EB3] flex items-center gap-1.5 flex-wrap">
+                            <span>${escapeHTML(item.variant)} × ${item.qty}</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-bold ${isMinutesItem ? "bg-[#2ECC8B]/15 text-[#0F7650] dark:text-[#2ECC8B]" : "bg-[#642444]/12 dark:bg-[#642444]/40 text-[#642444] dark:text-[#D9B06C]"}">${isMinutesItem ? "⚡ 15–20 min" : "Mall"}</span>
                         </div>
-                        <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(p.price * item.qty)}</span>
-                    </div>`;
-            }).join("")}
+                    </div>
+                </div>
+                <span class="font-bold text-[#0C0C14] dark:text-white tabular-nums shrink-0">${formatINR(p.price * item.qty)}</span>
+            </div>`;
+    };
+    const checkoutGroupsHtml = [
+        minutes.length ? `<div class="space-y-2">${renderGroupHeading("minutes", minutes.reduce((s, x) => s + x.item.qty, 0))}${minutes.map(renderCheckoutItem).join("")}</div>` : "",
+        mall.length ? `<div class="space-y-2">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderCheckoutItem).join("")}</div>` : ""
+    ].filter(Boolean).join("");
+    el.innerHTML = `
+        <h3 class="text-base font-extrabold text-[#0C0C14] dark:text-white mb-3">Order Summary</h3>
+        ${isMixed ? `<div class="mb-3">${renderSplitDeliveryNotice(true)}</div>` : ""}
+        <div class="space-y-3 max-h-64 overflow-y-auto custom-scroll pr-1 mb-4">
+            ${checkoutGroupsHtml}
         </div>
         <div class="py-3 border-t border-[#D6D6E2] dark:border-white/10 space-y-2">
             <label for="checkout-coupon-input" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#9E9EB3]">Coupon Code</label>
@@ -549,7 +646,76 @@ function getCheckoutAddress() {
     };
 }
 
+function setFieldError(inputId, message = "") {
+    const input = document.getElementById(inputId);
+    const errEl = document.getElementById(`err-${inputId}`);
+    if (input) {
+        input.classList.toggle("border-[#E05263]", Boolean(message));
+        input.classList.toggle("border-[#D6D6E2]", !message);
+        input.classList.toggle("dark:border-white/15", !message);
+        input.setAttribute("aria-invalid", message ? "true" : "false");
+    }
+    if (errEl) {
+        errEl.textContent = message;
+        errEl.classList.toggle("hidden", !message);
+    }
+}
+
+export function clearCheckoutFieldError(inputId) {
+    setFieldError(inputId, "");
+    showCheckoutErrorBanner("");
+}
+
+function showCheckoutErrorBanner(message = "") {
+    const banner = document.getElementById("checkout-error-banner");
+    if (!banner) return;
+    banner.textContent = message;
+    banner.classList.toggle("hidden", !message);
+}
+
+function validateCheckoutAddress(address) {
+    const checks = [
+        ["addr-name", address.name.length >= 2 ? "" : "Please enter your full name (at least 2 characters)."],
+        ["addr-phone", /^\d{10}$/.test(address.phone) ? "" : "Enter a valid 10-digit mobile number."],
+        ["addr-street", address.street.length >= 5 ? "" : "Enter your flat/house number, street, or landmark."],
+        ["addr-city", address.city.length >= 2 ? "" : "Please enter your city."],
+        ["addr-pin", /^\d{6}$/.test(address.pin) ? "" : "Enter a valid 6-digit pincode."]
+    ];
+    let firstInvalidId = null;
+    for (const [id, msg] of checks) {
+        setFieldError(id, msg);
+        if (msg && !firstInvalidId) firstInvalidId = id;
+    }
+    if (firstInvalidId) {
+        document.getElementById(firstInvalidId)?.focus();
+        return false;
+    }
+    return true;
+}
+
+function setCheckoutSubmitBusy(busy, label = "") {
+    isSubmittingCheckout = Boolean(busy);
+    const btn = document.getElementById("place-order-btn");
+    const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Razorpay";
+    if (btn) {
+        btn.disabled = isSubmittingCheckout;
+        btn.classList.toggle("opacity-70", isSubmittingCheckout);
+        btn.classList.toggle("cursor-not-allowed", isSubmittingCheckout);
+        btn.setAttribute("aria-busy", String(isSubmittingCheckout));
+        if (isSubmittingCheckout) {
+            btn.innerHTML = `<span class="inline-flex items-center justify-center gap-2"><span class="media-spinner" style="width:16px;height:16px;border-width:2px;"></span><span>${escapeHTML(label || "Processing Order...")}</span></span>`;
+        } else {
+            btn.textContent = method === "COD" ? "Place Order (Cash on Delivery)" : "Pay & Place Order";
+        }
+    }
+    document.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
+        r.disabled = isSubmittingCheckout;
+    });
+}
+
 function finalizeOrderUI(order, address, navigate, updateAuthUI, toastMessage) {
+    setCheckoutSubmitBusy(false);
+    showCheckoutErrorBanner("");
     state.orders.unshift(order);
     if (state.user) {
         state.user = { ...state.user, ...address };
@@ -566,7 +732,6 @@ function finalizeOrderUI(order, address, navigate, updateAuthUI, toastMessage) {
 
 export async function placeOrder(paymentMethod, paymentId = null, navigate, updateAuthUI) {
     const address = getCheckoutAddress();
-
     try {
         const order = await api("/api/orders", {
             method: "POST",
@@ -580,18 +745,27 @@ export async function placeOrder(paymentMethod, paymentId = null, navigate, upda
         });
         finalizeOrderUI(order, address, navigate, updateAuthUI);
     } catch (err) {
+        showCheckoutErrorBanner(err.message || "Unable to place order. Please try again.");
         showToast(err.message);
+        setCheckoutSubmitBusy(false);
     }
 }
 
 export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
     e.preventDefault();
+    if (isSubmittingCheckout) return;
+    showCheckoutErrorBanner("");
     if (state.cart.length === 0) return showToast("Your cart is empty!");
+
+    const address = getCheckoutAddress();
+    if (!validateCheckoutAddress(address)) {
+        return;
+    }
 
     const method = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Razorpay";
 
     if (method === "Razorpay") {
-        const address = getCheckoutAddress();
+        setCheckoutSubmitBusy(true, "Initializing Razorpay...");
         let createRes;
         try {
             createRes = await api("/api/orders/razorpay/create", {
@@ -602,12 +776,19 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                 })
             });
         } catch (err) {
-            return showToast(err.message);
+            showCheckoutErrorBanner(err.message || "Unable to initialize Razorpay payment.");
+            showToast(err.message);
+            setCheckoutSubmitBusy(false);
+            return;
         }
 
         if (createRes.mode === "live") {
             if (typeof Razorpay === "undefined") {
-                return showToast("Razorpay Checkout script failed to load. Please refresh and try again.");
+                const msg = "Razorpay Checkout script failed to load. Please refresh and try again.";
+                showCheckoutErrorBanner(msg);
+                showToast(msg);
+                setCheckoutSubmitBusy(false);
+                return;
             }
 
             const options = {
@@ -618,6 +799,7 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                 name: "ShopEase",
                 description: `Order for ${state.cart.length} item(s)`,
                 handler: async function (response) {
+                    setCheckoutSubmitBusy(true, "Verifying Payment...");
                     try {
                         const order = await api("/api/orders/razorpay/verify", {
                             method: "POST",
@@ -638,7 +820,9 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                             `Payment verified! Order ${order.orderId} confirmed.`
                         );
                     } catch (err) {
+                        showCheckoutErrorBanner(err.message || "Payment verification failed.");
                         showToast(err.message);
+                        setCheckoutSubmitBusy(false);
                     }
                 },
                 prefill: {
@@ -649,6 +833,7 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                 theme: { color: "#642444" },
                 modal: {
                     ondismiss: function () {
+                        setCheckoutSubmitBusy(false);
                         showToast("Payment cancelled");
                     }
                 }
@@ -658,16 +843,22 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                 const rzp = new Razorpay(options);
                 rzp.on("payment.failed", function (resp) {
                     const desc = resp?.error?.description || "Payment failed. Please try again.";
+                    showCheckoutErrorBanner(desc);
                     showToast(desc);
+                    setCheckoutSubmitBusy(false);
                 });
                 rzp.open();
             } catch (err) {
-                showToast(err?.message || "Unable to open Razorpay Checkout");
+                const msg = err?.message || "Unable to open Razorpay Checkout";
+                showCheckoutErrorBanner(msg);
+                showToast(msg);
+                setCheckoutSubmitBusy(false);
             }
             return;
         }
 
         // Simulated demo fallback when server Razorpay keys are not configured
+        setCheckoutSubmitBusy(true, "Completing Demo Order...");
         try {
             const order = await api("/api/orders/razorpay/verify", {
                 method: "POST",
@@ -688,10 +879,13 @@ export async function handleCheckoutSubmit(e, navigate, updateAuthUI) {
                 `Simulated demo checkout complete! Order ${order.orderId} confirmed.`
             );
         } catch (err) {
+            showCheckoutErrorBanner(err.message || "Unable to complete checkout.");
             showToast(err.message);
+            setCheckoutSubmitBusy(false);
         }
         return;
     }
 
-    placeOrder(method, null, navigate, updateAuthUI);
+    setCheckoutSubmitBusy(true, "Placing Order...");
+    await placeOrder(method, null, navigate, updateAuthUI);
 }

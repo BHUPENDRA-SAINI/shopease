@@ -15,6 +15,7 @@ export function syncUrl(path, replace = false) {
 
 export function buildSearchUrl() {
     const params = new URLSearchParams();
+    if (state.storeSection === "minutes") params.set("store_section", "minutes");
     if (state.searchQuery) params.set("q", state.searchQuery);
     if (state.categories && state.categories.length > 0) {
         params.set("category", state.categories.join(","));
@@ -65,6 +66,11 @@ function syncSearchInputs(rawQuery, category) {
 
 export function hydrateFiltersFromSearch(search = window.location.search) {
     const params = new URLSearchParams(search);
+    const rawSection = (params.get("store_section") || "").trim().toLowerCase();
+    if (rawSection === "mall" || rawSection === "minutes") {
+        state.storeSection = rawSection;
+        try { localStorage.setItem("shopease_store_section", rawSection); } catch { /* ignore */ }
+    }
     const rawQuery = params.get("q") || "";
     state.searchQuery = rawQuery.trim();
     const rawCat = (params.get("category") || "").trim();

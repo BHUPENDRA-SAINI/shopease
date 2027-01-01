@@ -22,27 +22,31 @@ export function initVoiceSearch({ inputId = "search-input", buttonId = "voice-se
 
     btn.classList.remove("hidden");
 
-    const originalPlaceholder = input.getAttribute("placeholder") || "Search ShopEase...";
+    let savedPlaceholder = input.getAttribute("placeholder") || "Search ShopEase...";
     let recognition = null;
     let listening = false;
     let finalTranscript = "";
     let latestInterim = "";
 
     const setListeningUI = (active) => {
+        if (active && !listening) {
+            savedPlaceholder = input.getAttribute("placeholder") || savedPlaceholder;
+        }
         listening = active;
         btn.classList.toggle("is-listening", active);
         btn.setAttribute("aria-pressed", active ? "true" : "false");
         btn.setAttribute("title", active ? "Stop listening" : "Voice search");
-        input.setAttribute("placeholder", active ? "Listening..." : originalPlaceholder);
+        input.setAttribute("placeholder", active ? "Listening..." : savedPlaceholder);
     };
 
     const triggerSearch = (text) => {
         const cleaned = (text || "").trim();
         if (!cleaned) return;
         input.value = cleaned;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
         if (typeof onTranscript === "function") {
             onTranscript(cleaned);
+        } else {
+            input.dispatchEvent(new Event("input", { bubbles: true }));
         }
     };
 
