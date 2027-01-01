@@ -1,5 +1,6 @@
 export const config = {
     coupons: {},
+    publicCoupons: [],
     orderStages: ["Confirmed", "Packed", "Shipped", "Delivered"],
     freeShippingThreshold: 499,
     deliveryFee: 49,
@@ -177,7 +178,11 @@ export function getTotals() {
     if (state.coupon && config.coupons[state.coupon]) {
         const c = config.coupons[state.coupon];
         if (subtotal >= c.minOrder) {
-            discount = c.type === "percent" ? Math.round(subtotal * (c.value / 100)) : c.value;
+            discount = c.type === "percent" ? Math.round(subtotal * (c.value / 100)) : Math.round(c.value);
+            if (c.type === "percent" && c.maxDiscount != null && Number(c.maxDiscount) > 0) {
+                discount = Math.min(discount, Number(c.maxDiscount));
+            }
+            discount = Math.max(0, Math.min(subtotal, discount));
         }
     }
 

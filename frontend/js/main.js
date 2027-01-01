@@ -43,8 +43,10 @@ import {
     clearSearch,
     closeAdminModal,
     closeProductModal,
+    deleteAdminCoupon,
     deleteProduct,
     dismissAdminUploadError,
+    editAdminCoupon,
     fetchSearchResults,
     goToCarouselSlide,
     handleAddProduct,
@@ -75,8 +77,12 @@ import {
     toggleModalWishlist,
     rejectSellerApp,
     renderAdminDashboard,
+    resetAdminCouponForm,
     saveQuickEditProduct,
+    submitAdminCouponForm,
     suspendSellerAccount,
+    toggleAdminCouponField,
+    toggleAdminCouponForm,
     renderCategories,
     renderProducts,
     renderSearchDropdown,
@@ -117,15 +123,19 @@ import {
     addToCart,
     applyCoupon,
     applyCouponCode,
+    applyCouponFromModal,
     clearCheckoutFieldError,
     closeCartDrawer,
+    closeCouponsModal,
     handleCheckoutSubmit,
     openCartDrawer,
+    openCouponsModal,
     prefillCheckoutAddress,
     removeCoupon,
     removeFromCart,
     renderCartPage,
     renderCheckoutSummary,
+    syncPublicCoupons,
     togglePaymentFields,
     updateQty,
     updateRazorpayBanner
@@ -187,7 +197,6 @@ const scrollToProducts = () => scrollToProductsHelper(navigate);
 
 async function loadConfig() {
     const data = await api("/api/config");
-    config.coupons = data.coupons || {};
     config.orderStages = data.orderStages || config.orderStages;
     config.freeShippingThreshold = data.freeShippingThreshold ?? 499;
     config.deliveryFee = data.deliveryFee ?? 49;
@@ -199,6 +208,26 @@ async function loadConfig() {
     config.demoAdminEnabled = data.demoAdminEnabled !== false;
     config.flashSaleEnabled = Boolean(data.flash_sale_enabled);
     config.flashSaleEndsAt = data.flash_sale_ends_at || "";
+    if (Array.isArray(data.public_coupons)) {
+        syncPublicCoupons(data.public_coupons);
+    } else if (data.coupons && typeof data.coupons === "object") {
+        syncPublicCoupons(
+            Object.entries(data.coupons).map(([code, c]) => ({
+                code,
+                title: c.label || code,
+                description: "",
+                discount_type: c.type || "percent",
+                discount_value: c.value || 0,
+                min_order_amount: c.minOrder || 0,
+                max_discount: c.maxDiscount ?? null,
+                label: c.label || code,
+                is_active: true,
+                show_to_customers: true
+            }))
+        );
+    } else {
+        syncPublicCoupons([]);
+    }
     syncFlashTimer(config.flashSaleEnabled, config.flashSaleEndsAt);
     updateRazorpayBanner();
 }
@@ -336,7 +365,16 @@ Object.assign(window, {
     closeCartDrawer,
     applyCoupon,
     applyCouponCode,
+    applyCouponFromModal,
     clearCheckoutFieldError,
+    deleteAdminCoupon,
+    editAdminCoupon,
+    openCouponsModal,
+    closeCouponsModal,
+    resetAdminCouponForm,
+    submitAdminCouponForm,
+    toggleAdminCouponField,
+    toggleAdminCouponForm,
     removeCoupon,
     togglePaymentFields,
     updateRazorpayBanner,
@@ -480,6 +518,7 @@ document.addEventListener("keydown", (e) => {
         closeProductModal();
         closeAdminModal();
         closeCartDrawer();
+        closeCouponsModal();
         if (typeof closeReturnModal === "function") closeReturnModal();
         if (typeof closeSellerApplyModal === "function") closeSellerApplyModal();
     }

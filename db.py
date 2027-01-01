@@ -1591,6 +1591,48 @@ COMMON_INDEX_DDL = (
     "CREATE INDEX IF NOT EXISTS idx_return_requests_status ON return_requests (status)",
     "CREATE INDEX IF NOT EXISTS idx_seller_profiles_status ON seller_profiles (status)",
     "CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)",
+    # Coupons & promo visibility
+    "CREATE INDEX IF NOT EXISTS idx_orders_coupon_code ON orders (coupon_code)",
+    "CREATE INDEX IF NOT EXISTS idx_coupons_active_visible ON coupons (is_active, show_to_customers)",
+)
+
+SEED_COUPONS = (
+    {
+        "code": "SAVE10",
+        "title": "Save 10%",
+        "description": "Get 10% off your order with no minimum spend.",
+        "discount_type": "percent",
+        "discount_value": 10,
+        "min_order_amount": 0,
+        "max_discount": None,
+        "is_active": 1,
+        "show_to_customers": 1,
+        "expires_at": None,
+    },
+    {
+        "code": "WELCOME200",
+        "title": "Welcome ₹200 Off",
+        "description": "Flat ₹200 off orders of ₹999 or more.",
+        "discount_type": "flat",
+        "discount_value": 200,
+        "min_order_amount": 999,
+        "max_discount": None,
+        "is_active": 1,
+        "show_to_customers": 1,
+        "expires_at": None,
+    },
+    {
+        "code": "FLASH15",
+        "title": "Flash Sale 15% Off",
+        "description": "Limited-time 15% discount on orders of ₹1,499 or more.",
+        "discount_type": "percent",
+        "discount_value": 15,
+        "min_order_amount": 1499,
+        "max_discount": None,
+        "is_active": 1,
+        "show_to_customers": 1,
+        "expires_at": None,
+    },
 )
 
 
@@ -1851,6 +1893,24 @@ def _run_init_db(db):
             )
             """
         )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS coupons (
+                code TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                discount_type TEXT NOT NULL DEFAULT 'percent',
+                discount_value DOUBLE PRECISION NOT NULL,
+                min_order_amount INTEGER NOT NULL DEFAULT 0,
+                max_discount INTEGER,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                show_to_customers INTEGER NOT NULL DEFAULT 1,
+                expires_at TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
         for col_ddl in (
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'customer'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT",
@@ -2061,6 +2121,21 @@ def _run_init_db(db):
             CREATE TABLE IF NOT EXISTS site_settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS coupons (
+                code TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                discount_type TEXT NOT NULL DEFAULT 'percent',
+                discount_value REAL NOT NULL,
+                min_order_amount INTEGER NOT NULL DEFAULT 0,
+                max_discount INTEGER,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                show_to_customers INTEGER NOT NULL DEFAULT 1,
+                expires_at TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
             """
@@ -2314,6 +2389,34 @@ def _run_init_db(db):
                 (default_key, default_val),
             )
 
+    if not db.execute("SELECT key FROM site_settings WHERE key = ?", ("coupons_seeded",)).fetchone():
+        has_any_coupon = db.execute("SELECT code FROM coupons LIMIT 1").fetchone()
+        if not has_any_coupon:
+            for c in SEED_COUPONS:
+                db.execute(
+                    """
+                    INSERT INTO coupons
+                        (code, title, description, discount_type, discount_value, min_order_amount, max_discount, is_active, show_to_customers, expires_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        c["code"],
+                        c["title"],
+                        c["description"],
+                        c["discount_type"],
+                        c["discount_value"],
+                        c["min_order_amount"],
+                        c["max_discount"],
+                        c["is_active"],
+                        c["show_to_customers"],
+                        c["expires_at"],
+                    ),
+                )
+        db.execute(
+            "INSERT INTO site_settings (key, value) VALUES (?, ?)",
+            ("coupons_seeded", "true"),
+        )
+
     db.commit()
 
 
@@ -2358,6 +2461,128 @@ def get_flash_sale_state(db):
         return {"flash_sale_enabled": False, "flash_sale_ends_at": ""}
 
     return {"flash_sale_enabled": enabled, "flash_sale_ends_at": ends_at if enabled else ""}
+
+
+def is_coupon_expired(expires_at):
+    """Return True if expires_at ISO-8601 UTC timestamp is set and in the past."""
+    from datetime import datetime, timezone
+
+    raw = (str(expires_at).strip() if expires_at else "")
+    if not raw:
+        return False
+    try:
+        iso = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+        dt = datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) >= dt
+    except ValueError:
+        return False
+
+
+def format_coupon_label(row):
+    """Build a concise shopper-facing discount label for a coupon row."""
+    dtype = (row["discount_type"] or "percent").lower()
+    raw_val = float(row["discount_value"] or 0)
+    val_str = str(int(raw_val)) if raw_val.is_integer() else f"{raw_val:g}"
+    min_amt = int(row["min_order_amount"] or 0)
+    max_disc = row["max_discount"]
+    base = f"{val_str}% OFF" if dtype == "percent" else f"₹{val_str} OFF"
+    if min_amt > 0:
+        base += f" on ₹{min_amt:,}+"
+    if dtype == "percent" and max_disc is not None and int(max_disc) > 0:
+        base += f" (up to ₹{int(max_disc):,})"
+    return base
+
+
+def serialize_coupon(row, redemptions=None):
+    """Serialize a coupons table row into a consistent JSON-friendly dict."""
+    if not row:
+        return None
+    keys = row.keys()
+    raw_val = float(row["discount_value"] or 0)
+    discount_value = int(raw_val) if raw_val.is_integer() else round(raw_val, 2)
+    expires_at = (str(row["expires_at"]).strip() if "expires_at" in keys and row["expires_at"] else "") or None
+    data = {
+        "code": row["code"],
+        "title": row["title"] or row["code"],
+        "description": row["description"] or "",
+        "discount_type": (row["discount_type"] or "percent").lower(),
+        "discount_value": discount_value,
+        "min_order_amount": int(row["min_order_amount"] or 0),
+        "max_discount": int(row["max_discount"]) if ("max_discount" in keys and row["max_discount"] is not None) else None,
+        "is_active": bool(row["is_active"]),
+        "show_to_customers": bool(row["show_to_customers"]),
+        "expires_at": expires_at,
+        "is_expired": is_coupon_expired(expires_at),
+        "label": format_coupon_label(row),
+        "created_at": str(row["created_at"]) if "created_at" in keys and row["created_at"] else "",
+        "updated_at": str(row["updated_at"]) if "updated_at" in keys and row["updated_at"] else "",
+    }
+    if redemptions is not None:
+        data["redemptions"] = int(redemptions)
+    return data
+
+
+def get_public_coupons(db):
+    """Return active, visible, non-expired coupons for storefront display."""
+    rows = db.execute(
+        """
+        SELECT *
+        FROM coupons
+        WHERE is_active = 1 AND show_to_customers = 1
+        ORDER BY CASE WHEN code = 'FLASH15' THEN 0 WHEN code = 'SAVE10' THEN 1 ELSE 2 END, code ASC
+        """
+    ).fetchall()
+    return [serialize_coupon(r) for r in rows if not is_coupon_expired(r["expires_at"])]
+
+
+def get_public_coupons_map(public_coupons):
+    """Convert serialized public coupons list into legacy /api/config['coupons'] dict."""
+    return {
+        c["code"]: {
+            "type": c["discount_type"],
+            "value": c["discount_value"],
+            "minOrder": c["min_order_amount"],
+            "maxDiscount": c["max_discount"],
+            "label": c["label"],
+        }
+        for c in public_coupons
+    }
+
+
+def evaluate_coupon(db, coupon_code, subtotal):
+    """Validate and compute discount for a coupon code against subtotal.
+
+    Returns (discount_amount, applied_code, error_message).
+    """
+    code = (coupon_code or "").strip().upper()
+    if not code:
+        return 0, "", None
+
+    row = db.execute("SELECT * FROM coupons WHERE UPPER(code) = ?", (code,)).fetchone()
+    if not row:
+        return 0, "", f"Coupon code '{code}' is invalid."
+    if not bool(row["is_active"]):
+        return 0, "", f"Coupon '{code}' is currently disabled."
+    if is_coupon_expired(row["expires_at"]):
+        return 0, "", f"Coupon '{code}' has expired."
+
+    min_order = int(row["min_order_amount"] or 0)
+    if subtotal < min_order:
+        return 0, "", f"Coupon '{code}' requires a minimum order of ₹{min_order:,}."
+
+    dtype = (row["discount_type"] or "percent").lower()
+    dval = float(row["discount_value"] or 0)
+    if dtype == "percent":
+        discount = round(subtotal * (dval / 100.0))
+        max_disc = row["max_discount"]
+        if max_disc is not None and int(max_disc) > 0:
+            discount = min(discount, int(max_disc))
+    else:
+        discount = int(round(dval))
+    discount = max(0, min(int(subtotal), int(discount)))
+    return discount, row["code"], None
 
 
 def serialize_user(row):
