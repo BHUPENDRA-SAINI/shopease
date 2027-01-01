@@ -12,7 +12,7 @@ rejected, or suspended sellers' products never leak into results or facets.
 """
 
 import math
-from db import get_seller_store_map, serialize_product, serialize_review
+from db import serialize_product, serialize_review
 
 MAX_SQLITE_TOKENS = 6
 ALLOWED_SORTS = frozenset(
@@ -646,15 +646,7 @@ def execute_product_search(db, filters, current_user=None):
                 serialize_review(r, current_user=current_user)
             )
 
-    store_map = get_seller_store_map(db)
-    items = [
-        serialize_product(
-            p,
-            reviews_by_product.get(p["id"], []),
-            seller_store_name=store_map.get(p["seller_id"]) if "seller_id" in p.keys() else None,
-        )
-        for p in rows
-    ]
+    items = [serialize_product(p, reviews_by_product.get(p["id"], [])) for p in rows]
 
     facets = _compute_facets(db, filters)
 

@@ -8,7 +8,6 @@ from config import get_cloudinary_config, is_production_env
 from db import (
     MINUTES_CATEGORIES,
     get_db,
-    get_seller_store_map,
     normalize_product_images,
     serialize_product,
     serialize_review,
@@ -211,17 +210,49 @@ def _score_product_match(product, tokens, raw_q_lower):
     return score
 
 
-def _fetch_products_with_reviews(db, raw_q="", store_section=""):
-    """Load products with seller store names and reviews, using Postgres FTS ranking when applicable."""
+def _parse_strict_int(value):
+    """Parse an integer strictly (rejecting booleans, floats, and non-integer strings)."""
+    if isinstance(value, bool) or isinstance(value, float) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            return int(stripped)
+        except ValueError:
+            return None
+    return None
+
+
+def _get_json_dict():
+    """Return request JSON as dict, {} if empty/None, or None if non-dict JSON."""
+    raw = request.get_json(silent=True)
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        return None
+    return raw
+
+
+def _fetch_products_with_reviews(db, raw_q="", store_section="", seller_id=None):
+    """Load products with seller store names (via JOIN) and batched reviews."""
     section = store_section if store_section in VALID_STORE_SECTIONS else ""
     pg_scores = {}
     if raw_q and db.is_postgres:
         like_pat = f"%{raw_q}%"
         prefix_pat = f"{raw_q}%"
-        section_clause = " AND p.store_section = ?" if section else ""
+        extra_clauses = []
         params = [raw_q, prefix_pat, like_pat, raw_q, like_pat, like_pat, like_pat, like_pat, like_pat]
         if section:
+            extra_clauses.append("p.store_section = ?")
             params.append(section)
+        if seller_id is not None:
+            extra_clauses.append("p.seller_id = ?")
+            params.append(seller_id)
+        extra_sql = (" AND " + " AND ".join(extra_clauses)) if extra_clauses else ""
         rows = db.execute(
             f"""
             SELECT p.*,
@@ -247,38 +278,52 @@ def _fetch_products_with_reviews(db, raw_q="", store_section=""):
                 OR p.description ILIKE ?
                 OR p.brand ILIKE ?
                 OR COALESCE(sp.store_name, 'ShopEase Official') ILIKE ?
-            ){section_clause}
+            ){extra_sql}
             ORDER BY fts_score DESC, p.is_custom DESC, p.id ASC
             """,
             tuple(params),
         ).fetchall()
         for r in rows:
             pg_scores[r["id"]] = float(r["fts_score"] or 0.0)
-    elif section:
-        rows = db.execute(
-            "SELECT * FROM products WHERE store_section = ? ORDER BY is_custom DESC, id ASC",
-            (section,),
-        ).fetchall()
     else:
-        rows = db.execute("SELECT * FROM products ORDER BY is_custom DESC, id ASC").fetchall()
+        where_clauses = []
+        params = []
+        if section:
+            where_clauses.append("p.store_section = ?")
+            params.append(section)
+        if seller_id is not None:
+            where_clauses.append("p.seller_id = ?")
+            params.append(seller_id)
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        rows = db.execute(
+            f"""
+            SELECT p.*, sp.store_name AS seller_store_name
+            FROM products p
+            LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+            {where_sql}
+            ORDER BY p.is_custom DESC, p.id ASC
+            """,
+            tuple(params),
+        ).fetchall()
 
-    review_rows = db.execute("SELECT * FROM reviews ORDER BY created_at DESC, id DESC").fetchall()
-    current_user = get_current_user()
     reviews_by_product = {}
-    for r in review_rows:
-        reviews_by_product.setdefault(r["product_id"], []).append(
-            serialize_review(r, current_user=current_user)
-        )
+    if rows:
+        product_ids = [r["id"] for r in rows]
+        if len(product_ids) <= 500:
+            ph = ", ".join("?" for _ in product_ids)
+            review_rows = db.execute(
+                f"SELECT * FROM reviews WHERE product_id IN ({ph}) ORDER BY created_at DESC, id DESC",
+                tuple(product_ids),
+            ).fetchall()
+        else:
+            review_rows = db.execute("SELECT * FROM reviews ORDER BY created_at DESC, id DESC").fetchall()
+        current_user = get_current_user()
+        for r in review_rows:
+            reviews_by_product.setdefault(r["product_id"], []).append(
+                serialize_review(r, current_user=current_user)
+            )
 
-    store_map = get_seller_store_map(db)
-    items = [
-        serialize_product(
-            p,
-            reviews_by_product.get(p["id"], []),
-            seller_store_name=store_map.get(p["seller_id"]) if "seller_id" in p.keys() else None,
-        )
-        for p in rows
-    ]
+    items = [serialize_product(p, reviews_by_product.get(p["id"], [])) for p in rows]
     return items, pg_scores
 
 
@@ -328,15 +373,26 @@ def product_facets():
     store_section = _parse_store_section_filter(request.args.get("store_section"))
     if store_section:
         rows = db.execute(
-            "SELECT category, price, seller_id FROM products WHERE store_section = ?",
+            """
+            SELECT p.category, p.price, p.seller_id, sp.store_name AS seller_store_name
+            FROM products p
+            LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+            WHERE p.store_section = ?
+            """,
             (store_section,),
         ).fetchall()
     else:
-        rows = db.execute("SELECT category, price, seller_id FROM products").fetchall()
-    store_map = get_seller_store_map(db)
+        rows = db.execute(
+            """
+            SELECT p.category, p.price, p.seller_id, sp.store_name AS seller_store_name
+            FROM products p
+            LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+            """
+        ).fetchall()
 
     cat_counts = {}
     seller_counts = {}
+    store_map = {}
     prices = []
     for r in rows:
         cat = r["category"] or "Uncategorized"
@@ -345,6 +401,8 @@ def product_facets():
         sid = r["seller_id"] if "seller_id" in r.keys() else None
         if sid is not None:
             seller_counts[sid] = seller_counts.get(sid, 0) + 1
+            if sid not in store_map and r["seller_store_name"]:
+                store_map[sid] = r["seller_store_name"]
 
     categories = [{"name": name, "count": count} for name, count in sorted(cat_counts.items())]
     sellers = [
@@ -444,15 +502,7 @@ def _execute_section_product_search(db, filters, store_section, current_user=Non
                 serialize_review(r, current_user=current_user)
             )
 
-    store_map = get_seller_store_map(db)
-    items = [
-        serialize_product(
-            p,
-            reviews_by_product.get(p["id"], []),
-            seller_store_name=store_map.get(p["seller_id"]) if "seller_id" in p.keys() else None,
-        )
-        for p in rows
-    ]
+    items = [serialize_product(p, reviews_by_product.get(p["id"], [])) for p in rows]
 
     # Disjunctive category facets scoped to store_section
     all_cat_rows = db.execute(
@@ -601,14 +651,32 @@ def list_products():
     db = get_db()
     raw_q = (request.args.get("q") or "").strip()
     store_section = _parse_store_section_filter(request.args.get("store_section"))
-    items, pg_scores = _fetch_products_with_reviews(db, raw_q=raw_q, store_section=store_section)
 
+    seller_id_filter = None
     if (request.args.get("mine") or "").strip() == "1":
         user = get_current_user()
         if not user:
             return jsonify({"error": "Authentication required"}), 401
         if (user["role"] or "customer") != "admin":
-            items = [p for p in items if p.get("seller_id") == user["id"]]
+            seller_id_filter = user["id"]
+
+    raw_seller_id = (request.args.get("seller_id") or "").strip()
+    parsed_seller_id = None
+    if raw_seller_id:
+        try:
+            parsed_seller_id = int(raw_seller_id)
+        except ValueError:
+            parsed_seller_id = None
+
+    if parsed_seller_id is not None and seller_id_filter is None:
+        seller_id_filter = parsed_seller_id
+
+    items, pg_scores = _fetch_products_with_reviews(
+        db, raw_q=raw_q, store_section=store_section, seller_id=seller_id_filter
+    )
+
+    if parsed_seller_id is not None:
+        items = [p for p in items if p.get("seller_id") == parsed_seller_id]
 
     scores_by_id = {}
     if raw_q:
@@ -702,28 +770,36 @@ def list_products():
 @require_seller_or_admin
 def create_product():
     user = get_current_user()
-    data = request.get_json(silent=True) or {}
-    name = (data.get("name") or "").strip()
-    category = (data.get("category") or DEFAULT_PRODUCT_CATEGORY).strip()
-    description = (data.get("description") or "").strip()
-    brand = (data.get("brand") or "Independent").strip() or "Independent"
-    tags = (data.get("tags") or category).strip() or category
-    try:
-        delivery_days = max(1, min(7, int(data.get("delivery_days", 3))))
-    except (TypeError, ValueError):
-        delivery_days = 3
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    name = str(data.get("name") or "").strip()
+    category = str(data.get("category") or DEFAULT_PRODUCT_CATEGORY).strip()
+    description = str(data.get("description") or "").strip()
+    brand = str(data.get("brand") or "Independent").strip() or "Independent"
+    tags = str(data.get("tags") or category).strip() or category
+    parsed_delivery = _parse_strict_int(data.get("delivery_days", 3))
+    delivery_days = max(1, min(7, parsed_delivery)) if parsed_delivery is not None else 3
 
-    try:
-        price = int(data.get("price", 0))
-        mrp = max(price, int(data.get("mrp", price)))
-    except (TypeError, ValueError):
+    price = _parse_strict_int(data.get("price", 0))
+    if price is None:
         return jsonify({"error": "Invalid price or MRP"}), 400
+    if "mrp" in data and data.get("mrp") not in (None, ""):
+        parsed_mrp = _parse_strict_int(data.get("mrp"))
+        if parsed_mrp is None:
+            return jsonify({"error": "Invalid price or MRP"}), 400
+        mrp = max(price, parsed_mrp)
+    else:
+        mrp = price
 
     raw_stock = data.get("stock", 15)
-    try:
-        stock = 15 if raw_stock in (None, "") else max(0, int(raw_stock))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Invalid stock quantity"}), 400
+    if raw_stock in (None, ""):
+        stock = 15
+    else:
+        parsed_stock = _parse_strict_int(raw_stock)
+        if parsed_stock is None:
+            return jsonify({"error": "Invalid stock quantity"}), 400
+        stock = max(0, parsed_stock)
 
     if not name or not description or price < 1:
         return jsonify({"error": "Name, description, and a valid price are required"}), 400
@@ -792,9 +868,16 @@ def create_product():
     )
     new_id = cur.fetchone()["id"]
     db.commit()
-    new_row = db.execute("SELECT * FROM products WHERE id = ?", (new_id,)).fetchone()
-    store_map = get_seller_store_map(db)
-    return jsonify(serialize_product(new_row, [], seller_store_name=store_map.get(user["id"]))), 201
+    new_row = db.execute(
+        """
+        SELECT p.*, sp.store_name AS seller_store_name
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        WHERE p.id = ?
+        """,
+        (new_id,),
+    ).fetchone()
+    return jsonify(serialize_product(new_row, [])), 201
 
 
 @products_bp.route("/<int:product_id>", methods=["PUT", "PATCH"])
@@ -809,26 +892,38 @@ def update_product(product_id):
     if (user["role"] or "customer") != "admin" and existing_seller_id != user["id"]:
         return jsonify({"error": "You can only edit your own products"}), 403
 
-    data = request.get_json(silent=True) or {}
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
     name = (data.get("name") if "name" in data else existing["name"])
-    name = (name or "").strip()
-    category = ((data.get("category") if "category" in data else existing["category"]) or DEFAULT_PRODUCT_CATEGORY).strip()
-    brand = ((data.get("brand") if "brand" in data else existing["brand"]) or "Independent").strip()
-    description = ((data.get("description") if "description" in data else existing["description"]) or "").strip()
-    tags = ((data.get("tags") if "tags" in data else existing["tags"]) or category).strip()
+    name = str(name or "").strip()
+    category = str((data.get("category") if "category" in data else existing["category"]) or DEFAULT_PRODUCT_CATEGORY).strip()
+    brand = str((data.get("brand") if "brand" in data else existing["brand"]) or "Independent").strip()
+    description = str((data.get("description") if "description" in data else existing["description"]) or "").strip()
+    tags = str((data.get("tags") if "tags" in data else existing["tags"]) or category).strip()
 
-    try:
-        price = int(data.get("price", existing["price"]))
-        mrp = max(price, int(data.get("mrp", existing["mrp"])))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Invalid price or MRP"}), 400
+    if "price" in data:
+        price = _parse_strict_int(data.get("price"))
+        if price is None:
+            return jsonify({"error": "Invalid price or MRP"}), 400
+    else:
+        price = int(existing["price"])
+    if "mrp" in data and data.get("mrp") not in (None, ""):
+        parsed_mrp = _parse_strict_int(data.get("mrp"))
+        if parsed_mrp is None:
+            return jsonify({"error": "Invalid price or MRP"}), 400
+        mrp = max(price, parsed_mrp)
+    else:
+        mrp = max(price, int(existing["mrp"]))
 
     existing_stock = existing["stock"] if "stock" in existing.keys() and existing["stock"] is not None else 15
     raw_stock = data.get("stock", existing_stock)
-    try:
-        stock = existing_stock if raw_stock in (None, "") else int(raw_stock)
-    except (TypeError, ValueError):
-        return jsonify({"error": "Invalid stock quantity"}), 400
+    if raw_stock in (None, ""):
+        stock = existing_stock
+    else:
+        stock = _parse_strict_int(raw_stock)
+        if stock is None:
+            return jsonify({"error": "Invalid stock quantity"}), 400
 
     if stock < 0:
         return jsonify({"error": "Stock cannot be negative"}), 400
@@ -915,17 +1010,18 @@ def update_product(product_id):
     )
     db.commit()
 
-    updated = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    updated = db.execute(
+        """
+        SELECT p.*, sp.store_name AS seller_store_name
+        FROM products p
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
+        WHERE p.id = ?
+        """,
+        (product_id,),
+    ).fetchone()
     review_rows = db.execute("SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC, id DESC", (product_id,)).fetchall()
     reviews_list = [serialize_review(r, current_user=user) for r in review_rows]
-    store_map = get_seller_store_map(db)
-    return jsonify(
-        serialize_product(
-            updated,
-            reviews_list,
-            seller_store_name=store_map.get(updated["seller_id"]) if "seller_id" in updated.keys() else None,
-        )
-    )
+    return jsonify(serialize_product(updated, reviews_list))
 
 
 @products_bp.route("/<int:product_id>", methods=["DELETE"])

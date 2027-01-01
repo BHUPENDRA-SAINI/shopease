@@ -1,16 +1,36 @@
 import json
 from flask import Blueprint, jsonify, request
 from auth_utils import get_current_user, require_auth
-from db import get_db, get_seller_store_map
+from db import get_db
 
 cart_bp = Blueprint("cart", __name__, url_prefix="/api/cart")
 
 
-def _parse_positive_int(value, default=0):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
+def _parse_strict_int(value):
+    """Parse an integer strictly (rejecting booleans, floats, and non-integer strings)."""
+    if isinstance(value, bool) or isinstance(value, float) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            return int(stripped)
+        except ValueError:
+            return None
+    return None
+
+
+def _get_json_dict():
+    """Return request JSON as dict, {} if body is empty/None, or None if non-dict JSON."""
+    raw = request.get_json(silent=True)
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        return None
+    return raw
 
 
 def _normalize_variant_key(item_data):
@@ -37,15 +57,27 @@ def _available_stock(product_row):
     return int(product_row["stock"]) if "stock" in keys and product_row["stock"] is not None else 15
 
 
-def _upsert_cart_row(db, user_id, product_id, variant_key, quantity):
-    existing = db.execute(
-        "SELECT id FROM cart_items WHERE user_id = ? AND product_id = ? AND variant_key = ?",
-        (user_id, product_id, variant_key),
-    ).fetchone()
-    if existing:
+def _upsert_cart_row(db, user_id, product_id, variant_key, quantity, existing_id=None):
+    """Insert or update a cart row, skipping lookup SELECT when existing_id is supplied.
+
+    Pass existing_id=False when known absent, an integer id when known present,
+    or None to look up the row first.
+    """
+    if existing_id is None:
+        existing = db.execute(
+            "SELECT id FROM cart_items WHERE user_id = ? AND product_id = ? AND variant_key = ?",
+            (user_id, product_id, variant_key),
+        ).fetchone()
+        target_id = existing["id"] if existing else None
+    elif existing_id is False:
+        target_id = None
+    else:
+        target_id = existing_id
+
+    if target_id is not None:
         db.execute(
             "UPDATE cart_items SET quantity = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            (quantity, existing["id"]),
+            (quantity, target_id),
         )
     else:
         db.execute(
@@ -58,30 +90,32 @@ def _upsert_cart_row(db, user_id, product_id, variant_key, quantity):
 
 
 def _load_and_reconcile_cart(db, user_id):
-    """Fetch user's cart joined with live product data, pruning dead/OOS items and clamping to stock."""
+    """Fetch user's cart joined with live product & seller data, pruning dead/OOS items and clamping to stock."""
     rows = db.execute(
         """
         SELECT ci.id AS cart_item_id, ci.product_id, ci.variant_key, ci.quantity,
                p.id AS live_product_id, p.name, p.category, p.price, p.mrp, p.stock,
-               p.variants_json, p.image, p.fallback, p.seller_id
+               p.variants_json, p.image, p.fallback, p.seller_id,
+               sp.store_name AS seller_store_name
         FROM cart_items ci
         LEFT JOIN products p ON p.id = ci.product_id
+        LEFT JOIN seller_profiles sp ON sp.user_id = p.seller_id
         WHERE ci.user_id = ?
         ORDER BY ci.id ASC
         """,
         (user_id,),
     ).fetchall()
 
-    store_map = get_seller_store_map(db)
     remaining_by_product = {}
     items = []
+    delete_ids = []
     adjusted = False
     dirty = False
 
     for r in rows:
         cart_item_id = r["cart_item_id"]
         if r["live_product_id"] is None:
-            db.execute("DELETE FROM cart_items WHERE id = ?", (cart_item_id,))
+            delete_ids.append(cart_item_id)
             adjusted = True
             dirty = True
             continue
@@ -94,7 +128,7 @@ def _load_and_reconcile_cart(db, user_id):
         allowed = remaining_by_product[pid]
         requested_qty = int(r["quantity"] or 0)
         if allowed <= 0 or requested_qty <= 0:
-            db.execute("DELETE FROM cart_items WHERE id = ?", (cart_item_id,))
+            delete_ids.append(cart_item_id)
             adjusted = True
             dirty = True
             continue
@@ -119,7 +153,7 @@ def _load_and_reconcile_cart(db, user_id):
 
         variant_key = r["variant_key"] or ""
         display_variant = _resolve_variant_display(variant_key, variants)
-        store_name = store_map.get(r["seller_id"]) or "ShopEase Official"
+        store_name = r["seller_store_name"] or "ShopEase Official"
 
         items.append(
             {
@@ -143,6 +177,9 @@ def _load_and_reconcile_cart(db, user_id):
             }
         )
 
+    if delete_ids:
+        placeholders = ", ".join("?" for _ in delete_ids)
+        db.execute(f"DELETE FROM cart_items WHERE id IN ({placeholders})", tuple(delete_ids))
     if dirty:
         db.commit()
 
@@ -162,13 +199,21 @@ def get_cart():
 @require_auth
 def add_or_increment_cart_item():
     user = get_current_user()
-    data = request.get_json(silent=True) or {}
-    product_id = _parse_positive_int(data.get("product_id") if "product_id" in data else data.get("id"))
-    quantity = _parse_positive_int(data.get("quantity") if "quantity" in data else data.get("qty", 1), default=1)
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    raw_pid = data.get("product_id") if "product_id" in data else data.get("id")
+    product_id = _parse_strict_int(raw_pid)
+    if "quantity" in data:
+        quantity = _parse_strict_int(data.get("quantity"))
+    elif "qty" in data:
+        quantity = _parse_strict_int(data.get("qty"))
+    else:
+        quantity = 1
     variant_key = _normalize_variant_key(data)
 
-    if product_id <= 0 or quantity <= 0:
-        return jsonify({"error": "Valid product_id and positive quantity are required"}), 400
+    if product_id is None or product_id <= 0 or quantity is None or quantity <= 0:
+        return jsonify({"error": "Valid product_id and positive integer quantity are required"}), 400
 
     db = get_db()
     product = _get_live_product(db, product_id)
@@ -184,9 +229,9 @@ def add_or_increment_cart_item():
         (user["id"], product_id),
     ).fetchall()
     other_qty = sum(int(r["quantity"] or 0) for r in existing_rows if (r["variant_key"] or "") != variant_key)
-    current_qty = next(
-        (int(r["quantity"] or 0) for r in existing_rows if (r["variant_key"] or "") == variant_key), 0
-    )
+    current_row = next((r for r in existing_rows if (r["variant_key"] or "") == variant_key), None)
+    current_qty = int(current_row["quantity"] or 0) if current_row else 0
+    existing_id = current_row["id"] if current_row else False
 
     max_for_variant = max(0, available - other_qty)
     if max_for_variant <= 0:
@@ -196,7 +241,7 @@ def add_or_increment_cart_item():
     final_qty = min(requested_total, max_for_variant)
     adjusted = final_qty != requested_total
 
-    _upsert_cart_row(db, user["id"], product_id, variant_key, final_qty)
+    _upsert_cart_row(db, user["id"], product_id, variant_key, final_qty, existing_id=existing_id)
     db.commit()
 
     items, reconciled_adjusted = _load_and_reconcile_cart(db, user["id"])
@@ -207,13 +252,21 @@ def add_or_increment_cart_item():
 @require_auth
 def set_cart_item_quantity():
     user = get_current_user()
-    data = request.get_json(silent=True) or {}
-    product_id = _parse_positive_int(data.get("product_id") if "product_id" in data else data.get("id"))
-    quantity = _parse_positive_int(data.get("quantity") if "quantity" in data else data.get("qty", 0), default=-1)
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    raw_pid = data.get("product_id") if "product_id" in data else data.get("id")
+    product_id = _parse_strict_int(raw_pid)
+    if "quantity" in data:
+        quantity = _parse_strict_int(data.get("quantity"))
+    elif "qty" in data:
+        quantity = _parse_strict_int(data.get("qty"))
+    else:
+        quantity = None
     variant_key = _normalize_variant_key(data)
 
-    if product_id <= 0 or quantity < 0:
-        return jsonify({"error": "Valid product_id and non-negative quantity are required"}), 400
+    if product_id is None or product_id <= 0 or quantity is None or quantity < 0:
+        return jsonify({"error": "Valid product_id and non-negative integer quantity are required"}), 400
 
     db = get_db()
     if quantity == 0:
@@ -236,10 +289,12 @@ def set_cart_item_quantity():
 
     available = max(0, _available_stock(product))
     existing_rows = db.execute(
-        "SELECT variant_key, quantity FROM cart_items WHERE user_id = ? AND product_id = ?",
+        "SELECT id, variant_key, quantity FROM cart_items WHERE user_id = ? AND product_id = ?",
         (user["id"], product_id),
     ).fetchall()
     other_qty = sum(int(r["quantity"] or 0) for r in existing_rows if (r["variant_key"] or "") != variant_key)
+    current_row = next((r for r in existing_rows if (r["variant_key"] or "") == variant_key), None)
+    existing_id = current_row["id"] if current_row else False
     max_for_variant = max(0, available - other_qty)
 
     if max_for_variant <= 0:
@@ -253,7 +308,7 @@ def set_cart_item_quantity():
 
     final_qty = min(quantity, max_for_variant)
     adjusted = final_qty != quantity
-    _upsert_cart_row(db, user["id"], product_id, variant_key, final_qty)
+    _upsert_cart_row(db, user["id"], product_id, variant_key, final_qty, existing_id=existing_id)
     db.commit()
 
     items, reconciled_adjusted = _load_and_reconcile_cart(db, user["id"])
@@ -295,8 +350,12 @@ def clear_cart():
 @require_auth
 def merge_guest_cart():
     user = get_current_user()
-    data = request.get_json(silent=True) or {}
-    guest_items = data.get("items") or []
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"error": "Invalid JSON body"}), 400
+    guest_items = data.get("items")
+    if guest_items is None:
+        guest_items = []
     if not isinstance(guest_items, list):
         return jsonify({"error": "items must be a list"}), 400
 
@@ -307,27 +366,44 @@ def merge_guest_cart():
         (user["id"],),
     ).fetchall()
     combined = {}
+    existing_id_by_key = {}
     for r in existing_rows:
         key = (r["product_id"], r["variant_key"] or "")
         combined[key] = int(r["quantity"] or 0)
+        existing_id_by_key[key] = r["id"]
 
-    merged_count = 0
+    # Batch-fetch all candidate products in a single query to avoid N+1 lookups
+    candidate_pids = set()
+    parsed_entries = []
     adjusted = False
-    touched_keys = []
-
     for entry in guest_items:
         if not isinstance(entry, dict):
             adjusted = True
             continue
-        pid = _parse_positive_int(entry.get("product_id") if "product_id" in entry else entry.get("id"))
-        qty = _parse_positive_int(entry.get("quantity") if "quantity" in entry else entry.get("qty", 0))
+        pid = _parse_strict_int(entry.get("product_id") if "product_id" in entry else entry.get("id"))
+        qty = _parse_strict_int(entry.get("quantity") if "quantity" in entry else entry.get("qty"))
         variant_key = _normalize_variant_key(entry)
-
-        if pid <= 0 or qty <= 0:
+        if pid is None or pid <= 0 or qty is None or qty <= 0:
             adjusted = True
             continue
+        candidate_pids.add(pid)
+        parsed_entries.append((pid, qty, variant_key))
 
-        product = _get_live_product(db, pid)
+    products_by_id = {}
+    if candidate_pids:
+        pid_list = sorted(candidate_pids)
+        placeholders = ", ".join("?" for _ in pid_list)
+        prod_rows = db.execute(
+            f"SELECT id, stock FROM products WHERE id IN ({placeholders})",
+            tuple(pid_list),
+        ).fetchall()
+        products_by_id = {r["id"]: r for r in prod_rows}
+
+    merged_count = 0
+    touched_keys = []
+
+    for pid, qty, variant_key in parsed_entries:
+        product = products_by_id.get(pid)
         if not product:
             adjusted = True
             continue
@@ -356,7 +432,8 @@ def merge_guest_cart():
         merged_count += 1
 
     for (pid, variant_key) in touched_keys:
-        _upsert_cart_row(db, user["id"], pid, variant_key, combined[(pid, variant_key)])
+        existing_id = existing_id_by_key.get((pid, variant_key), False)
+        _upsert_cart_row(db, user["id"], pid, variant_key, combined[(pid, variant_key)], existing_id=existing_id)
 
     db.commit()
     items, reconciled_adjusted = _load_and_reconcile_cart(db, user["id"])

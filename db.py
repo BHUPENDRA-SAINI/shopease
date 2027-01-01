@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import time
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
 from config import BASE_DIR, get_admin_seed_config, is_demo_admin_enabled
@@ -23,6 +24,14 @@ class DatabaseConnection:
     def __init__(self, conn, is_postgres=False):
         self._conn = conn
         self.is_postgres = bool(is_postgres)
+        self._closed = False
+
+    def is_closed(self):
+        if self._closed:
+            return True
+        if self.is_postgres:
+            return bool(getattr(self._conn, "closed", False) or getattr(self._conn, "broken", False))
+        return False
 
     def execute(self, sql, params=None):
         if self.is_postgres:
@@ -39,10 +48,24 @@ class DatabaseConnection:
         return self._conn.commit()
 
     def rollback(self):
-        return self._conn.rollback()
+        if self.is_closed():
+            return None
+        try:
+            return self._conn.rollback()
+        except Exception:
+            return None
 
     def close(self):
-        return self._conn.close()
+        if self._closed:
+            return None
+        self._closed = True
+        close_fn = getattr(self._conn, "close", None)
+        if close_fn is None:
+            return None
+        try:
+            return close_fn()
+        except Exception:
+            return None
 
 MALL_CATEGORIES = (
     "Electronics",
@@ -1538,21 +1561,71 @@ SEED_PRODUCTS = [
 ]
 
 
+PG_CONNECT_TIMEOUT = 10
+SQLITE_CONNECT_TIMEOUT = 10
+
+COMMON_INDEX_DDL = (
+    # Products
+    "CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)",
+    "CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)",
+    "CREATE INDEX IF NOT EXISTS idx_products_store_section ON products (store_section)",
+    "CREATE INDEX IF NOT EXISTS idx_products_seller_id ON products (seller_id)",
+    "CREATE INDEX IF NOT EXISTS idx_products_section_category ON products (store_section, category)",
+    # Orders
+    "CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_user_created ON orders (user_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_orders_razorpay_order_id ON orders (razorpay_order_id)",
+    # Cart items
+    "CREATE INDEX IF NOT EXISTS idx_cart_items_user_id ON cart_items (user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_cart_items_product_id ON cart_items (product_id)",
+    "CREATE INDEX IF NOT EXISTS idx_cart_items_user_product ON cart_items (user_id, product_id)",
+    # Reviews
+    "CREATE INDEX IF NOT EXISTS idx_reviews_product_id ON reviews (product_id)",
+    "CREATE INDEX IF NOT EXISTS idx_reviews_user_id ON reviews (user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_reviews_product_created ON reviews (product_id, created_at)",
+    # Returns & sellers & users
+    "CREATE INDEX IF NOT EXISTS idx_return_requests_order_id ON return_requests (order_id)",
+    "CREATE INDEX IF NOT EXISTS idx_return_requests_user_id ON return_requests (user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_return_requests_status ON return_requests (status)",
+    "CREATE INDEX IF NOT EXISTS idx_seller_profiles_status ON seller_profiles (status)",
+    "CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)",
+)
+
+
 def _connect(db_path=None, database_url=None):
     if database_url:
         if psycopg is None:
             raise RuntimeError("psycopg is required when DATABASE_URL is set.")
-        conn = psycopg.connect(database_url, row_factory=dict_row, prepare_threshold=None)
+        connect_kwargs = {
+            "row_factory": dict_row,
+            "prepare_threshold": None,
+            "connect_timeout": PG_CONNECT_TIMEOUT,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        }
+        try:
+            conn = psycopg.connect(database_url, **connect_kwargs)
+        except psycopg.OperationalError:
+            # Single bounded retry for Neon serverless cold-start / idle wake-up drops.
+            time.sleep(0.5)
+            conn = psycopg.connect(database_url, **connect_kwargs)
         return DatabaseConnection(conn, is_postgres=True)
     target_path = db_path or DEFAULT_DB_PATH
-    conn = sqlite3.connect(target_path)
+    conn = sqlite3.connect(target_path, timeout=SQLITE_CONNECT_TIMEOUT)
     conn.row_factory = sqlite3.Row
     return DatabaseConnection(conn, is_postgres=False)
 
 
 def get_db():
-    """Return a per-request database connection."""
-    if "db" not in g:
+    """Return a per-request database connection, reconnecting if stale or closed."""
+    db = g.get("db")
+    if db is None or db.is_closed():
+        if db is not None:
+            db.close()
         db_path = current_app.config.get("DB_PATH", DEFAULT_DB_PATH)
         database_url = current_app.config.get("DATABASE_URL", "")
         g.db = _connect(db_path=db_path, database_url=database_url)
@@ -1560,9 +1633,11 @@ def get_db():
 
 
 def close_db(exception=None):
-    """Close the per-request database connection."""
+    """Rollback aborted transactions (on error) and close the per-request connection safely."""
     db = g.pop("db", None)
     if db is not None:
+        if exception is not None and not db.is_closed():
+            db.rollback()
         db.close()
 
 
@@ -1587,7 +1662,13 @@ def _apply_sql_migration(db, relative_path):
 def init_db(db_path=None, database_url=None):
     """Initialize PostgreSQL or SQLite schema and seed initial products and demo user."""
     db = _connect(db_path=db_path, database_url=database_url)
+    try:
+        _run_init_db(db)
+    finally:
+        db.close()
 
+
+def _run_init_db(db):
     if db.is_postgres:
         db.execute("SELECT pg_advisory_xact_lock(738291)")
         db.execute(
@@ -1822,10 +1903,8 @@ def init_db(db_path=None, database_url=None):
             )
             """
         )
-        db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_products_store_section ON products (store_section)")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)")
+        for idx_ddl in COMMON_INDEX_DDL:
+            db.execute(idx_ddl)
         _apply_sql_migration(db, "migrations/agent_tables_postgres.sql")
     else:
         db._conn.executescript(
@@ -2056,10 +2135,8 @@ def init_db(db_path=None, database_url=None):
         db.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_reviews_user_product ON reviews (user_id, product_id) WHERE user_id IS NOT NULL"
         )
-        db.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products (category)")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_products_price ON products (price)")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_products_store_section ON products (store_section)")
-        db.execute("CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)")
+        for idx_ddl in COMMON_INDEX_DDL:
+            db.execute(idx_ddl)
         _apply_sql_migration(db, "migrations/agent_tables_sqlite.sql")
 
     # Backfill store_section='minutes' for existing grocery-category products
@@ -2238,7 +2315,6 @@ def init_db(db_path=None, database_url=None):
             )
 
     db.commit()
-    db.close()
 
 
 def get_setting(db, key, default=""):
