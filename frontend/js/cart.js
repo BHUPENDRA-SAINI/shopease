@@ -29,9 +29,9 @@ function groupCartByStoreSection() {
 function renderSplitDeliveryNotice(isMixed) {
     if (!isMixed) return "";
     return `
-        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-[11px] leading-snug text-[#0C831F] dark:text-[#22C55E] flex items-start gap-2">
+        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs leading-snug text-[#0C831F] dark:text-[#22C55E] flex items-start gap-2">
             <span class="shrink-0 mt-0.5"><svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg></span>
-            <span><strong>Split delivery:</strong> Minutes items arrive in <strong>15–20 mins</strong>; Mall items ship separately in <strong>2–5 days</strong>.</span>
+            <span><strong>Split delivery:</strong> Minutes <strong>15–20 mins</strong>; Mall <strong>2–5 days</strong>.</span>
         </div>`;
 }
 
@@ -292,7 +292,6 @@ export function renderCartDrawer() {
         const stock = Number(p.stock ?? 15);
         const totalForProd = getCartProductTotal(item.id);
         const atMax = totalForProd >= stock;
-        const isMinutesItem = (p.store_section || "mall") === "minutes";
         const stockHint = atMax
             ? `<span class="text-[10px] font-bold text-amber-700 dark:text-amber-400">Max stock (${stock})</span>`
             : (stock <= 5 ? `<span class="text-[10px] font-semibold text-amber-700 dark:text-amber-400">Only ${stock} left</span>` : "");
@@ -302,37 +301,35 @@ export function renderCartDrawer() {
                     <img src="${p.image}" onerror="this.src='${p.fallback}'" class="w-full h-full object-cover product-photo-soft">
                 </div>
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isMinutesItem ? "bg-emerald-500/12 text-[#0C831F] dark:text-[#22C55E]" : "bg-black/[0.05] dark:bg-white/[0.08] text-[#111114] dark:text-[#F5F5F7]"}">${isMinutesItem ? `<svg class="w-3.5 h-3.5 shrink-0 inline-block" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg> 15–20 min` : "Mall • 2–5 days"}</span>
-                        ${stockHint}
-                    </div>
+                    ${stockHint ? `<div class="mb-0.5">${stockHint}</div>` : ""}
                     <h4 class="text-sm font-bold text-[#111114] dark:text-white truncate">${escapeHTML(p.name)}</h4>
-                    <div class="flex items-center justify-between gap-2 text-[11px] text-[#3F3F4A] dark:text-[#9A9AA6] tabular-nums">
-                        <span class="truncate">${escapeHTML(item.variant)} • ${formatINR(p.price)}</span>
-                        ${item.qty > 1 ? `<span class="font-bold text-[#111114] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>` : ""}
+                    <div class="flex items-baseline justify-between gap-2 mt-0.5 tabular-nums">
+                        <span class="text-xs text-[#525260] dark:text-[#9A9AA6] truncate">${escapeHTML(item.variant)}</span>
+                        <span class="text-sm font-bold text-[#111114] dark:text-white shrink-0">${formatINR(p.price * item.qty)}</span>
                     </div>
+                    ${item.qty > 1 ? `<div class="text-[11px] text-[#525260] dark:text-[#9A9AA6] tabular-nums text-right">${formatINR(p.price)} each</div>` : ""}
                     <div class="flex items-center justify-between mt-2 gap-2">
-                        <div class="inline-flex items-center h-8 border border-black/[0.1] dark:border-white/[0.12] rounded-lg bg-white dark:bg-[#131317] overflow-hidden">
-                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn w-8 h-8 flex items-center justify-center text-sm font-bold hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer transition">−</button>
-                            <span class="px-2 text-xs font-bold tabular-nums min-w-[20px] text-center">${item.qty}</span>
-                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn w-8 h-8 flex items-center justify-center text-sm font-bold transition ${atMax ? "opacity-40 cursor-not-allowed" : "hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer"}">+</button>
+                        <div class="inline-flex items-center h-9 border border-black/[0.1] dark:border-white/[0.12] rounded-lg bg-white dark:bg-[#131317] overflow-hidden">
+                            <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[34px] h-9 flex items-center justify-center text-sm font-bold hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer transition">−</button>
+                            <span class="px-2 text-xs font-bold tabular-nums min-w-[22px] text-center">${item.qty}</span>
+                            <button data-cart-action="inc" data-cart-key="${escapeHTML(item.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn min-w-[34px] h-9 flex items-center justify-center text-sm font-bold transition ${atMax ? "opacity-40 cursor-not-allowed" : "hover:bg-black/5 dark:hover:bg-white/6 cursor-pointer"}">+</button>
                         </div>
-                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn h-8 px-2.5 rounded-full text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 font-semibold cursor-pointer transition">Remove</button>
+                        <button data-cart-action="rem" data-cart-key="${escapeHTML(item.key)}" class="cart-action-btn h-9 px-2.5 rounded-full text-xs text-red-600 dark:text-red-400 hover:bg-red-500/10 font-semibold cursor-pointer transition ml-auto">Remove</button>
                     </div>
                 </div>
             </div>`;
     };
 
     const groupsHtml = [
-        minutes.length ? `<div class="space-y-2.5">${renderGroupHeading("minutes", minutes.reduce((s, x) => s + x.item.qty, 0))}${minutes.map(renderDrawerItem).join("")}</div>` : "",
-        mall.length ? `<div class="space-y-2.5">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderDrawerItem).join("")}</div>` : ""
+        minutes.length ? `<div class="space-y-2">${renderGroupHeading("minutes", minutes.reduce((s, x) => s + x.item.qty, 0))}${minutes.map(renderDrawerItem).join("")}</div>` : "",
+        mall.length ? `<div class="space-y-2">${renderGroupHeading("mall", mall.reduce((s, x) => s + x.item.qty, 0))}${mall.map(renderDrawerItem).join("")}</div>` : ""
     ].filter(Boolean).join("");
 
     const useEmeraldProgress = subtotal >= threshold || (minutes.length > 0 && mall.length === 0);
     bodyEl.innerHTML = `
-        <div class="bg-[#EFEFF2]/60 dark:bg-[#1B1B21] p-3 rounded-xl border border-black/[0.09] dark:border-white/[0.08]">
+        <div class="bg-[#EFEFF2]/60 dark:bg-[#1B1B21] px-3 py-2.5 rounded-xl border border-black/[0.09] dark:border-white/[0.08]">
             <div class="text-xs font-semibold text-[#111114] dark:text-[#F5F5F7] mb-1.5">${shippingMsg}</div>
-            <div class="w-full h-1.5 bg-black/[0.09] dark:bg-white/10 rounded-full overflow-hidden">
+            <div class="w-full h-[5px] bg-black/[0.09] dark:bg-white/10 rounded-full overflow-hidden">
                 <div class="h-full transition-all duration-300 ${useEmeraldProgress ? "bg-[#0C831F] dark:bg-[#22C55E]" : "bg-[#111114] dark:bg-[#1D4ED8]"}" style="width: ${pct}%"></div>
             </div>
         </div>
@@ -452,7 +449,7 @@ function renderCouponsModalBody() {
                         ${c.description ? `<p class="text-xs text-slate-600 dark:text-[#9A9AA6] mt-0.5 leading-snug">${escapeHTML(c.description)}</p>` : ""}
                     </div>
                 </div>
-                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-black/[0.09]/60 dark:border-white/[0.08]">
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-black/[0.07] dark:border-white/[0.08]">
                     <span class="text-[11px] text-[#3F3F4A] dark:text-[#9A9AA6]">${c.min_order_amount > 0 ? `Min order: ${formatINR(c.min_order_amount)}` : "No minimum order"}</span>
                     <button type="button" onclick="applyCouponFromModal('${escapeHTML(c.code)}')" class="min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${isApplied ? "bg-[#0C831F] dark:bg-[#22C55E]/20 text-[#0C831F] dark:text-[#22C55E]" : "btn-wine"}">
                         ${isApplied ? "Applied" : "Apply Coupon"}
@@ -617,7 +614,7 @@ export function renderCartPage() {
                         <div class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] mt-0.5">Option: ${escapeHTML(item.variant)} • ${formatINR(p.price)} each</div>
                     </div>
                 </div>
-                <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t border-black/[0.09]/60 dark:border-white/[0.08] sm:border-0">
+                <div class="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t border-black/[0.07] dark:border-white/[0.08] sm:border-0">
                     <div class="flex items-center border border-black/[0.09] dark:border-white/[0.08] rounded-xl bg-white dark:bg-[#1B1B21]">
                         <button data-cart-action="dec" data-cart-key="${escapeHTML(item.key)}" aria-label="Decrease quantity" class="cart-action-btn min-w-[40px] min-h-[40px] flex items-center justify-center font-bold cursor-pointer">−</button>
                         <span class="px-3 font-bold text-sm tabular-nums">${item.qty}</span>

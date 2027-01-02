@@ -158,6 +158,10 @@ export function createNavigator(renderers, onNavigate) {
             target.classList.add("view-fade");
         }
 
+        const subnavWrap = document.getElementById("storefront-subnav-wrap");
+        if (subnavWrap) {
+            subnavWrap.classList.toggle("hidden", view !== "home");
+        }
         const subnav = document.getElementById("storefront-subnav");
         if (subnav) {
             subnav.classList.toggle("hidden", view !== "home");

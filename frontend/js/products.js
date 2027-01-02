@@ -65,13 +65,13 @@ export function renderStoreSwitcherUI() {
     if (mallTab) {
         mallTab.setAttribute("aria-pressed", String(!isMinutes));
         mallTab.className = !isMinutes
-            ? "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer bg-[#111114] text-white dark:bg-[#162036] dark:text-[#7FB0FA] dark:border dark:border-[#3B82F6]/28"
+            ? "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer bg-[#111114] text-white dark:bg-[#1D4ED8] dark:text-white"
             : "px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer text-[#3F3F4A] dark:text-[#9A9AA6] hover:text-[#111114] dark:hover:text-[#F5F5F7]";
     }
     if (minTab) {
         minTab.setAttribute("aria-pressed", String(isMinutes));
         minTab.className = isMinutes
-            ? "inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer bg-[#0C831F] dark:bg-[#22C55E] text-white dark:text-[#0B0B0E]"
+            ? "inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer bg-[#15803D] text-white dark:bg-[#15803D] dark:text-white"
             : "inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer text-[#3F3F4A] dark:text-[#9A9AA6] hover:text-[#111114] dark:hover:text-[#F5F5F7]";
     }
 
@@ -82,20 +82,20 @@ export function renderStoreSwitcherUI() {
     const searchSubmitBtn = document.getElementById("header-search-submit");
     if (searchSubmitBtn) {
         searchSubmitBtn.className = isMinutes
-            ? "w-9 h-9 rounded-full flex items-center justify-center text-white bg-[#0C831F] hover:bg-[#096B19] dark:bg-[#15803D] dark:hover:bg-[#166534] shadow-xs transition cursor-pointer shrink-0"
-            : "w-9 h-9 rounded-full flex items-center justify-center text-white bg-[#111114] hover:bg-[#27272E] dark:bg-[#1D4ED8] dark:hover:bg-[#1E40AF] shadow-xs transition cursor-pointer shrink-0";
+            ? "w-[34px] h-[34px] md:w-9 md:h-9 rounded-full flex items-center justify-center text-white bg-[#0C831F] hover:bg-[#096B19] dark:bg-[#15803D] dark:hover:bg-[#166534] shadow-xs transition cursor-pointer shrink-0"
+            : "w-[34px] h-[34px] md:w-9 md:h-9 rounded-full flex items-center justify-center text-white bg-[#111114] hover:bg-[#27272E] dark:bg-[#1D4ED8] dark:hover:bg-[#1E40AF] shadow-xs transition cursor-pointer shrink-0";
     }
     const headerCartBtn = document.getElementById("header-cart-btn");
     if (headerCartBtn) {
         headerCartBtn.className = isMinutes
-            ? "h-11 px-3.5 sm:px-4 rounded-xl bg-[#0C831F] hover:bg-[#096B19] dark:bg-[#15803D] dark:hover:bg-[#166534] text-white shadow-sm hover:shadow-md active:scale-[0.98] transition cursor-pointer flex items-center gap-2.5 shrink-0"
-            : "h-11 px-3.5 sm:px-4 rounded-xl bg-[#111114] hover:bg-[#27272E] dark:bg-[#1D4ED8] dark:hover:bg-[#1E40AF] text-white shadow-sm hover:shadow-md active:scale-[0.98] transition cursor-pointer flex items-center gap-2.5 shrink-0";
+            ? "hidden md:flex h-11 px-3.5 sm:px-4 rounded-xl bg-[#0C831F] hover:bg-[#096B19] dark:bg-[#15803D] dark:hover:bg-[#166534] text-white shadow-sm hover:shadow-md active:scale-[0.98] transition cursor-pointer items-center gap-2.5 shrink-0"
+            : "hidden md:flex h-11 px-3.5 sm:px-4 rounded-xl bg-[#111114] hover:bg-[#27272E] dark:bg-[#1D4ED8] dark:hover:bg-[#1E40AF] text-white shadow-sm hover:shadow-md active:scale-[0.98] transition cursor-pointer items-center gap-2.5 shrink-0";
     }
     const searchIn = document.getElementById("search-input");
     if (searchIn) {
         searchIn.placeholder = isMinutes
             ? "Search fruits, dairy, snacks..."
-            : "Search tech, wearables, shoes...";
+            : "Search electronics, groceries...";
     }
 
     const heroCard = document.getElementById("hero-banner-card");
@@ -112,8 +112,8 @@ export function renderStoreSwitcherUI() {
         heroDeco.setAttribute(
             "class",
             isMinutes
-                ? "pointer-events-none select-none absolute -right-12 top-1/2 -translate-y-1/2 w-[340px] h-[340px] opacity-[0.16] dark:opacity-[0.18] text-[#0C831F] dark:text-[#4ADE80] z-0"
-                : "pointer-events-none select-none absolute -right-12 top-1/2 -translate-y-1/2 w-[340px] h-[340px] opacity-[0.14] dark:opacity-[0.16] text-[#1D4ED8] dark:text-[#93C5FD] z-0"
+                ? "pointer-events-none select-none absolute -right-12 top-1/2 -translate-y-1/2 w-[220px] h-[220px] md:w-[340px] md:h-[340px] opacity-[0.16] dark:opacity-[0.18] text-[#0C831F] dark:text-[#4ADE80] z-0"
+                : "pointer-events-none select-none absolute -right-12 top-1/2 -translate-y-1/2 w-[220px] h-[220px] md:w-[340px] md:h-[340px] opacity-[0.14] dark:opacity-[0.16] text-[#1D4ED8] dark:text-[#93C5FD] z-0"
         );
     }
     if (heroEyebrow) {
@@ -128,8 +128,8 @@ export function renderStoreSwitcherUI() {
     }
     if (heroCtaBtn) {
         heroCtaBtn.className = isMinutes
-            ? "btn-minutes font-semibold px-5 py-2.5 rounded-full text-xs sm:text-sm whitespace-nowrap cursor-pointer shadow-md"
-            : "btn-primary font-semibold px-5 py-2.5 rounded-full text-xs sm:text-sm whitespace-nowrap cursor-pointer shadow-md";
+            ? "hero-cta-btn btn-minutes font-semibold h-[42px] px-5 rounded-full text-xs sm:text-sm whitespace-nowrap inline-flex items-center justify-center cursor-pointer shadow-md"
+            : "hero-cta-btn btn-primary font-semibold h-[42px] px-5 rounded-full text-xs sm:text-sm whitespace-nowrap inline-flex items-center justify-center cursor-pointer shadow-md";
     }
     if (heroSwitchBtn) {
         heroSwitchBtn.innerHTML = isMinutes
@@ -161,7 +161,7 @@ export function renderStoreSwitcherUI() {
     const subnavCats = document.getElementById("subnav-category-buttons");
     if (subnavCats) {
         subnavCats.innerHTML = cats.map((cat) =>
-            `<button type="button" data-subnav-cat="${escapeHTML(cat)}" class="subnav-cat-btn px-3 py-1.5 rounded-lg text-[13px] font-medium text-[#3F3F4A] dark:text-[#A8A8B8] hover:text-[#111114] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/6 whitespace-nowrap transition cursor-pointer">${escapeHTML(cat)}</button>`
+            `<button type="button" data-subnav-cat="${escapeHTML(cat)}" class="subnav-cat-btn px-3 py-1.5 rounded-full md:rounded-lg text-[13px] font-medium text-[#3F3F4A] dark:text-[#A8A8B8] hover:text-[#111114] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/6 whitespace-nowrap transition cursor-pointer">${escapeHTML(cat)}</button>`
         ).join("");
     }
 
@@ -625,8 +625,8 @@ function renderSkeletons(showWakeMessage = false) {
     if (!grid) return;
     grid.className = "space-y-4";
     const notice = showWakeMessage
-        ? `<div class="bg-black/[0.06] dark:bg-[#162036] border border-[#111114] dark:border-[#3B82F6]/28 text-[#2563EB] dark:text-[#8AB4F8] rounded-xl px-4 py-2.5 text-xs font-semibold flex items-center gap-2">
-                <span class="inline-block w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#8AB4F8] animate-pulse"></span>
+        ? `<div class="cold-start-notice px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2.5">
+                <span class="inline-block w-2 h-2 rounded-full bg-[#3B82F6] dark:bg-[#60A5FA] animate-pulse shrink-0"></span>
                 <span>Waking up server... First load on free hosting can take up to 50 seconds.</span>
            </div>`
         : "";
@@ -2948,10 +2948,10 @@ export function renderCategories() {
     );
     const isMinutes = state.storeSection === "minutes";
     const isDealsActive = state.sort === "discount";
-    const tabIdleCls = "px-3 py-1.5 rounded-lg text-[13px] font-medium text-[#3F3F4A] dark:text-[#A8A8B8] hover:text-[#111114] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/6 whitespace-nowrap transition cursor-pointer";
+    const tabIdleCls = "px-3 py-1.5 rounded-full md:rounded-lg text-[13px] font-medium text-[#3F3F4A] dark:text-[#A8A8B8] hover:text-[#111114] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/6 whitespace-nowrap transition cursor-pointer";
     const tabActiveCls = isMinutes
-        ? "px-3 py-1.5 rounded-lg text-[13px] font-bold bg-[#0C831F]/12 text-[#0C831F] dark:bg-[#22C55E]/15 dark:text-[#4ADE80] dark:ring-1 dark:ring-inset dark:ring-[#22C55E]/30 whitespace-nowrap transition cursor-pointer"
-        : "px-3 py-1.5 rounded-lg text-[13px] font-semibold bg-[#111114] text-white dark:bg-[#162036] dark:text-[#93C5FD] dark:ring-1 dark:ring-inset dark:ring-[#3B82F6]/30 whitespace-nowrap transition cursor-pointer";
+        ? "px-3 py-1.5 rounded-full md:rounded-lg text-[13px] font-bold bg-[#15803D] text-white dark:bg-[#15803D] dark:text-white whitespace-nowrap transition cursor-pointer"
+        : "px-3 py-1.5 rounded-full md:rounded-lg text-[13px] font-semibold bg-[#111114] text-white dark:bg-[#1D4ED8] dark:text-white whitespace-nowrap transition cursor-pointer";
 
     const allBtn = document.getElementById("subnav-all-btn");
     if (allBtn) {
@@ -2962,8 +2962,8 @@ export function renderCategories() {
     const dealsBtn = document.getElementById("subnav-deals-btn");
     if (dealsBtn) {
         dealsBtn.className = isDealsActive
-            ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#92400E] dark:text-[#FDE68A] bg-[#F59E0B]/22 dark:bg-[#F59E0B]/22 border border-[#F59E0B]/45 ring-1 ring-inset ring-[#F59E0B]/25 whitespace-nowrap transition cursor-pointer"
-            : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#B45309] dark:text-[#FBBF24] bg-[#F59E0B]/10 hover:bg-[#F59E0B]/18 border border-[#F59E0B]/20 whitespace-nowrap transition cursor-pointer";
+            ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full md:rounded-lg text-xs font-bold text-[#92400E] dark:text-[#FDE68A] bg-[#F59E0B]/22 dark:bg-[#F59E0B]/22 border border-[#F59E0B]/45 ring-1 ring-inset ring-[#F59E0B]/25 whitespace-nowrap transition cursor-pointer"
+            : "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full md:rounded-lg text-xs font-semibold text-[#B45309] dark:text-[#FBBF24] bg-[#F59E0B]/10 hover:bg-[#F59E0B]/18 border border-[#F59E0B]/20 whitespace-nowrap transition cursor-pointer";
     }
 
     document.querySelectorAll(".subnav-cat-btn").forEach((btn) => {
@@ -3258,13 +3258,13 @@ export function renderProducts() {
                 return `<span class="text-[11px] font-semibold text-[#3F3F4A] dark:text-[#9A9AA6]">Sold out</span>`;
             }
             if (cartItem) {
-                return `<div class="inline-flex items-center rounded-full ${isMinutesItem ? "bg-[#0C831F] dark:bg-[#22C55E] text-white dark:text-[#0B0B0E]" : "bg-[#111114] text-white dark:bg-[#1D4ED8]"} text-xs font-bold h-8 shrink-0">
+                return `<div class="product-card-stepper inline-flex items-center rounded-full ${isMinutesItem ? "bg-[#0C831F] dark:bg-[#15803D] text-white" : "bg-[#111114] text-white dark:bg-[#1D4ED8]"} text-xs font-bold h-8 shrink-0">
                     <button data-cart-action="dec" data-cart-key="${escapeHTML(cartItem.key)}" aria-label="Decrease quantity" class="cart-action-btn w-7 h-8 flex items-center justify-center hover:opacity-80 cursor-pointer">−</button>
                     <span class="px-1.5 tabular-nums min-w-[16px] text-center">${cartItem.qty}</span>
                     <button data-cart-action="inc" data-cart-key="${escapeHTML(cartItem.key)}" ${atMax ? "disabled title='Maximum stock reached'" : ""} aria-label="${atMax ? "Maximum stock reached" : "Increase quantity"}" class="cart-action-btn w-7 h-8 flex items-center justify-center ${atMax ? "opacity-40 cursor-not-allowed" : "hover:opacity-80 cursor-pointer"}">+</button>
                 </div>`;
             }
-            return `<button onclick="addToCart(${p.id})" class="product-card-cta ${isMinutesItem ? "border border-[#0C831F] text-[#0C831F] bg-[#0C831F]/10 hover:bg-[#0C831F] hover:text-white dark:bg-[#22C55E]/15 dark:text-[#4ADE80] dark:border-[#22C55E]/50 dark:hover:bg-[#22C55E] dark:hover:text-[#0B0B0E]" : "bg-[#111114] dark:bg-[#1D4ED8] text-white dark:text-[#F8FAFC] dark:hover:bg-[#1E40AF] hover:opacity-90"} text-xs font-bold h-8 px-3.5 rounded-full transition cursor-pointer shrink-0">Add</button>`;
+            return `<button onclick="addToCart(${p.id})" class="product-card-cta ${isMinutesItem ? "border border-[#0C831F] text-[#0C831F] bg-[#0C831F]/10 hover:bg-[#0C831F] hover:text-white dark:bg-[#15803D]/20 dark:text-[#4ADE80] dark:border-[#22C55E]/50 dark:hover:bg-[#15803D] dark:hover:text-white" : "bg-[#111114] dark:bg-[#1D4ED8] text-white dark:text-[#F8FAFC] dark:hover:bg-[#1E40AF] hover:opacity-90"} text-xs font-bold h-8 px-3.5 rounded-full transition cursor-pointer shrink-0 inline-flex items-center justify-center">Add</button>`;
         };
 
         if (isList) {
@@ -3273,29 +3273,33 @@ export function renderProducts() {
                     <div class="product-list-media relative w-full sm:w-[196px] shrink-0 bg-[#EFEFF2] dark:bg-[#1B1B21] ring-1 ring-inset ring-black/10 dark:ring-white/10 flex items-center justify-center overflow-hidden">
                         <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-44 sm:h-44 object-cover object-center cursor-pointer hover:scale-105 transition-transform duration-300 block product-photo-soft">
                         ${singleBadge ? `<span class="product-card-badge absolute top-2.5 left-2.5 ${isSoldOut ? "bg-[#111114]/85 text-white" : "bg-[#111114] text-white dark:bg-[#1D212D] dark:text-[#7FB0FA] dark:border dark:border-white/12"} text-[10px] font-bold px-2 py-0.5 rounded-full truncate">${escapeHTML(singleBadge)}</span>` : ""}
-                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-wish-btn press-scale absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-[#0B0B0E]/75 backdrop-blur-xs flex items-center justify-center cursor-pointer">
+                        <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-wish-btn press-scale hidden md:flex absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 dark:bg-[#0B0B0E]/75 backdrop-blur-xs items-center justify-center cursor-pointer">
                             ${HEART_SVG_SM(isWished)}
                         </button>
                     </div>
-                    <div class="product-list-body sm:p-4 flex-1 min-w-0 flex flex-col justify-between gap-2">
+                    <div class="product-list-body md:p-4 flex-1 min-w-0 flex flex-col justify-between gap-2">
                         <div class="min-w-0">
-                            <div class="flex items-center gap-2 text-[11px] truncate">${microMeta}<span class="text-[#4B5563] dark:text-[#A1A1B0] truncate">· ${escapeHTML(subMeta)}</span></div>
-                            <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-base font-bold text-[#111114] dark:text-[#F5F5F7] hover:underline cursor-pointer leading-snug mt-1 line-clamp-2">${escapeHTML(p.name)}</h3>
+                            <div class="flex items-start justify-between gap-2 min-w-0">
+                                <div class="flex items-center gap-1 text-[11px] min-w-0 truncate">${microMeta}<span class="text-[#4B5563] dark:text-[#A1A1B0] shrink-0">·</span><span class="text-[#4B5563] dark:text-[#A1A1B0] truncate">${escapeHTML(subMeta)}</span></div>
+                                <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-list-wish-mobile press-scale md:hidden w-[30px] h-[30px] -mt-1 -mr-1 rounded-full bg-[#EFEFF2]/80 dark:bg-[#1B1B21] flex items-center justify-center shrink-0 cursor-pointer">
+                                    ${HEART_SVG_SM(isWished)}
+                                </button>
+                            </div>
+                            <h3 onclick="openProductModal(${p.id})" class="text-sm sm:text-base font-bold text-[#111114] dark:text-[#F5F5F7] hover:underline cursor-pointer leading-snug mt-0.5 line-clamp-2">${escapeHTML(p.name)}</h3>
                         </div>
-                        <div class="product-list-price-row flex items-center justify-between gap-3 pt-1">
-                            <div class="flex items-baseline gap-2 tabular-nums">
-                                <span class="text-lg font-extrabold text-[#111114] dark:text-[#F5F5F7]">${formatINR(p.price)}</span>
-                                ${p.mrp > p.price ? `<span class="text-xs text-[#4B5563] dark:text-[#A1A1B0] line-through">${formatINR(p.mrp)}</span>` : ""}
+                        <div class="product-list-price-row flex items-center justify-between gap-2 pt-1 min-w-0">
+                            <div class="flex items-baseline gap-1.5 tabular-nums min-w-0 flex-nowrap overflow-hidden">
+                                <span class="text-base sm:text-lg font-extrabold text-[#111114] dark:text-[#F5F5F7] whitespace-nowrap">${formatINR(p.price)}</span>
+                                ${p.mrp > p.price ? `<span class="text-xs text-[#4B5563] dark:text-[#A1A1B0] line-through whitespace-nowrap">${formatINR(p.mrp)}</span>` : ""}
+                            </div>
+                            <div class="product-list-actions-inline-mobile sm:hidden flex items-center shrink-0">
+                                ${renderCompactCartControl()}
                             </div>
                             <div class="product-list-actions-desktop hidden sm:flex items-center gap-2 shrink-0">
                                 ${renderCompactCartControl()}
                                 <button onclick="openProductModal(${p.id})" class="press-scale h-8 px-3.5 rounded-full border border-black/[0.1] dark:border-white/[0.1] text-xs font-semibold text-[#111114] dark:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer">Details</button>
                             </div>
                         </div>
-                    </div>
-                    <div class="product-list-actions-mobile product-card-actions sm:hidden">
-                        ${renderCompactCartControl()}
-                        <button onclick="openProductModal(${p.id})" class="press-scale px-4 py-1.5 rounded-full border border-black/[0.1] dark:border-white/[0.1] text-xs font-semibold text-[#111114] dark:text-[#F5F5F7] cursor-pointer whitespace-nowrap">Details</button>
                     </div>
                 </article>`;
         }
@@ -3306,20 +3310,19 @@ export function renderProducts() {
                 <div class="product-grid-media relative aspect-square overflow-hidden bg-[#EFEFF2] dark:bg-[#1B1B21] ring-1 ring-inset ring-black/10 dark:ring-white/10">
                     <img src="${p.image}" onerror="this.src='${p.fallback}'" alt="${escapeHTML(p.name)}" onclick="openProductModal(${p.id})" class="w-full h-full object-cover object-center cursor-pointer group-hover:scale-105 transition-transform duration-300 block product-photo-soft">
                     ${singleBadge ? `<span class="product-card-badge absolute top-2 left-2 ${isSoldOut ? "bg-[#111114]/85 text-white" : "bg-[#111114] text-white dark:bg-[#1D212D] dark:text-[#7FB0FA] dark:border dark:border-white/12"} text-[10px] font-bold px-2 py-0.5 rounded-full truncate">${escapeHTML(singleBadge)}</span>` : ""}
-                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="press-scale absolute top-2 right-2 w-7 h-7 rounded-full bg-white/85 dark:bg-[#0B0B0E]/70 backdrop-blur-xs flex items-center justify-center cursor-pointer">
+                    <button onclick="toggleWishlist(${p.id})" title="Save to Wishlist" aria-label="Save to Wishlist" class="product-grid-wish-btn press-scale absolute top-2 right-2 w-[30px] h-[30px] md:w-7 md:h-7 rounded-full bg-white/90 dark:bg-[#0B0B0E]/75 backdrop-blur-xs flex items-center justify-center cursor-pointer">
                         ${HEART_SVG_SM(isWished)}
                     </button>
                 </div>
-                <div class="p-3 flex flex-col flex-grow justify-between gap-2 min-w-0">
+                <div class="p-2.5 sm:p-3 flex flex-col flex-grow justify-between gap-2 min-w-0">
                     <div class="min-w-0">
-                        <div class="text-[11px] leading-none mb-1.5 truncate">${microMeta}</div>
-                        <h3 onclick="openProductModal(${p.id})" class="font-semibold text-[#111114] dark:text-[#F5F5F7] text-xs sm:text-[13px] leading-snug cursor-pointer hover:underline line-clamp-2 min-h-[2.2rem]">${escapeHTML(p.name)}</h3>
-                        <p class="text-[11px] text-[#4B5563] dark:text-[#A1A1B0] truncate mt-0.5">${escapeHTML(subMeta)}</p>
+                        <div class="flex items-center gap-1 text-[11px] leading-none mb-1.5 min-w-0 truncate">${microMeta}<span class="text-[#4B5563] dark:text-[#A1A1B0] shrink-0">·</span><span class="text-[#4B5563] dark:text-[#A1A1B0] truncate">${escapeHTML(subMeta)}</span></div>
+                        <h3 onclick="openProductModal(${p.id})" class="font-semibold text-[#111114] dark:text-[#F5F5F7] text-xs sm:text-[13px] leading-snug cursor-pointer hover:underline line-clamp-2 min-h-[2.3rem]">${escapeHTML(p.name)}</h3>
                     </div>
-                    <div class="flex items-center justify-between gap-2 pt-1 min-w-0">
-                        <div class="flex flex-col leading-tight tabular-nums min-w-0">
-                            <span class="text-sm font-extrabold text-[#111114] dark:text-[#F5F5F7]">${formatINR(p.price)}</span>
-                            ${p.mrp > p.price ? `<span class="text-[10px] text-[#4B5563] dark:text-[#A1A1B0] line-through">${formatINR(p.mrp)}</span>` : ""}
+                    <div class="product-grid-footer flex items-center justify-between gap-2 pt-1 min-w-0">
+                        <div class="flex items-baseline gap-1.5 leading-tight tabular-nums min-w-0 flex-nowrap overflow-hidden">
+                            <span class="text-sm font-extrabold text-[#111114] dark:text-[#F5F5F7] whitespace-nowrap">${formatINR(p.price)}</span>
+                            ${p.mrp > p.price ? `<span class="text-[11px] text-[#4B5563] dark:text-[#A1A1B0] line-through whitespace-nowrap">${formatINR(p.mrp)}</span>` : ""}
                         </div>
                         ${renderCompactCartControl()}
                     </div>

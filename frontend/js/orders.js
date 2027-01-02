@@ -177,12 +177,12 @@ export function renderOrders() {
                         : "";
         return `
             <div class="surface-card rounded-2xl overflow-hidden">
-                <div class="bg-[#EFEFF2]/65 dark:bg-[#1B1B21] px-5 py-3.5 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-sm">
-                    <div class="flex flex-wrap gap-6">
+                <div class="bg-[#EFEFF2]/65 dark:bg-[#1B1B21] px-4 sm:px-5 py-3.5 border-b border-black/[0.08] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div class="flex flex-wrap gap-x-5 gap-y-2.5 sm:gap-6">
                         <div><span class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] block">Order ID</span><span class="font-bold text-[#111114] dark:text-[#F5F5F7]">${o.orderId}</span></div>
                         <div><span class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] block">Date</span><span class="font-semibold text-[#111114] dark:text-[#F5F5F7]">${o.date}</span></div>
                         <div><span class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] block">Total</span><span class="font-bold text-[#111114] dark:text-[#F5F5F7] tabular-nums">${formatINR(o.total)} <span class="text-xs font-normal text-[#3F3F4A] dark:text-[#9A9AA6]">(${escapeHTML(o.paymentMethod)})</span></span></div>
-                        ${o.paymentId ? `<div><span class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] block">Payment ID</span><span class="font-mono text-xs font-semibold">${escapeHTML(o.paymentId)}</span></div>` : ""}
+                        ${o.paymentId ? `<div class="min-w-0 max-w-full"><span class="text-xs text-[#3F3F4A] dark:text-[#9A9AA6] block">Payment ID</span><span class="font-mono text-xs font-semibold break-all">${escapeHTML(o.paymentId)}</span></div>` : ""}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="px-2.5 py-1 rounded-full text-xs font-bold ${cancelled ? "bg-red-500/12 text-red-600 dark:text-red-400" : delivered ? "bg-emerald-500/12 text-[#0C831F] dark:text-[#22C55E]" : "bg-blue-500/12 text-[#2563EB] dark:text-[#8AB4F8]"}">${o.status}</span>
