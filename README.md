@@ -21,11 +21,11 @@ A full-stack multi-vendor e-commerce marketplace built with **Flask**, **Postgre
 
 | ShopEase Mall (Light Mode) | ShopEase Minutes (Light Mode) |
 | :---: | :---: |
-| ![ShopEase Mall Light Mode](docs/screenshots/mall-light.jpg) | ![ShopEase Minutes Light Mode](docs/screenshots/minutes-light.jpg) |
+| ![ShopEase Mall Light Mode](docs/screenshots/mall-light.png) | ![ShopEase Minutes Light Mode](docs/screenshots/minutes-light.png) |
 
 | ShopEase Minutes (Dark Mode) |
 | :---: |
-| ![ShopEase Minutes Dark Mode](docs/screenshots/minutes-dark.jpg) |
+| ![ShopEase Minutes Dark Mode](docs/screenshots/minutes-dark.png) |
 
 *(Legacy captures remain at `docs/home.png` and `docs/search.png`.)*
 
