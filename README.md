@@ -19,13 +19,15 @@ A full-stack multi-vendor e-commerce marketplace built with **Flask**, **Postgre
 
 ## Screenshots Showcase
 
-| Storefront Home | Smart Search & Faceted Filters |
+| ShopEase Mall (Light Mode) | ShopEase Minutes (Light Mode) |
 | :---: | :---: |
-| ![ShopEase Storefront](docs/screenshots/storefront.png) | ![Search and Faceted Filters](docs/screenshots/search-filters.png) |
-| **Seller Hub & Earnings Analytics** | **Returns, Refunds & Verified Reviews** |
-| ![Seller Hub Dashboard](docs/screenshots/seller-hub.png) | ![Returns and Verified Reviews](docs/screenshots/returns-reviews.png) |
+| ![ShopEase Mall Light Mode](docs/screenshots/mall-light.jpg) | ![ShopEase Minutes Light Mode](docs/screenshots/minutes-light.jpg) |
 
-*(Drop updated captures into `docs/screenshots/` to populate the 2×2 showcase above. Legacy captures remain at `docs/home.png` and `docs/search.png`.)*
+| ShopEase Minutes (Dark Mode) |
+| :---: |
+| ![ShopEase Minutes Dark Mode](docs/screenshots/minutes-dark.jpg) |
+
+*(Legacy captures remain at `docs/home.png` and `docs/search.png`.)*
 
 ---
 
