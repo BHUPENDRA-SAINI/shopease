@@ -10,3 +10,4 @@ __pycache__/
 node_modules/
 .pytest_cache/
 frontend/uploads/
+*.zip

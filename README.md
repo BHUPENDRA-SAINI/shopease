@@ -32,6 +32,7 @@ A full-stack multi-vendor e-commerce marketplace built with **Flask**, **Postgre
 ## Feature Highlights (By Role)
 
 ### Shopper Experience
+- **Responsive Mobile-First UI & Dual-Store Experience:** Two-row sticky mobile header with full-width search and non-overlapping voice/search controls, live **Mall ↔ Minutes** switching, 2-column mobile product grid (with compact List toggle), **Dark/Light** theme support, and a split-delivery Shopping Bag drawer with safe-area padding.
 - **Persistent Guest-to-Account Cart Merging:** Logged-out visitors shop in `localStorage` (`shopease_cart`); on login or signup, guest items automatically merge into PostgreSQL/SQLite (`POST /api/cart/merge`), summing overlapping `(product_id, variant_key)` quantities, clamping to live stock, and ignoring deleted products.
 - **Smart Full-Text Search & Faceted Filtering:** PostgreSQL GIN `tsvector` index (`weighted ts_rank` + `ILIKE` partial matching) and SQLite tokenized search fallback, debounced (~250ms) live autocomplete (`/api/products/suggestions`), multi-category / price / live-rating / `In Stock Only` / `seller_id` filters, clickable **`Sold by {store_name}`** filtering, and full History API URL state sync.
 - **Verified Customer Reviews & Photo Uploads:** Only authenticated buyers with a `Delivered` order can review (self-reviews blocked). Includes 5★ → 1★ distribution breakdown bars, `✓ Verified Purchase` badges, one-review-per-user upsert, optional Cloudinary photo upload (JPG/PNG/WebP ≤ 5 MB, magic-byte checked), and author/admin delete controls.
